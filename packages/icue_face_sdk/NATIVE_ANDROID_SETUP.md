@@ -273,7 +273,75 @@ fun startCameraCapture() {
 
 ---
 
-### 5. SDK Resource Cleanup
+### 5. Attendance Camera (`openLiveAttendance` / `openMultiPhotoAttendance`)
+Attendance sessions report through **`AttendanceCallback`**, not `CaptureCallback`. Pass the class (or bus) roster; the SDK marks each student present as it recognises them.
+
+```kotlin
+import school.icue.face.core.camera.IcueFaceCamera
+import school.icue.face.core.model.IcueFaceProfile
+
+fun startAttendance(students: List<Student>) {
+    val roster = students.map { IcueFaceProfile(personId = it.id, embedding = it.embedding, name = it.name) }
+
+    IcueFaceCamera.openLiveAttendance( // or openMultiPhotoAttendance for group photos
+        activity = this,
+        sdk = faceSdk,
+        roster = roster,
+        callback = object : IcueFaceCamera.AttendanceCallback {
+
+            override fun onCompleted(resultMap: Map<String, Any?>) {
+                // Save attendance here. Called by FINISH, auto-finish, and Submit in the Cancel popup.
+                @Suppress("UNCHECKED_CAST")
+                val present = resultMap["present"] as List<Map<String, Any?>>
+                val presentIds = present.map { it["personId"] as String }
+                val absentIds = resultMap["absentPersonIds"] as List<String>
+                submitAttendance(presentIds, absentIds)
+            }
+
+            override fun onCancelled() {
+                // Nothing to save: Cancel with no scans, or "Discard all scans".
+            }
+
+            override fun onError(code: String, message: String) {
+                Log.e("FaceSDK", "Attendance error ($code): $message")
+            }
+        }
+    )
+}
+```
+
+**How the helper ends a session, and which callback you get**
+
+The attendance screen has no ✕ button, and the Android back button does not close it (it shows a hint instead), so scans are never lost by accident.
+
+| Helper action | Callback |
+| :--- | :--- |
+| **✓ FINISH (n)**, or the last roster student scanned with `autoFinish = true` | `onCompleted(resultMap)` |
+| **CANCEL** with no students scanned | `onCancelled()` |
+| **CANCEL** with students scanned → popup **Submit N students** | `onCompleted(resultMap)` |
+| **CANCEL** with students scanned → popup **Discard all scans** | `onCancelled()` |
+| **CANCEL** → popup **Keep scanning** | none; scanning resumes |
+| Camera or model failure | `onError(code, message)` |
+
+Exactly one callback is called per session, on the main thread, as soon as the helper taps. Always handle `onCompleted`: a CANCEL tap can still end in it.
+
+**`resultMap` keys**
+
+| Key | Type | Meaning |
+| :--- | :--- | :--- |
+| `present` | `List<Map>` | One entry per student: `personId` (String), `score` (Double, 0–1), `boundingBox` (Map), `timestampMillis` (Long) |
+| `absentPersonIds` | `List<String>` | Roster students not scanned |
+| `unrecognizedFaceCount` | `Int` | Faces not on the roster |
+| `unrecognizedFaces` | `List<Map>` | Each: `score`, `boundingBox`, `timestampMillis`, `embedding` |
+| `totalRosterCount` | `Int` | Roster size |
+| `sessionStartTimeMs` / `sessionEndTimeMs` | `Long` | Session start and end (epoch ms) |
+| `mode` | `String` | `"liveStream"` or `"multiPhoto"` |
+| `photosProcessed` | `Int` | Group photos taken (multi-photo only) |
+| `capturedImagePaths` | `List<String>` | Local paths of the group photos (multi-photo only) |
+
+---
+
+### 6. SDK Resource Cleanup
 Close the SDK instance only when the app is finished with face recognition, to release LiteRT tensor buffers and ML Kit detectors. `close()` is final: a closed instance cannot be reused.
 
 - Keep **one** `IcueFaceSdk` open across camera sessions. Do not close it in a camera callback (`onCaptured`, `onCompleted`, `onCancelled`) or after each scan.

@@ -143,7 +143,9 @@ class _IdentifyScreenState extends State<IdentifyScreen> {
       );
 
       if (!mounted) return;
-      if (result != null) {
+      if (result == null) {
+        _showCancelled();
+      } else {
         _processAttendanceResult(result);
       }
     } catch (error, stack) {
@@ -162,6 +164,13 @@ class _IdentifyScreenState extends State<IdentifyScreen> {
         });
       }
     }
+  }
+
+  /// The camera ended with onCancelled (Discard, or Cancel with nothing scanned).
+  void _showCancelled() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Attendance cancelled. Nothing was saved.')),
+    );
   }
 
   Future<void> _startMultiPhotoAttendance() async {
@@ -186,7 +195,9 @@ class _IdentifyScreenState extends State<IdentifyScreen> {
       );
 
       if (!mounted) return;
-      if (result != null) {
+      if (result == null) {
+        _showCancelled();
+      } else {
         _processAttendanceResult(result);
       }
     } catch (error, stack) {

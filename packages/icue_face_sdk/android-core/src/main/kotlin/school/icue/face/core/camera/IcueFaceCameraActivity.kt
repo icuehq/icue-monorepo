@@ -120,6 +120,8 @@ class IcueFaceCameraActivity : ComponentActivity() {
     private var preparedRoster: IcueFaceSdk.PreparedRoster? = null
     private var captureRequested = false
     private var completed = false
+    // The host's callback has been called; it is called exactly once per session.
+    private var delivered = false
     private var capturedEmbedding: FloatArray? = null
     private var finalAttendanceResult: Map<String, Any?>? = null
     private val markedPresentMap = java.util.concurrent.ConcurrentHashMap<String, Map<String, Any?>>()
@@ -201,20 +203,30 @@ class IcueFaceCameraActivity : ComponentActivity() {
             ProcessCameraProvider.getInstance(this).get().unbindAll()
         }
         analysisExecutor.shutdown()
+        super.onDestroy()
+        deliverResult()
+        CameraSessionRegistry.clear(sessionId)
+    }
+
+    /**
+     * Calls the host once. Attendance Submit/Finish/Cancel call this the moment the helper taps,
+     * not from onDestroy: Android may run onDestroy many seconds after finish(), and the host
+     * would see nothing until then. onDestroy still calls it for every other way out.
+     */
+    private fun deliverResult() {
+        if (delivered) return
+        delivered = true
         val embedding = capturedEmbedding
         val attendance = finalAttendanceResult
-        val activeSession = session
-        super.onDestroy()
-        when {
-            embedding != null && activeSession is CameraSession.Capture ->
-                activeSession.callback.onCaptured(embedding)
-            attendance != null && activeSession is CameraSession.LiveAttendance ->
-                activeSession.callback.onCompleted(attendance)
-            attendance != null && activeSession is CameraSession.MultiPhotoAttendance ->
-                activeSession.callback.onCompleted(attendance)
-            !completed -> notifyStopped()
+        when (val activeSession = session) {
+            is CameraSession.Capture -> if (embedding != null) activeSession.callback.onCaptured(embedding)
+                else if (!completed) notifyStopped()
+            is CameraSession.LiveAttendance -> if (attendance != null) activeSession.callback.onCompleted(attendance)
+                else if (!completed) notifyStopped()
+            is CameraSession.MultiPhotoAttendance -> if (attendance != null) activeSession.callback.onCompleted(attendance)
+                else if (!completed) notifyStopped()
+            else -> if (!completed) notifyStopped()
         }
-        CameraSessionRegistry.clear(sessionId)
     }
 
     private fun buildContent() {
@@ -793,6 +805,7 @@ class IcueFaceCameraActivity : ComponentActivity() {
         if (completed) return
         val scanned = markedPresentMap.size
         if (scanned == 0) {
+            deliverResult()
             finish()
             return
         }
@@ -839,6 +852,7 @@ class IcueFaceCameraActivity : ComponentActivity() {
         })
         card.addView(popupButton("Discard all scans", Color.TRANSPARENT, 0xFFFF5252.toInt(), 0xFFFF5252.toInt()) {
             dialog.dismiss()
+            deliverResult()
             finish()
         })
         card.addView(popupButton("Keep scanning", Color.TRANSPARENT, COLOR_ACCENT_CYAN, Color.TRANSPARENT) {
@@ -1563,6 +1577,7 @@ class IcueFaceCameraActivity : ComponentActivity() {
         )
         runOnUiThread {
             statusPill.text = "Attendance session complete"
+            deliverResult()
             finish()
         }
     }
@@ -1634,6 +1649,7 @@ class IcueFaceCameraActivity : ComponentActivity() {
     private fun fail(code: String, message: String) {
         if (completed || isFinishing) return
         completed = true
+        delivered = true
         android.util.Log.e("IcueFaceCamera", "Closing camera: $code - $message")
         runOnUiThread {
             when (val activeSession = session) {
