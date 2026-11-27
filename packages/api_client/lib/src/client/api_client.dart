@@ -22,6 +22,7 @@ class ApiClient {
     Duration connectTimeout = const Duration(seconds: 20),
     Duration receiveTimeout = const Duration(seconds: 20),
     bool enableLogging = true,
+    bool enableAuth = true,
     void Function(String message)? logPrint,
     String source = defaultSourceValue,
     this.branchIdProvider,
@@ -50,13 +51,16 @@ class ApiClient {
       onSessionExpired?.call();
     }
 
-    _authInterceptor = AuthInterceptor(
-      tokenProvider: _tokenProvider,
-      dio: this.dio,
-      source: source,
-      branchIdProvider: () => currentBranchId,
-      onSessionExpired: expireSession,
-    );
+    final auth = enableAuth
+        ? AuthInterceptor(
+            tokenProvider: _tokenProvider,
+            dio: this.dio,
+            source: source,
+            branchIdProvider: () => currentBranchId,
+            onSessionExpired: expireSession,
+          )
+        : null;
+    _authInterceptor = auth;
     // Fail fast when offline instead of waiting out the connect timeout.
     this.dio.interceptors.add(
       InterceptorsWrapper(
@@ -75,7 +79,9 @@ class ApiClient {
         },
       ),
     );
-    this.dio.interceptors.add(_authInterceptor);
+    if (auth != null) {
+      this.dio.interceptors.add(auth);
+    }
 
     if (enableLogging) {
       this.dio.interceptors.add(LoggingInterceptor(logPrint: logPrint));
@@ -94,7 +100,38 @@ class ApiClient {
         },
         // Read at call time so apps can assign the field after construction.
         onShowErrorMessage: (message) => onShowErrorMessage?.call(message),
-        onSessionExpired: expireSession,
+        onSessionExpired: enableAuth ? expireSession : null,
+      ),
+    );
+  }
+
+  /// Client for the serverless location API (uses the subscription key header
+  /// instead of Node auth/context headers).
+  factory ApiClient.location({
+    ApiEnvironment? environment,
+    String? subscriptionKey,
+    Duration connectTimeout = const Duration(seconds: 20),
+    Duration receiveTimeout = const Duration(seconds: 20),
+    bool enableLogging = true,
+    void Function(String message)? logPrint,
+  }) {
+    final resolved = environment ?? ApiEnvironment.fromEnvironment();
+    return ApiClient(
+      environment: resolved,
+      enableAuth: false,
+      enableLogging: enableLogging,
+      logPrint: logPrint,
+      dio: Dio(
+        BaseOptions(
+          baseUrl: resolved.locationBaseUrl,
+          connectTimeout: connectTimeout,
+          receiveTimeout: receiveTimeout,
+          headers: <String, dynamic>{
+            'Content-Type': 'application/json',
+            'Ocp-Apim-Subscription-Key':
+                subscriptionKey ?? resolved.locationApiKey,
+          },
+        ),
       ),
     );
   }
@@ -103,8 +140,8 @@ class ApiClient {
   final ApiEnvironment environment;
 
   /// `Source` sent with every request (web apps set `'web'` at startup).
-  String get source => _authInterceptor.source ?? defaultSourceValue;
-  set source(String value) => _authInterceptor.source = value;
+  String get source => _authInterceptor?.source ?? defaultSourceValue;
+  set source(String value) => _authInterceptor?.source = value;
   final dynamic Function()? branchIdProvider;
   void Function(String message)? onShowErrorMessage;
   void Function()? onSessionExpired;
@@ -149,7 +186,7 @@ class ApiClient {
   }
 
   TokenProvider? _tokenProvider;
-  late final AuthInterceptor _authInterceptor;
+  AuthInterceptor? _authInterceptor;
 
   TokenProvider? _resolveTokenProvider() {
     if (_tokenProvider != null) return _tokenProvider;
@@ -162,7 +199,7 @@ class ApiClient {
   /// Sets or updates the token provider used by the authentication interceptor.
   void setTokenProvider(TokenProvider provider) {
     _tokenProvider = provider;
-    _authInterceptor.tokenProvider = provider;
+    _authInterceptor?.tokenProvider = provider;
   }
 
   /// Current active branch ID, resolved live so branch switches take effect.

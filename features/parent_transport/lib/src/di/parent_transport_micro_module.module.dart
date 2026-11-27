@@ -26,16 +26,19 @@ class ParentTransportPackageModule extends _i526.MicroPackageModule {
   // initializes the registration of main-scope dependencies inside of GetIt
   @override
   _i687.FutureOr<void> init(_i526.GetItHelper gh) {
-    final locationClientModule = _$LocationClientModule();
-    gh.lazySingleton<_i633.ApiClient>(
-      () => locationClientModule.locationClient(),
-      instanceName: 'location',
+    gh.lazySingleton<_i80.LocationService>(
+      () => _i80.LocationService(gh<_i633.ApiClient>(instanceName: 'location')),
     );
     gh.lazySingleton<_i711.ParentTransportService>(
       () => _i711.ParentTransportService(gh<_i633.ApiClient>()),
     );
-    gh.lazySingleton<_i80.LocationService>(
-      () => _i80.LocationService(gh<_i633.ApiClient>(instanceName: 'location')),
+    gh.lazySingleton<_i726.ParentTrackingProvider>(
+      () => _i726.ParentTrackingProvider(
+        gh<_i711.ParentTransportService>(),
+        gh<_i80.LocationService>(),
+        gh<_i662.ParentAuthProvider>(),
+        gh<_i662.ParentDeviceInfo>(),
+      ),
     );
     gh.lazySingleton<_i1065.ParentVehiclesProvider>(
       () => _i1065.ParentVehiclesProvider(
@@ -55,15 +58,5 @@ class ParentTransportPackageModule extends _i526.MicroPackageModule {
         gh<_i662.ParentAuthProvider>(),
       ),
     );
-    gh.lazySingleton<_i726.ParentTrackingProvider>(
-      () => _i726.ParentTrackingProvider(
-        gh<_i711.ParentTransportService>(),
-        gh<_i80.LocationService>(),
-        gh<_i662.ParentAuthProvider>(),
-        gh<_i662.ParentDeviceInfo>(),
-      ),
-    );
   }
 }
-
-class _$LocationClientModule extends _i80.LocationClientModule {}

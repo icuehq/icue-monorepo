@@ -3,14 +3,23 @@ import 'package:test/test.dart';
 
 void main() {
   group('ApiEnvironment', () {
-    test('dev has correct base URL and flags', () {
+    test('dev has correct base URLs and flags', () {
       expect(ApiEnvironment.dev.baseUrl, equals('https://itraxpro.com'));
+      expect(
+        ApiEnvironment.dev.locationBaseUrl,
+        equals(
+          'https://func-locservices-icue-dev01-apim.azure-api.net/func-locservices-icue-dev01/v1',
+        ),
+      );
+      expect(ApiEnvironment.dev.locationApiKey, equals('ABC'));
       expect(ApiEnvironment.dev.isDev, isTrue);
       expect(ApiEnvironment.dev.isProd, isFalse);
     });
 
-    test('prod has correct base URL and flags', () {
+    test('prod has correct base URLs and flags', () {
       expect(ApiEnvironment.prod.baseUrl, equals('https://icuepro.com'));
+      expect(ApiEnvironment.prod.locationBaseUrl, equals('https://test-url'));
+      expect(ApiEnvironment.prod.locationApiKey, equals('ABC'));
       expect(ApiEnvironment.prod.isProd, isTrue);
       expect(ApiEnvironment.prod.isDev, isFalse);
     });
@@ -68,6 +77,35 @@ void main() {
 
       provider.branchId = 202;
       expect(client.currentBranchId, equals(202));
+    });
+
+    test('location client uses environment locationBaseUrl, static key, and skips auth', () {
+      final devClient = ApiClient.location();
+      expect(devClient.environment, equals(ApiEnvironment.dev));
+      expect(
+        devClient.dio.options.baseUrl,
+        equals(ApiEnvironment.dev.locationBaseUrl),
+      );
+      expect(
+        devClient.dio.options.headers['Ocp-Apim-Subscription-Key'],
+        equals('ABC'),
+      );
+      expect(
+        devClient.dio.interceptors.any((i) => i is AuthInterceptor),
+        isFalse,
+      );
+      expect(
+        devClient.dio.interceptors.any((i) => i is ErrorInterceptor),
+        isTrue,
+      );
+
+      final prodClient = ApiClient.location(environment: ApiEnvironment.prod);
+      expect(prodClient.environment, equals(ApiEnvironment.prod));
+      expect(prodClient.dio.options.baseUrl, equals('https://test-url'));
+      expect(
+        prodClient.dio.options.headers['Ocp-Apim-Subscription-Key'],
+        equals(ApiEnvironment.prod.locationApiKey),
+      );
     });
   });
 

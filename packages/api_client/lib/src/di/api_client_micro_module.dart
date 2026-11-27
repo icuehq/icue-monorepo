@@ -4,11 +4,13 @@ import 'package:injectable/injectable.dart';
 @microPackageInit
 void initMicroPackage() {}
 
-/// Injectable module that registers the centralized [ApiClient] singleton.
+/// Injectable module that registers the centralized [ApiClient] singletons.
 @module
 abstract class ApiClientModule {
   @lazySingleton
-  ApiClient apiClient() {
-    return ApiClient();
-  }
+  ApiClient apiClient() => ApiClient();
+
+  @Named('location')
+  @lazySingleton
+  ApiClient locationClient() => ApiClient.location();
 }

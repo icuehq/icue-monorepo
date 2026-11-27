@@ -17,6 +17,10 @@ class ApiClientPackageModule extends _i526.MicroPackageModule {
   _i687.FutureOr<void> init(_i526.GetItHelper gh) {
     final apiClientModule = _$ApiClientModule();
     gh.lazySingleton<_i307.ApiClient>(() => apiClientModule.apiClient());
+    gh.lazySingleton<_i307.ApiClient>(
+      () => apiClientModule.locationClient(),
+      instanceName: 'location',
+    );
   }
 }
 

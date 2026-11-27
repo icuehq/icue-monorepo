@@ -59,15 +59,21 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
     final apiClient = getIt<ApiClient>()
       ..source = _parentSource
-      ..isOnline = (() => connectivity.isOnline)
-      ..setTokenProvider(getIt<ParentTokenProvider>())
-      // API failures (4xx/5xx, offline) show as a toast over the current page.
-      ..onShowErrorMessage = (message) {
-        final overlay = rootNavigatorKey.currentState?.overlay;
-        if (overlay != null) IcueToast.error(overlay.context, message);
-      }
-      // Forward unexpected API failures to Crashlytics as non-fatals.
-      ..onLogCrash = reportApiError;
+      ..setTokenProvider(getIt<ParentTokenProvider>());
+    for (final client in [
+      apiClient,
+      getIt<ApiClient>(instanceName: 'location'),
+    ]) {
+      client
+        ..isOnline = (() => connectivity.isOnline)
+        // API failures (4xx/5xx, offline) show as a toast over the current page.
+        ..onShowErrorMessage = (message) {
+          final overlay = rootNavigatorKey.currentState?.overlay;
+          if (overlay != null) IcueToast.error(overlay.context, message);
+        }
+        // Forward unexpected API failures to Crashlytics as non-fatals.
+        ..onLogCrash = reportApiError;
+    }
     // A 401 clears the session; the router then redirects to login.
     getIt<ParentTokenProvider>().onSessionExpired = () =>
         unawaited(getIt<ParentAuthProvider>().clearSession());

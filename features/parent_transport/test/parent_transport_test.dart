@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:parent_transport/src/models/live_track.dart';
 import 'package:parent_transport/src/models/transport_record.dart';
 import 'package:parent_transport/src/models/vehicle_location.dart';
+import 'package:parent_transport/src/services/location_service.dart';
 import 'package:parent_transport/src/services/parent_transport_service.dart';
 
 class _FakeApiClient extends Fake implements ApiClient {
@@ -119,6 +120,30 @@ void main() {
         TransportRecord.fromJson({'Id': 1, 'Mode': 'Drop'}).isPickup,
         isFalse,
       );
+    });
+  });
+
+  group('LocationService', () {
+    test('getActiveRoute and getLiveTrack post expected payloads', () async {
+      final api = _FakeApiClient()
+        ..body = {'route_id': 12, 'route_track_id': 34};
+      final active = await LocationService(api).getActiveRoute(12);
+      expect(api.lastData, {'route_id': '12'});
+      expect(active.routeId, '12');
+      expect(active.routeTrackId, '34');
+
+      api.body = {
+        'RouteTrackId': 34,
+        'coordinates': [
+          [12.3, 77.4],
+        ],
+        'CoordinatesTime': '10:00:00',
+        'ServerTime': '10:00:05',
+      };
+      final track = await LocationService(api).getLiveTrack(active);
+      expect(api.lastData, {'route_id': '12', 'route_track_id': '34'});
+      expect(track.routeTrackId, '34');
+      expect(track.coordinates.single, [12.3, 77.4]);
     });
   });
 }

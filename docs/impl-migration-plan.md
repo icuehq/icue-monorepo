@@ -122,7 +122,7 @@ Changes from legacy:
 - Errors for "not started / completed" are localized by the page, not set as text by the provider.
 
 Setup you must do (nothing secret is committed):
-- Serverless tracker: `--dart-define=LOCATION_API_KEY=<subscription key>` (and optionally `LOCATION_API_URL`). The old key was hardcoded in legacy source and should be rotated. Without the key, serverless students cannot track.
+- Serverless tracker: uses `ApiEnvironment.locationBaseUrl` and a static subscription key.
 - Android Maps: `MAPS_API_KEY` in `~/.gradle/gradle.properties` or the environment.
 - iOS Maps: `MAPS_API_KEY=<key>` in `ios/Flutter/Secrets.xcconfig` (gitignored).
 - Not device-tested: map rendering, gliding, and push-then-track flow.
@@ -161,7 +161,7 @@ Checks on the whole workspace: `melos run lint` passes; `dart format` is clean; 
 
 Still open (need the owner or a device):
 - Register the parent dev apps in `icueadmin-dev` and replace the three temporary dev Firebase files.
-- Provide `android/key.properties`, the Maps keys and `LOCATION_API_KEY`; rotate the old hardcoded Azure and Maps keys.
+- Provide `android/key.properties` and the Maps keys; rotate the old hardcoded Maps keys.
 - `pod install`, then a device run of the whole flow (login, pick child, tracking, SafeHands, gate pass, School Connect, a sandbox meal payment).
 - Confirm with the backend: the serverless route id source (`getStuRtDetails` first route), `Source=adminapp` on `saveEscortPhoto`, and the `NSAllowsArbitraryLoads` ATS exception.
 - Web is not supported (the old `web/` build only served DevicePreview): the Maps web script and keys are not set up.

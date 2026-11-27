@@ -93,6 +93,15 @@ android {
     }
 }
 
+if (!keystorePropertiesFile.exists()) {
+    androidComponents {
+        onVariants(selector().withBuildType("release").withFlavor("default" to "dev")) { variant ->
+            // Fall back to debug signing for dev release builds when android/key.properties is absent.
+            variant.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

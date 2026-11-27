@@ -1,33 +1,41 @@
-# iCue Parent (`impl`)
+# iCue Parent
 
-Parent/guardian app: students, live bus tracking, SafeHands escorts, gate pass, School Connect (complaints, events, entry QR), mess vouchers with online payment, announcements. Migrated from the old `impl` project; see `docs/impl-migration-plan.md` for what moved where.
+![iCue logo](https://bitbucket.org/icueteam/icueschoolapp/src/main/assets/logo.png)
 
-REST only (no Firestore). Features live in `features/*`; this app keeps the entry point, DI, routing and the home/profile screens.
+## Getting Started
 
-## Run
+## Generate APK/Appbundle
 
-Flavors are `dev` and `prod`; the same name goes to `--dart-define=ENV=`.
+### For generating the PROD builds
 
-```bash
-flutter run --flavor dev --dart-define=ENV=dev
+Generating the PROD appbundle:
+
+```sh
+flutter build appbundle --dart-define=ENVIRONMENT=PROD --flavor prod
 ```
 
-Launch configs for VS Code (including the Firebase emulator variants) are in `.vscode/launch.json`.
+Generating the PROD APK:
 
-## Keys that are not in git
+```sh
+flutter build apk --dart-define=ENVIRONMENT=PROD --flavor prod
+```
 
-| What | Where |
-|---|---|
-| Serverless tracker subscription key | `--dart-define=LOCATION_API_KEY=...` (optional `LOCATION_API_URL`) |
-| Google Maps key, Android | `MAPS_API_KEY` in `~/.gradle/gradle.properties` or the environment |
-| Google Maps key, iOS | `MAPS_API_KEY=...` in `ios/Flutter/Secrets.xcconfig` |
-| Release signing | `android/key.properties` pointing at the shared keystore |
-| Firebase configs | `android/app/src/<flavor>/google-services.json`, `ios/config/<env>/GoogleService-Info.plist` |
+### For generating the DEV builds
 
-The dev Firebase files temporarily reuse the `icueadmin-dev` apps until the parent dev apps are registered (`com.icue.parent.impl.dev`, `com.thoughtniques.icue.dev`).
+Generating the DEV appbundle:
 
-## Checks
+```sh
+flutter build appbundle --dart-define=ENVIRONMENT=DEV --flavor dev
+```
 
-```bash
-melos run lint && melos run format:check && melos run test
+Generating the DEV APK:
+
+```sh
+flutter build apk --dart-define=ENVIRONMENT=DEV --flavor dev
+```
+
+### Build Runner CMD
+
+```sh
+dart run build_runner build --delete-conflicting-outputs
 ```
