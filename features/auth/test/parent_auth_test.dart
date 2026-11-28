@@ -82,6 +82,17 @@ void main() {
       );
       expect(student.classSection, isNull);
     });
+
+    test('parses numeric and string booleans on student flags', () {
+      final json = _studentJson()
+        ..['IsServerLessCnfg'] = 1
+        ..['ShowETA'] = 'true'
+        ..['ShowRoutePanel'] = '0';
+      final student = ParentStudent.fromJson(json);
+      expect(student.isServerLessConfig, isTrue);
+      expect(student.showEta, isTrue);
+      expect(student.showRoutePanel, isFalse);
+    });
   });
 
   group('ParentAuthService', () {

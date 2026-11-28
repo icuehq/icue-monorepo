@@ -877,4 +877,10 @@ class ParentLocalizationsEs extends ParentLocalizations {
 
   @override
   String get expiryDateLabel => 'Fecha de vencimiento';
+
+  @override
+  String get connectingToLiveGps => 'Conectando al GPS en vivo...';
+
+  @override
+  String get gpsSignalLost => 'Señal GPS perdida';
 }

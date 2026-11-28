@@ -12,9 +12,8 @@ import 'package:parent_transport/src/ui/widgets/live_map.dart';
 import 'package:parent_transport/src/ui/widgets/route_notifications_dialog.dart';
 import 'package:provider/provider.dart';
 
-const _pollInterval = Duration(seconds: 5);
-
-/// Live bus map of the selected student; polls every 5 s while in the foreground.
+/// Live bus map of the selected student with adaptive foreground polling
+/// (10 s stopped, 3 s near stop, 5 s normal).
 class TrackBusPage extends StatefulWidget {
   const TrackBusPage({super.key});
 
@@ -24,7 +23,8 @@ class TrackBusPage extends StatefulWidget {
 
 class _TrackBusPageState extends State<TrackBusPage>
     with WidgetsBindingObserver {
-  Timer? _timer;
+  bool _pollingActive = false;
+  int _sessionId = 0;
   bool _messageShown = false;
 
   @override
@@ -36,8 +36,8 @@ class _TrackBusPageState extends State<TrackBusPage>
 
   @override
   void dispose() {
+    _stop();
     WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
     super.dispose();
   }
 
@@ -47,21 +47,43 @@ class _TrackBusPageState extends State<TrackBusPage>
       _start();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      _timer?.cancel();
+      _stop();
     }
+  }
+
+  void _stop() {
+    _pollingActive = false;
+    _sessionId++;
   }
 
   void _start() {
     if (!mounted) return;
-    final provider = context.read<ParentTrackingProvider>();
-    _timer?.cancel();
-    provider
-      ..reset()
-      ..refresh();
-    _timer = Timer.periodic(
-      _pollInterval,
-      (_) => provider.refresh(polling: true),
-    );
+    _stop();
+    _pollingActive = true;
+    _messageShown = false;
+    final session = _sessionId;
+    final provider = context.read<ParentTrackingProvider>()..reset();
+    unawaited(_pollLoop(provider, session));
+  }
+
+  Future<void> _pollLoop(ParentTrackingProvider provider, int session) async {
+    var first = true;
+    while (mounted && _pollingActive && session == _sessionId) {
+      final stopwatch = Stopwatch()..start();
+      await provider.refresh(polling: !first);
+      first = false;
+      if (!mounted || !_pollingActive || session != _sessionId) break;
+      if (provider.status == TrackingStatus.notStarted ||
+          provider.status == TrackingStatus.completed ||
+          provider.status == TrackingStatus.unavailable) {
+        _pollingActive = false;
+        break;
+      }
+      final wait = provider.nextPollInterval() - stopwatch.elapsed;
+      if (wait > Duration.zero) {
+        await Future<void>.delayed(wait);
+      }
+    }
   }
 
   String? _messageFor(ParentTrackingProvider provider) {
@@ -79,7 +101,7 @@ class _TrackBusPageState extends State<TrackBusPage>
     final message = _messageFor(provider);
     if (message == null || _messageShown) return;
     _messageShown = true;
-    _timer?.cancel();
+    _stop();
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       showDialog<void>(
@@ -132,10 +154,15 @@ class _TrackBusPageState extends State<TrackBusPage>
             )
           : null,
       body: IcueSheetBody(
-        loading: student == null || provider.liveData == null,
+        loading: student == null,
         child: student == null
             ? const SizedBox.shrink()
-            : LiveMap(data: provider.liveData, student: student),
+            : LiveMap(
+                data: provider.liveData,
+                student: student,
+                loading: provider.liveData == null,
+                pollInterval: provider.nextPollInterval(),
+              ),
       ),
     );
   }

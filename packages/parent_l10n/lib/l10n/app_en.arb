@@ -438,5 +438,7 @@
   "voucherExpired": "Expired",
   "voucherUnused": "Unused",
   "effectiveDateLabel": "Effective Date",
-  "expiryDateLabel": "Expiry Date"
+  "expiryDateLabel": "Expiry Date",
+  "connectingToLiveGps": "Connecting to live GPS...",
+  "gpsSignalLost": "GPS signal lost"
 }

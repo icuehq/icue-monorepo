@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:parent_transport/src/models/live_track.dart';
 import 'package:parent_transport/src/models/route_coordinates.dart';
 import 'package:parent_transport/src/models/transport_record.dart';
@@ -9,6 +10,7 @@ import 'package:parent_transport/src/models/vehicle_location.dart';
 import 'package:parent_transport/src/providers/parent_tracking_provider.dart';
 import 'package:parent_transport/src/services/location_service.dart';
 import 'package:parent_transport/src/services/parent_transport_service.dart';
+import 'package:parent_transport/src/ui/widgets/live_bus_animator.dart';
 
 class _FakeApiClient extends Fake implements ApiClient {
   @override
@@ -58,7 +60,7 @@ class _FakeApiClient extends Fake implements ApiClient {
 }
 
 void main() {
-  test('VehicleLocation parses the first-load payload', () {
+  test('VehicleLocation parses the first-load payload and speed', () {
     final v = VehicleLocation.fromJson({
       'RouteDetailsId': 7,
       'RouteNo': 'R1',
@@ -67,6 +69,7 @@ void main() {
         [12, 77.5],
       ],
       'CoordinatesTime': '10:00:00',
+      'CoordinatesSpeed': 32.5,
       'ServerTime': '10:00:05',
       'MsgAvailable': true,
       'Mode': 'Pickup',
@@ -79,18 +82,23 @@ void main() {
       ],
     });
     expect(v.coordinates.first, [12.0, 77.5]);
+    expect(v.coordinatesSpeed, 32.5);
     expect(v.driver?.mobile, '9876543210');
     expect(v.stops?.single.pickPoint, 'Gate');
   });
 
-  test('LiveTrack accepts numeric or string route track ids', () {
+  test('LiveTrack accepts numeric or string route track ids and speed', () {
     final t = LiveTrack.fromJson({
       'RouteTrackId': 5,
+      'RouteDetailsId': 12,
+      'CoordinatesSpeed': 18,
       'coordinates': [
         [1, 2],
       ],
     });
     expect(t.routeTrackId, '5');
+    expect(t.routeDetailsId, '12');
+    expect(t.coordinatesSpeed, 18.0);
   });
 
   group('ParentTransportService', () {
@@ -113,6 +121,30 @@ void main() {
       final result = await ParentTransportService(api)
           .getVehicleLocation(studentId: 1, routeCached: false);
       expect((result as VehicleLocationRefused).message, 'Not allowed');
+    });
+
+    test('getStudentRoute picks only started route', () async {
+      final api = _FakeApiClient()
+        ..body = {
+          'Routes': [
+            {'Id': 10, 'Mode': 'Pickup', 'RtStarted': false},
+            {
+              'Id': 12,
+              'RtNo': 'R12',
+              'Mode': 'Drop',
+              'RtStarted': true,
+              'PointOfContact': 'PRE_NO',
+              'LatLng': [17.4, 78.4],
+              'IsServerLessCnfg': true,
+            },
+          ],
+        };
+      final route = await ParentTransportService(api).getStudentRoute(1);
+      expect(route?.routeId, 12);
+      expect(route?.mode, 'Drop');
+      expect(route?.pointOfContact, 'PRE_NO');
+      expect(route?.latLng, [17.4, 78.4]);
+      expect(route?.isServerLessConfig, isTrue);
     });
 
     test('getTransportRecords sends US dates', () async {
@@ -148,20 +180,48 @@ void main() {
   });
 
   group('LocationService', () {
-    test('getActiveRoute and getLiveTrack send GET query parameters', () async {
+    test('getActiveRoute, getTripMetadata, and getLiveTrack send GET params and map statuses', () async {
       final api = _FakeApiClient()
         ..body = {'route_id': 12, 'route_track_id': 34};
       final active = await LocationService(api).getActiveRoute(12);
       expect(api.lastPath, '/getactiveroute');
       expect(api.lastQueryParameters, {'route_id': '12'});
       expect(api.lastData, isNull);
-      expect(active.routeId, '12');
-      expect(active.routeTrackId, '34');
+      expect(active?.routeId, '12');
+      expect(active?.routeTrackId, '34');
+
+      api.body = {
+        'RouteNo': 'R12',
+        'RoutePRENo': '9888877777',
+        'DriverData': {
+          'Name': 'D',
+          'Mobile': '9111122222',
+          'VehicleNumber': 'V',
+        },
+        'routeCoOrdinates': [
+          {
+            'PickPoint': 'Main Gate',
+            'coordinates': [12.31, 77.41],
+          },
+        ],
+      };
+      final meta = await LocationService(api)
+          .getTripMetadata(studentId: 42, route: active!);
+      expect(api.lastPath, '/tripmetadata');
+      expect(api.lastQueryParameters, {
+        'student_id': '42',
+        'route_id': '12',
+        'route_track_id': '34',
+      });
+      expect(meta?.routeNo, 'R12');
+      expect(meta?.routePreNo, '9888877777');
 
       api.body = {
         'RouteTrackId': 34,
+        'CoordinatesSpeed': 24.5,
         'coordinates': [
           [12.3, 77.4],
+          [12.305, 77.405],
         ],
         'CoordinatesTime': '10:00:00',
         'ServerTime': '10:00:05',
@@ -172,14 +232,35 @@ void main() {
         'route_id': '12',
         'route_track_id': '34',
       });
-      expect(api.lastData, isNull);
-      expect(track.routeTrackId, '34');
-      expect(track.coordinates.single, [12.3, 77.4]);
+      expect(track, isA<LiveTrackData>());
+      final data = (track as LiveTrackData).track;
+      expect(data.routeTrackId, '34');
+      expect(data.coordinatesSpeed, 24.5);
+      expect(data.coordinates.last, [12.305, 77.405]);
+
+      api
+        ..status = 201
+        ..body = null;
+      expect(
+        await LocationService(api).getLiveTrack(active),
+        isA<LiveTrackEnded>(),
+      );
+
+      api.status = 204;
+      expect(
+        await LocationService(api).getLiveTrack(active),
+        isA<LiveTrackNone>(),
+      );
+      expect(await LocationService(api).getActiveRoute(12), isNull);
     });
   });
 
   group('ParentTrackingProvider', () {
-    ParentStudent student({bool serverless = true}) => ParentStudent(
+    ParentStudent student({
+      bool serverless = true,
+      String? pickPoint = 'Gate',
+      bool? showEta = true,
+    }) => ParentStudent(
       organizationId: 1,
       branchId: 1,
       zoneId: 1,
@@ -191,6 +272,8 @@ void main() {
       roles: const <ParentAppFeature>[],
       parentAppFeature: const ParentAppFeature(id: 1, name: ''),
       isServerLessConfig: serverless,
+      pickPoint: pickPoint,
+      showEta: showEta,
     );
 
     test('sets unavailable when initial serverless lookup fails', () async {
@@ -225,11 +308,128 @@ void main() {
       await provider.refresh();
       expect(provider.status, TrackingStatus.live);
       expect(provider.liveData, isNotNull);
+      expect(provider.liveData?.coordinates, [12.305, 77.405]);
+      expect(provider.routeNo, 'R12');
+      expect(provider.liveData?.etaValue, '4 mins');
+      expect(provider.liveData?.msgAvailable, isTrue);
+      expect(provider.driverMobile, '9111122222');
 
       location.failLiveTrack = true;
       await provider.refresh(polling: true);
       expect(provider.status, TrackingStatus.live);
       expect(provider.liveData, isNotNull);
+    });
+
+    test('ends tracking with completed on serverless 201', () async {
+      final auth = _FakeAuthProvider(student());
+      final service = _FakeTransportService();
+      final location = _FakeLocationService();
+      final provider = ParentTrackingProvider(
+        service,
+        location,
+        auth,
+        _FakeDeviceInfo(),
+      );
+
+      await provider.refresh();
+      expect(provider.isLive, isTrue);
+
+      location.endLiveTrack = true;
+      await provider.refresh(polling: true);
+      expect(provider.status, TrackingStatus.completed);
+      expect(provider.liveData, isNull);
+    });
+
+    test('resolves serverless contact according to PointOfContact', () {
+      const meta = LiveTrackMetadata(
+        routeNo: 'R1',
+        routePreNo: '9888877777',
+        driver: DriverData(name: 'D', mobile: '9111122222', vehicleNumber: 'V'),
+      );
+      expect(
+        ParentTrackingProvider.resolveServerlessContact(
+          pointOfContact: null,
+          metadata: meta,
+        ),
+        isNull,
+      );
+      expect(
+        ParentTrackingProvider.resolveServerlessContact(
+          pointOfContact: '',
+          metadata: meta,
+        ),
+        isNull,
+      );
+      expect(
+        ParentTrackingProvider.resolveServerlessContact(
+          pointOfContact: 'PRE_NO',
+          metadata: meta,
+        ),
+        '9888877777',
+      );
+      expect(
+        ParentTrackingProvider.resolveServerlessContact(
+          pointOfContact: 'DRIVER',
+          metadata: meta,
+        ),
+        '9111122222',
+      );
+    });
+
+    test(
+      'computes adaptive poll intervals for stopped, near stop, and normal',
+      () async {
+        final auth = _FakeAuthProvider(student());
+        final service = _FakeTransportService();
+        final location = _FakeLocationService()..speed = 0;
+        final provider = ParentTrackingProvider(
+          service,
+          location,
+          auth,
+          _FakeDeviceInfo(),
+        );
+
+        await provider.refresh();
+        expect(provider.nextPollInterval(), const Duration(seconds: 10));
+
+        // Move within 500 m of the student stop [12.306, 77.406] at speed 25 km/h.
+        location.speed = 25;
+        await provider.refresh(polling: true);
+        expect(provider.nextPollInterval(), const Duration(seconds: 3));
+
+        // Move > 500 m away from stop at speed 25 km/h.
+        location.coords = const [
+          [12.5, 77.5],
+        ];
+        await provider.refresh(polling: true);
+        expect(provider.nextPollInterval(), const Duration(seconds: 5));
+      },
+    );
+  });
+
+  group('RouteSnapping', () {
+    test('projects onto segment midpoint instead of vertex', () {
+      const line = [LatLng(0, 0), LatLng(0, 0.001)];
+      final res = RouteSnapping.snapToRoute(
+        const LatLng(0.0001, 0.0005),
+        line,
+        0,
+      );
+      expect(res.offRoute, isFalse);
+      expect(res.snapped.latitude, closeTo(0, 1e-6));
+      expect(res.snapped.longitude, closeTo(0.0005, 1e-6));
+    });
+
+    test('restores anchorIndex when fix is off-route (> 80 m)', () {
+      const line = [LatLng(0, 0), LatLng(0, 0.001), LatLng(0, 0.002)];
+      final res = RouteSnapping.snapToRoute(
+        const LatLng(0.01, 0.0015),
+        line,
+        0,
+      );
+      expect(res.offRoute, isTrue);
+      expect(res.segmentIndex, 0);
+      expect(res.snapped, const LatLng(0.01, 0.0015));
     });
   });
 }
@@ -251,36 +451,78 @@ class _FakeDeviceInfo extends Fake implements ParentDeviceInfo {
 
 class _FakeTransportService extends Fake implements ParentTransportService {
   @override
-  Future<({int routeId, String? mode})?> getStudentRoute(int studentId) async =>
-      (routeId: 12, mode: 'Pickup');
+  Future<ActiveStudentRoute?> getStudentRoute(int studentId) async =>
+      const ActiveStudentRoute(
+        routeId: 12,
+        mode: 'Pickup',
+        pointName: 'Gate',
+        pointOfContact: 'DRIVER',
+        latLng: <double>[12.306, 77.406],
+      );
+
+  @override
+  Future<RouteEta?> getEtaByRouteTrackId({
+    required int studentId,
+    required String routeTrackId,
+    String? pickPoint,
+  }) async => const RouteEta(etaValue: '4 mins', msgAvailable: true);
 
   @override
   Future<RouteCoordinates> getRouteCoordinates({
     required int studentId,
     required int routeDetailsId,
   }) async => const RouteCoordinates(path: <List<double>>[]);
+
+  @override
+  Future<void> pingConnectionStats({
+    required int studentId,
+    required String? contact,
+    required Map<String, dynamic> deviceInfo,
+    required DateTime now,
+  }) async {}
 }
 
 class _FakeLocationService extends Fake implements LocationService {
   bool failActiveRoute = false;
   bool failLiveTrack = false;
+  bool endLiveTrack = false;
+  double speed = 20;
+  List<List<double>> coords = const <List<double>>[
+    <double>[12.3, 77.4],
+    <double>[12.305, 77.405],
+  ];
 
   @override
-  Future<ActiveRoute> getActiveRoute(int routeId) async {
+  Future<ActiveRoute?> getActiveRoute(int routeId) async {
     if (failActiveRoute) throw const NetworkException();
     return const ActiveRoute(routeId: '12', routeTrackId: '34');
   }
 
   @override
-  Future<LiveTrack> getLiveTrack(ActiveRoute route) async {
+  Future<LiveTrackMetadata?> getTripMetadata({
+    required int studentId,
+    required ActiveRoute route,
+  }) async => const LiveTrackMetadata(
+    routeNo: 'R12',
+    routePreNo: '9888877777',
+    driver: DriverData(name: 'D', mobile: '9111122222', vehicleNumber: 'V'),
+    stops: <RouteStop>[
+      RouteStop(pickPoint: 'Gate', coordinates: <double>[12.306, 77.406]),
+    ],
+  );
+
+  @override
+  Future<LiveTrackResult> getLiveTrack(ActiveRoute route) async {
     if (failLiveTrack) throw const NetworkException();
-    return const LiveTrack(
-      routeTrackId: '34',
-      coordinates: <List<double>>[
-        <double>[12.3, 77.4],
-      ],
-      coordinatesTime: '10:00:00',
-      serverTime: '10:00:05',
+    if (endLiveTrack) return const LiveTrackEnded();
+    return LiveTrackData(
+      LiveTrack(
+        routeTrackId: '34',
+        coordinates: coords,
+        coordinatesTime: '10:00:00',
+        coordinatesSpeed: speed,
+        serverTime: '10:00:05',
+      ),
     );
   }
 }

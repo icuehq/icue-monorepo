@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:test/test.dart';
 
@@ -117,6 +119,24 @@ void main() {
         equals(ApiEnvironment.prod.locationApiKey),
       );
     });
+
+    test(
+      'location client attaches Bearer token when TokenProvider is set',
+      () async {
+        final tokenProvider = _MockTokenProvider('azure-jwt');
+        final client = ApiClient.location(tokenProvider: tokenProvider);
+        final options = RequestOptions(path: '/getlivetrack');
+        final interceptor = client.dio.interceptors.first;
+        final done = Completer<RequestOptions>();
+        interceptor.onRequest(options, _TestRequestHandler(done.complete));
+        final nextOptions = await done.future;
+        expect(
+          nextOptions.headers['Authorization'],
+          equals('Bearer azure-jwt'),
+        );
+        expect(nextOptions.headers.containsKey('token'), isFalse);
+      },
+    );
   });
 
   group('ApiException user-friendly default messages', () {

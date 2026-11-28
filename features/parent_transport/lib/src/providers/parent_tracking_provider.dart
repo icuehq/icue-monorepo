@@ -63,7 +63,9 @@ class ParentTrackingProvider extends ChangeNotifier {
   RouteCoordinates? _route;
   List<RouteStop> _stops = <RouteStop>[];
   String? _mode;
+  ActiveStudentRoute? _studentRoute;
   ActiveRoute? _activeRoute;
+  LiveTrackMetadata? _metadata;
   int? _routeDetailsId;
   int? _studentIdSeen;
 
@@ -88,9 +90,26 @@ class ParentTrackingProvider extends ChangeNotifier {
     _route = null;
     _stops = <RouteStop>[];
     _mode = null;
+    _studentRoute = null;
     _activeRoute = null;
+    _metadata = null;
     _routeDetailsId = null;
     notifyListeners();
+  }
+
+  /// Adaptive polling interval: 10 s when stopped, 3 s within 500 m of the
+  /// student's stop, 5 s otherwise.
+  Duration nextPollInterval() {
+    final data = liveData;
+    if (data == null) return const Duration(seconds: 5);
+    if (data.speed.round() == 0) return const Duration(seconds: 10);
+    final bus = data.busPosition;
+    final stopCoords = data.studentStop?.coordinates;
+    if (bus != null && stopCoords != null && stopCoords.length >= 2) {
+      final stop = LatLng(stopCoords.first, stopCoords.last);
+      if (distanceMeters(bus, stop) < 500) return const Duration(seconds: 3);
+    }
+    return const Duration(seconds: 5);
   }
 
   /// One refresh. [polling] is false for the first call of a page visit.
@@ -99,7 +118,7 @@ class ParentTrackingProvider extends ChangeNotifier {
     if (current == null) return;
     try {
       if (current.isServerLessConfig ?? false) {
-        await _refreshServerless(current);
+        await _refreshServerless(current, polling: polling);
       } else {
         await _refreshServer(current, polling: polling);
       }
@@ -141,9 +160,10 @@ class ParentTrackingProvider extends ChangeNotifier {
         message = null;
         liveData = _buildLiveData(
           student: student,
-          coordinates: location.coordinates,
+          fix: location.coordinates.firstOrNull ?? const <double>[],
           coordinatesTime: location.coordinatesTime,
           serverTime: location.serverTime,
+          speed: location.coordinatesSpeed,
           etaValue: location.etaValue,
           msgAvailable: location.msgAvailable,
         );
@@ -151,25 +171,133 @@ class ParentTrackingProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _refreshServerless(ParentStudent student) async {
-    if (_activeRoute == null) {
-      final route = await _service.getStudentRoute(student.id);
+  Future<void> _refreshServerless(
+    ParentStudent student, {
+    required bool polling,
+  }) async {
+    var route = _studentRoute;
+    if (route == null) {
+      route = await _service.getStudentRoute(student.id);
       if (route == null) return _finish(TrackingStatus.notStarted);
+      _studentRoute = route;
       _mode = route.mode;
-      _routeDetailsId = route.routeId;
-      _activeRoute = await _location.getActiveRoute(route.routeId);
-      await _loadRoute(student.id, route.routeId);
     }
-    final track = await _location.getLiveTrack(_activeRoute!);
-    routeTrackId = int.tryParse(track.routeTrackId) ?? 0;
-    status = TrackingStatus.live;
-    message = null;
-    liveData = _buildLiveData(
-      student: student,
-      coordinates: track.coordinates,
-      coordinatesTime: track.coordinatesTime,
-      serverTime: track.serverTime,
-    );
+    if (route.isServerLessConfig == false) {
+      return _refreshServer(student, polling: polling);
+    }
+
+    var active = _activeRoute;
+    final firstLoad = active == null;
+    if (active == null) {
+      active = await _location.getActiveRoute(route.routeId);
+      if (active == null) {
+        return _finish(
+          _route != null ? TrackingStatus.completed : TrackingStatus.notStarted,
+        );
+      }
+      _activeRoute = active;
+      _routeDetailsId = route.routeId;
+      await _loadRoute(student.id, route.routeId);
+      if (!polling) unawaited(_ping(student));
+    }
+
+    final metadataFuture = _metadata == null
+        ? _safeMetadata(student.id, active)
+        : Future<LiveTrackMetadata?>.value(_metadata);
+    final etaFuture = (student.showEta ?? true)
+        ? _safeEta(student.id, active.routeTrackId, student.pickPoint)
+        : Future<RouteEta?>.value();
+    final trackFuture = _location.getLiveTrack(active);
+
+    // Await sequentially so trackFuture's ApiException propagates directly
+    // (Record.wait wraps it in ParallelWaitError) while all three run concurrently.
+    final trackResult = await trackFuture;
+    final metadata = await metadataFuture;
+    final eta = await etaFuture;
+
+    switch (trackResult) {
+      case LiveTrackEnded():
+        _finish(TrackingStatus.completed);
+      case LiveTrackNone():
+        _finish(
+          _route != null ? TrackingStatus.completed : TrackingStatus.notStarted,
+        );
+      case LiveTrackData(:final track):
+        if (metadata != null) _metadata = metadata;
+        final metaRouteNo = _metadata?.routeNo ?? '';
+        if (metaRouteNo.isNotEmpty) {
+          routeNo = metaRouteNo;
+        } else if ((route.routeNo ?? '').isNotEmpty) {
+          routeNo = route.routeNo!;
+        }
+        routeTrackId = int.tryParse(track.routeTrackId) ?? 0;
+        _mode = route.mode ?? _metadata?.mode ?? _mode;
+        if (_metadata != null && _metadata!.stops.isNotEmpty) {
+          _stops = _metadata!.stops;
+        }
+        driverMobile = resolveServerlessContact(
+          pointOfContact: route.pointOfContact,
+          metadata: _metadata,
+        );
+        // Ensure route polyline is loaded even if active route arrived late.
+        if (firstLoad && _route == null) {
+          await _loadRoute(student.id, route.routeId);
+        }
+        status = TrackingStatus.live;
+        message = null;
+        liveData = _buildLiveData(
+          student: student,
+          // Serverless `/getlivetrack` appends newest coordinates at the tail.
+          fix: track.coordinates.lastOrNull ?? const <double>[],
+          coordinatesTime: track.coordinatesTime,
+          serverTime: track.serverTime,
+          speed: track.coordinatesSpeed,
+          etaValue: eta?.etaHide == true ? null : eta?.etaValue,
+          msgAvailable: eta?.msgAvailable,
+        );
+    }
+  }
+
+  Future<LiveTrackMetadata?> _safeMetadata(
+    int studentId,
+    ActiveRoute route,
+  ) async {
+    try {
+      return await _location.getTripMetadata(
+        studentId: studentId,
+        route: route,
+      );
+    } on ApiException {
+      return null;
+    }
+  }
+
+  Future<RouteEta?> _safeEta(
+    int studentId,
+    String routeTrackId,
+    String? pickPoint,
+  ) async {
+    try {
+      return await _service.getEtaByRouteTrackId(
+        studentId: studentId,
+        routeTrackId: routeTrackId,
+        pickPoint: pickPoint,
+      );
+    } on ApiException {
+      return null;
+    }
+  }
+
+  /// Resolves the driver/PRE phone number for serverless tracking according to
+  /// `PointOfContact` (`null`/empty = hidden, `'PRE_NO'` = PRE number, else driver).
+  @visibleForTesting
+  static String? resolveServerlessContact({
+    required String? pointOfContact,
+    required LiveTrackMetadata? metadata,
+  }) {
+    if (pointOfContact == null || pointOfContact.isEmpty) return null;
+    if (pointOfContact == 'PRE_NO') return metadata?.routePreNo;
+    return metadata?.driver?.mobile;
   }
 
   void _finish(TrackingStatus end, {String? message}) {
@@ -178,7 +306,9 @@ class ParentTrackingProvider extends ChangeNotifier {
     liveData = null;
     _route = null;
     _stops = <RouteStop>[];
+    _studentRoute = null;
     _activeRoute = null;
+    _metadata = null;
   }
 
   /// Fetches the route path, or reuses the cached one while the server says it is current.
@@ -217,9 +347,10 @@ class ParentTrackingProvider extends ChangeNotifier {
 
   LiveData _buildLiveData({
     required ParentStudent student,
-    required List<List<double>> coordinates,
+    required List<double> fix,
     required String coordinatesTime,
     required String serverTime,
+    required double speed,
     String? etaValue,
     bool? msgAvailable,
   }) {
@@ -228,9 +359,10 @@ class ParentTrackingProvider extends ChangeNotifier {
         .map((e) => LatLng(e.first, e.last))
         .toList();
     return LiveData(
-      coordinates: coordinates.firstOrNull ?? <double>[],
+      coordinates: fix,
       polyline: polyline,
       hasNetwork: fixAgeSeconds(coordinatesTime, serverTime) < 25,
+      speed: speed,
       studentStop: _studentStop(student),
       stops: _stops,
       etaValue: etaValue,
@@ -238,15 +370,26 @@ class ParentTrackingProvider extends ChangeNotifier {
     );
   }
 
-  /// The stop where this student boards (`Pickup`) or leaves (`Drop`) the bus.
+  /// The stop where this student boards (`Pickup`) or leaves (`Drop`) the bus,
+  /// falling back to the coordinate returned by `/getStuRtDetails`.
   RouteStop? _studentStop(ParentStudent student) {
     final point = switch (_mode) {
       'Pickup' => student.pickPoint,
       'Drop' => student.dropPoint,
       _ => null,
     };
-    if (point == null) return null;
-    return _stops.where((s) => s.pickPoint == point).firstOrNull;
+    if (point != null) {
+      final matched = _stops.where((s) => s.pickPoint == point).firstOrNull;
+      if (matched != null) return matched;
+    }
+    final fallbackCoords = _studentRoute?.latLng;
+    if (fallbackCoords != null && fallbackCoords.length >= 2) {
+      return RouteStop(
+        pickPoint: _studentRoute?.pointName ?? point,
+        coordinates: fallbackCoords,
+      );
+    }
+    return null;
   }
 
   @override

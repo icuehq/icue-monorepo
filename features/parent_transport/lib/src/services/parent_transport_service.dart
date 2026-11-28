@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:injectable/injectable.dart';
+import 'package:parent_transport/src/models/live_track.dart';
 import 'package:parent_transport/src/models/route_coordinates.dart';
 import 'package:parent_transport/src/models/route_notification.dart';
 import 'package:parent_transport/src/models/student_vehicle.dart';
@@ -111,9 +112,9 @@ class ParentTransportService {
     },
   );
 
-  /// Route id and mode of the student's first route (`/getStuRtDetails`),
-  /// used to ask the serverless tracker for the active run.
-  Future<({int routeId, String? mode})?> getStudentRoute(int studentId) async {
+  /// Started route of the student (`/getStuRtDetails`), used to resolve the
+  /// active run and fallback stop/contact settings.
+  Future<ActiveStudentRoute?> getStudentRoute(int studentId) async {
     final response = await _apiClient.post<dynamic>(
       '/v1.0/getStuRtDetails',
       data: <String, dynamic>{'StudentId': studentId},
@@ -121,13 +122,35 @@ class ParentTransportService {
     return _apiClient.parse(response, (payload) {
       final routes =
           (payload as Map<String, dynamic>)['Routes'] as List<dynamic>?;
-      final first = routes?.firstOrNull as Map<String, dynamic>?;
-      if (first == null) return null;
-      return (
-        routeId: (first['Id'] as num).toInt(),
-        mode: first['Mode'] as String?,
-      );
+      if (routes == null) return null;
+      final started = routes
+          .cast<Map<String, dynamic>>()
+          .where((r) => r['RtStarted'] == true)
+          .firstOrNull;
+      return started == null ? null : ActiveStudentRoute.fromJson(started);
     });
+  }
+
+  Future<RouteEta?> getEtaByRouteTrackId({
+    required int studentId,
+    required String routeTrackId,
+    String? pickPoint,
+  }) async {
+    final response = await _apiClient.post<dynamic>(
+      '/v1.0/getEtaByRtId',
+      data: <String, dynamic>{
+        'StudentId': studentId,
+        'RouteTrackId': routeTrackId,
+        'PickPoint': pickPoint,
+      },
+    );
+    if (response.statusCode == 204) return null;
+    return _apiClient.parse(
+      response,
+      (payload) => payload == null
+          ? null
+          : RouteEta.fromJson(payload as Map<String, dynamic>),
+    );
   }
 
   Future<List<RouteNotification>> getRouteNotifications({

@@ -42,6 +42,7 @@ class VehicleLocation {
     required this.coordinatesTime,
     required this.serverTime,
     required this.msgAvailable,
+    this.coordinatesSpeed = 0,
     this.driver,
     this.stops,
     this.mode,
@@ -57,6 +58,7 @@ class VehicleLocation {
             .map(_doubles)
             .toList(),
         coordinatesTime: json['CoordinatesTime'] as String? ?? '',
+        coordinatesSpeed: (json['CoordinatesSpeed'] as num?)?.toDouble() ?? 0.0,
         serverTime: json['ServerTime'] as String? ?? '',
         msgAvailable: json['MsgAvailable'] as bool? ?? false,
         driver: json['DriverData'] == null
@@ -74,6 +76,7 @@ class VehicleLocation {
   final int routeTrackId;
   final List<List<double>> coordinates;
   final String coordinatesTime;
+  final double coordinatesSpeed;
   final String serverTime;
   final bool msgAvailable;
   final DriverData? driver;

@@ -1633,6 +1633,18 @@ abstract class ParentLocalizations {
   /// In en, this message translates to:
   /// **'Expiry Date'**
   String get expiryDateLabel;
+
+  /// No description provided for @connectingToLiveGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to live GPS...'**
+  String get connectingToLiveGps;
+
+  /// No description provided for @gpsSignalLost.
+  ///
+  /// In en, this message translates to:
+  /// **'GPS signal lost'**
+  String get gpsSignalLost;
 }
 
 class _ParentLocalizationsDelegate

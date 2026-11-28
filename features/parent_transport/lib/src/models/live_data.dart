@@ -7,6 +7,7 @@ class LiveData {
     required this.coordinates,
     required this.polyline,
     required this.hasNetwork,
+    this.speed = 0,
     this.studentStop,
     this.stops = const <RouteStop>[],
     this.etaValue,
@@ -19,6 +20,7 @@ class LiveData {
 
   /// False when the bus's last fix is 25 s or older than the server time.
   final bool hasNetwork;
+  final double speed;
   final RouteStop? studentStop;
 
   /// All stops of the route, shown as tappable markers.

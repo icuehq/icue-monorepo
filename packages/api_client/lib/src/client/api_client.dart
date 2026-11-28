@@ -106,18 +106,20 @@ class ApiClient {
   }
 
   /// Client for the serverless location API (uses the subscription key header
-  /// instead of Node auth/context headers).
+  /// and optional Bearer token instead of Node auth/context headers).
   factory ApiClient.location({
     ApiEnvironment? environment,
     String? subscriptionKey,
+    TokenProvider? tokenProvider,
     Duration connectTimeout = const Duration(seconds: 20),
     Duration receiveTimeout = const Duration(seconds: 20),
     bool enableLogging = true,
     void Function(String message)? logPrint,
   }) {
     final resolved = environment ?? ApiEnvironment.fromEnvironment();
-    return ApiClient(
+    final client = ApiClient(
       environment: resolved,
+      tokenProvider: tokenProvider,
       enableAuth: false,
       enableLogging: enableLogging,
       logPrint: logPrint,
@@ -134,6 +136,25 @@ class ApiClient {
         ),
       ),
     );
+    client.dio.interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          try {
+            final token = await client
+                ._resolveTokenProvider()
+                ?.getAccessToken();
+            if (token != null && token.isNotEmpty) {
+              options.headers['Authorization'] = 'Bearer $token';
+            }
+          } catch (_) {
+            // Optional bearer token; let unauthenticated/offline requests proceed.
+          }
+          handler.next(options);
+        },
+      ),
+    );
+    return client;
   }
 
   final Dio dio;

@@ -34,6 +34,17 @@ List<double>? _doubles(dynamic value) => value == null
     ? null
     : (value as List<dynamic>).map((e) => (e as num).toDouble()).toList();
 
+bool? _toBool(dynamic value) {
+  if (value == null) return null;
+  if (value is bool) return value;
+  if (value is num) return value == 1;
+  if (value is String) {
+    final lower = value.toLowerCase();
+    return lower == 'true' || lower == '1';
+  }
+  return null;
+}
+
 /// A student linked to the signed-in parent. JSON keys match the server.
 class ParentStudent {
   const ParentStudent({
@@ -103,27 +114,27 @@ class ParentStudent {
     roles: (json['Roles'] as List<dynamic>? ?? <dynamic>[])
         .map((e) => ParentAppFeature.fromJson(e as Map<String, dynamic>))
         .toList(),
-    isMessOpted: json['IsMessOpted'] as bool?,
-    isTransportOpted: json['IsTransportOpted'] as bool?,
+    isMessOpted: _toBool(json['IsMessOpted']),
+    isTransportOpted: _toBool(json['IsTransportOpted']),
     area: json['Area'],
     parentAppFeature: ParentAppFeature.fromJson(
       json['ParentAppFeature'] as Map<String, dynamic>,
     ),
-    showRoutePanel: json['ShowRoutePanel'] as bool?,
-    showNotification: json['ShowNotification'] as bool?,
-    showContactNo: json['ShowContactNo'] as bool?,
-    showEta: json['ShowETA'] as bool?,
+    showRoutePanel: _toBool(json['ShowRoutePanel']),
+    showNotification: _toBool(json['ShowNotification']),
+    showContactNo: _toBool(json['ShowContactNo']),
+    showEta: _toBool(json['ShowETA']),
     etaInfo: json['ETAINFO'] as String?,
     socketServer: json['socketserver'] as String?,
     locSocketServer: json['locSocketServer'] as String?,
-    isLeavesDisabled: json['IsLeavesDisabled'] as bool?,
-    isHidePayments: json['IsHidePayments'] as bool?,
-    isEscortPhotos: json['IsEscortPhotos'] as bool?,
+    isLeavesDisabled: _toBool(json['IsLeavesDisabled']),
+    isHidePayments: _toBool(json['IsHidePayments']),
+    isEscortPhotos: _toBool(json['IsEscortPhotos']),
     schoolName: json['SchoolName'] as String?,
     schoolPoint: _doubles(json['SchoolPoint']) ?? <double>[],
-    showClassSection: json['ShowClsSec'] as bool? ?? false,
-    enabledParentVehicles: json['EnabledParentVehicles'] as bool?,
-    isServerLessConfig: json['IsServerLessCnfg'] as bool?,
+    showClassSection: _toBool(json['ShowClsSec']) ?? false,
+    enabledParentVehicles: _toBool(json['EnabledParentVehicles']),
+    isServerLessConfig: _toBool(json['IsServerLessCnfg']),
   );
 
   final int organizationId;

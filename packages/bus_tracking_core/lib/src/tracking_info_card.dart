@@ -24,8 +24,20 @@ class TrackingInfoCard extends StatelessWidget {
   /// False when an ancestor already pads for the bottom system inset.
   final bool bottomSafeArea;
 
-  Future<void> _call(BuildContext context) async {
-    final uri = Uri(scheme: 'tel', path: driverMobile);
+  String get _cleanedMobile {
+    final raw = driverMobile?.trim() ?? '';
+    if (raw.isEmpty) return '';
+    if (raw.contains('.')) {
+      final parsed = double.tryParse(raw);
+      return parsed != null
+          ? parsed.toInt().toString()
+          : raw.replaceAll(RegExp(r'\.0+$'), '');
+    }
+    return raw;
+  }
+
+  Future<void> _call(BuildContext context, String mobile) async {
+    final uri = Uri(scheme: 'tel', path: mobile);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
     } else if (context.mounted) {
@@ -36,59 +48,66 @@ class TrackingInfoCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    bottom: bottomSafeArea,
-    child: Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              pickPoint,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            const Divider(),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                _InfoItem(
-                  icon: Icons.route_outlined,
-                  label: 'Route',
-                  value: routeNo,
+  Widget build(BuildContext context) {
+    final mobile = _cleanedMobile;
+    final eta = etaValue;
+    return SafeArea(
+      top: false,
+      bottom: bottomSafeArea,
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                pickPoint,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
                 ),
-                if (showEta)
+              ),
+              const SizedBox(height: 12),
+              const Divider(),
+              const SizedBox(height: 12),
+              Row(
+                children: [
                   _InfoItem(
-                    icon: Icons.access_time_outlined,
-                    label: 'ETA',
-                    value: etaValue ?? '-',
-                    centered: true,
+                    icon: Icons.route_outlined,
+                    label: 'Route',
+                    value: routeNo,
                   ),
-                if (driverMobile != null)
-                  InkWell(
-                    onTap: () => _call(context),
-                    child: const Column(
-                      children: [
-                        Icon(Icons.call_outlined, size: 24),
-                        SizedBox(height: 4),
-                        Text(
-                          'CALL DRIVER',
-                          style: TextStyle(fontSize: 14, color: Colors.grey),
-                        ),
-                      ],
+                  if (showEta && eta != null && eta.isNotEmpty)
+                    _InfoItem(
+                      icon: Icons.access_time_outlined,
+                      label: 'ETA',
+                      value: eta,
+                      centered: true,
                     ),
-                  ),
-              ],
-            ),
-          ],
+                  if (mobile.isNotEmpty)
+                    InkWell(
+                      onTap: () => _call(context, mobile),
+                      child: const Column(
+                        children: [
+                          Icon(Icons.call_outlined, size: 24),
+                          SizedBox(height: 4),
+                          Text(
+                            'CALL DRIVER',
+                            style: TextStyle(fontSize: 14, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _InfoItem extends StatelessWidget {

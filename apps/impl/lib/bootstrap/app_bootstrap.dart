@@ -57,14 +57,14 @@ class _AppBootstrapState extends State<AppBootstrap> {
       initializeDateFormatting('en_IN'),
     ]);
 
-    final apiClient = getIt<ApiClient>()
-      ..source = _parentSource
-      ..setTokenProvider(getIt<ParentTokenProvider>());
+    final tokenProvider = getIt<ParentTokenProvider>();
+    final apiClient = getIt<ApiClient>()..source = _parentSource;
     for (final client in [
       apiClient,
       getIt<ApiClient>(instanceName: 'location'),
     ]) {
       client
+        ..setTokenProvider(tokenProvider)
         ..isOnline = (() => connectivity.isOnline)
         // API failures (4xx/5xx, offline) show as a toast over the current page.
         ..onShowErrorMessage = (message) {
