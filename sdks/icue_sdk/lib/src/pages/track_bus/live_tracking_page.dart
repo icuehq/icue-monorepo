@@ -72,8 +72,8 @@ class _LiveTrackingPageState extends State<LiveTrackingPage>
   Future<void> _loadIcons() async {
     try {
       final list = await Future.wait<BitmapDescriptor>([
-        busMarkerIcon('packages/icue_sdk/assets/bus.webp', height: 30),
-        busMarkerIcon('packages/icue_sdk/assets/bus-disable.webp', height: 40),
+        busMarkerIcon('packages/icue_sdk/assets/bus.webp'),
+        busMarkerIcon('packages/icue_sdk/assets/bus-disable.webp'),
         BitmapDescriptor.asset(
           const ImageConfiguration(size: Size(45, 45)),
           'assets/school.png',

@@ -68,8 +68,8 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
 
   Future<void> _loadIcons() async {
     final icons = await Future.wait([
-      busMarkerIcon('$_assets/bus.webp', height: 30),
-      busMarkerIcon('$_assets/bus-disable.webp', height: 40),
+      busMarkerIcon('$_assets/bus.webp'),
+      busMarkerIcon('$_assets/bus-disable.webp'),
       _icon('school.png', size: const Size(45, 45)),
       _icon('student-map.png', size: const Size(45, 45)),
     ]);

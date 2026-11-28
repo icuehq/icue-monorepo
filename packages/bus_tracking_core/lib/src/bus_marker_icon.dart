@@ -1,31 +1,27 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-/// Decodes [assetKey] once at its drawn size ([height] logical pixels).
+/// Loads a bus marker icon from [assetName], which must ship pre-sized
+/// density variants (`1.5x/`, `2.0x/`, `3.0x/`, `4.0x/`) drawn at the
+/// marker's on-screen size.
 ///
-/// The map plugins rebuild a marker's icon on every position update; an
-/// `BitmapDescriptor.asset(height: ...)` icon is re-decoded and rescaled from
-/// the full-size file each time (~30×/s while the bus glides), which janks
-/// low-end phones. Pre-sized bytes decode tiny and skip the rescale.
-Future<BitmapDescriptor> busMarkerIcon(
-  String assetKey, {
-  required double height,
-}) async {
-  final pixelRatio =
-      ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1;
-  final data = await rootBundle.load(assetKey);
-  final codec = await ui.instantiateImageCodec(
-    data.buffer.asUint8List(),
-    targetHeight: (height * pixelRatio).round(),
-  );
-  final frame = await codec.getNextFrame();
-  final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
-  frame.image.dispose();
-  codec.dispose();
-  return BitmapDescriptor.bytes(
-    png!.buffer.asUint8List(),
-    imagePixelRatio: pixelRatio,
-  );
-}
+/// The map plugins re-send the icon with every position update. On Android,
+/// a scaled or byte icon becomes a new bitmap each time, which the map must
+/// re-upload and can skip drawing for a few frames (the bus blinks on slow
+/// phones). Unscaled, the plugin passes only the asset name, so the map
+/// reuses one image. iOS keeps scaling on: without it, iOS draws the variant
+/// at its pixel size in points.
+Future<BitmapDescriptor> busMarkerIcon(String assetName) =>
+    BitmapDescriptor.asset(
+      ImageConfiguration(
+        devicePixelRatio:
+            ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1,
+      ),
+      assetName,
+      bitmapScaling: defaultTargetPlatform == TargetPlatform.android
+          ? MapBitmapScaling.none
+          : MapBitmapScaling.auto,
+    );
