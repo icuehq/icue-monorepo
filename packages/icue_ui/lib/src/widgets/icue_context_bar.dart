@@ -13,7 +13,7 @@ class IcueContextBar extends StatelessWidget implements PreferredSizeWidget {
   final IconData icon;
 
   @override
-  Size get preferredSize => const Size.fromHeight(30);
+  Size get preferredSize => Size.fromHeight(label == null ? 0 : 50);
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +35,7 @@ class IcueContextBar extends StatelessWidget implements PreferredSizeWidget {
           Expanded(
             child: Text(
               text,
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: primary,

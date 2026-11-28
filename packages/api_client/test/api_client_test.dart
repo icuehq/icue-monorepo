@@ -7,19 +7,26 @@ void main() {
       expect(ApiEnvironment.dev.baseUrl, equals('https://itraxpro.com'));
       expect(
         ApiEnvironment.dev.locationBaseUrl,
-        equals(
-          'https://func-locservices-icue-dev01-apim.azure-api.net/func-locservices-icue-dev01/v1',
-        ),
+        equals('https://dev-livetrack-api.itraxpro.com'),
       );
-      expect(ApiEnvironment.dev.locationApiKey, equals('ABC'));
+      expect(
+        ApiEnvironment.dev.locationApiKey,
+        equals('cd39cd2f8dc54e59a62c897b2d60cace'),
+      );
       expect(ApiEnvironment.dev.isDev, isTrue);
       expect(ApiEnvironment.dev.isProd, isFalse);
     });
 
     test('prod has correct base URLs and flags', () {
       expect(ApiEnvironment.prod.baseUrl, equals('https://icuepro.com'));
-      expect(ApiEnvironment.prod.locationBaseUrl, equals('https://test-url'));
-      expect(ApiEnvironment.prod.locationApiKey, equals('ABC'));
+      expect(
+        ApiEnvironment.prod.locationBaseUrl,
+        equals('https://dev-livetrack-api.itraxpro.com'),
+      );
+      expect(
+        ApiEnvironment.prod.locationApiKey,
+        equals('cd39cd2f8dc54e59a62c897b2d60cace'),
+      );
       expect(ApiEnvironment.prod.isProd, isTrue);
       expect(ApiEnvironment.prod.isDev, isFalse);
     });
@@ -88,7 +95,7 @@ void main() {
       );
       expect(
         devClient.dio.options.headers['Ocp-Apim-Subscription-Key'],
-        equals('ABC'),
+        equals(ApiEnvironment.dev.locationApiKey),
       );
       expect(
         devClient.dio.interceptors.any((i) => i is AuthInterceptor),
@@ -101,7 +108,10 @@ void main() {
 
       final prodClient = ApiClient.location(environment: ApiEnvironment.prod);
       expect(prodClient.environment, equals(ApiEnvironment.prod));
-      expect(prodClient.dio.options.baseUrl, equals('https://test-url'));
+      expect(
+        prodClient.dio.options.baseUrl,
+        equals(ApiEnvironment.prod.locationBaseUrl),
+      );
       expect(
         prodClient.dio.options.headers['Ocp-Apim-Subscription-Key'],
         equals(ApiEnvironment.prod.locationApiKey),
@@ -260,6 +270,39 @@ void main() {
         (interceptedError!.error as UnauthorizedException).message,
         equals('un authorized'),
       );
+    });
+
+    test('maps 401 on /api/v1.0/parentLogin and sends friendly OTP message to onShowErrorMessage', () {
+      DioException? interceptedError;
+      String? shownMessage;
+      final parentInterceptor = ErrorInterceptor(
+        onShowErrorMessage: (msg) => shownMessage = msg,
+      );
+      final handler = _TestErrorHandler((err) => interceptedError = err);
+
+      final dioErr = DioException(
+        requestOptions: RequestOptions(
+          path: '/api/v1.0/parentLogin',
+          baseUrl: 'https://itraxpro.com',
+          method: 'POST',
+        ),
+        response: Response<dynamic>(
+          requestOptions: RequestOptions(path: '/api/v1.0/parentLogin'),
+          statusCode: 401,
+          data: <String, dynamic>{'message': 'Unauthorized'},
+        ),
+        type: DioExceptionType.badResponse,
+      );
+
+      parentInterceptor.onError(dioErr, handler);
+
+      expect(interceptedError, isNotNull);
+      expect(interceptedError!.error, isA<UnauthorizedException>());
+      expect(
+        (interceptedError!.error as UnauthorizedException).message,
+        equals('Invalid OTP. Please check and try again.'),
+      );
+      expect(shownMessage, equals('Invalid OTP. Please check and try again.'));
     });
   });
 

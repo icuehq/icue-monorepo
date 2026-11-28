@@ -6,10 +6,13 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      { "source": "/", "destination": "/f/", "type": 302 }
+    ],
     "rewrites": [
       {
-        "source": "**/!(*.@(js|mjs|css|png|jpg|jpeg|gif|webp|svg|woff|woff2|ttf|otf|json|wasm|part|map))",
-        "destination": "/index.html"
+        "source": "/f/**/!(*.@(js|mjs|css|png|jpg|jpeg|gif|webp|svg|woff|woff2|ttf|otf|json|wasm|part|map))",
+        "destination": "/f/index.html"
       }
     ],
     "headers": [

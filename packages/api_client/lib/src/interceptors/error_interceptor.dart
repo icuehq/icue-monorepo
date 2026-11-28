@@ -34,12 +34,13 @@ class ErrorInterceptor extends Interceptor {
       return;
     }
 
-    // 2. Classify error and extract user-friendly message
+    // 2. Classify error and map to typed ApiException
     final isConnError = ErrorHelpers.isConnectionError(err);
     final message = ErrorHelpers.extractErrorMessage(err);
+    final apiException = _mapDioException(err, message);
 
     // 3. Trigger user-facing error notification callback if configured
-    onShowErrorMessage?.call(message);
+    onShowErrorMessage?.call(apiException.message);
 
     // 4. Skip reporting expected user validation & authentication errors to crash logger
     final statusCode = err.response?.statusCode;
@@ -67,8 +68,7 @@ class ErrorInterceptor extends Interceptor {
       onSessionExpired?.call();
     }
 
-    // 6. Map to typed ApiException
-    final apiException = _mapDioException(err, message);
+    // 6. Forward wrapped typed ApiException
     handler.next(
       DioException(
         requestOptions: err.requestOptions,
@@ -173,7 +173,10 @@ class ErrorInterceptor extends Interceptor {
     final normalizedPath = path.endsWith('/')
         ? path.substring(0, path.length - 1)
         : path;
-    return normalizedPath.endsWith('/login') || normalizedPath == 'login';
+    return normalizedPath.endsWith('/login') ||
+        normalizedPath == 'login' ||
+        normalizedPath.endsWith('/parentLogin') ||
+        normalizedPath == 'parentLogin';
   }
 
   static const _genericUnauthorized = {

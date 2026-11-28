@@ -2,12 +2,12 @@
 enum ApiEnvironment {
   dev(
     baseUrl: 'https://itraxpro.com',
-    locationBaseUrl: 'https://func-locservices-icue-dev01-apim.azure-api.net/func-locservices-icue-dev01/v1',
+    locationBaseUrl: 'https://dev-livetrack-api.itraxpro.com',
     locationApiKey: 'cd39cd2f8dc54e59a62c897b2d60cace',
   ),
   prod(
     baseUrl: 'https://icuepro.com',
-    locationBaseUrl: 'https://func-locservices-icue-dev01-apim.azure-api.net/func-locservices-icue-dev01/v1',
+    locationBaseUrl: 'https://dev-livetrack-api.itraxpro.com',
     locationApiKey: 'cd39cd2f8dc54e59a62c897b2d60cace',
   );
 

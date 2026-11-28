@@ -102,19 +102,19 @@ melos:
 
     build:web:dev:
       description: Build all web apps (icueadmin, portal) for dev.
-      run: for app in icueadmin portal; do (cd apps/$app && flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=dev) || exit 1; done
+      run: for app in icueadmin portal; do flags=; [ $app = portal ] && flags="--base-href /f/ -o $PWD/apps/portal/build/web/f"; (cd apps/$app && rm -rf build/web && flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=dev $flags) || exit 1; done
 
     build:web:prod:
       description: Build all web apps (icueadmin, portal) for prod.
-      run: for app in icueadmin portal; do (cd apps/$app && flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=prod) || exit 1; done
+      run: for app in icueadmin portal; do flags=; [ $app = portal ] && flags="--base-href /f/ -o $PWD/apps/portal/build/web/f"; (cd apps/$app && rm -rf build/web && flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=prod $flags) || exit 1; done
 
     deploy:web:dev:
       description: Build and deploy all web apps (icueadmin, portal) to the dev Firebase project (icueadmin-dev).
-      run: for app in icueadmin portal; do (cd apps/$app && flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=dev && firebase deploy --only hosting --project dev) || exit 1; done
+      run: for app in icueadmin portal; do flags=; [ $app = portal ] && flags="--base-href /f/ -o $PWD/apps/portal/build/web/f"; (cd apps/$app && rm -rf build/web && flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=dev $flags && firebase deploy --only hosting --project dev) || exit 1; done
 
     deploy:web:prod:
       description: Build and deploy all web apps (icueadmin, portal) to the prod Firebase project (icueadmin).
-      run: for app in icueadmin portal; do (cd apps/$app && flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=prod && firebase deploy --only hosting --project prod) || exit 1; done
+      run: for app in icueadmin portal; do flags=; [ $app = portal ] && flags="--base-href /f/ -o $PWD/apps/portal/build/web/f"; (cd apps/$app && rm -rf build/web && flutter build web --wasm --no-web-resources-cdn --dart-define=ENV=prod $flags && firebase deploy --only hosting --project prod) || exit 1; done
 
     release:sdk:
       description: "Release icue_sdk (and --core bus_tracking_core) to Cloudsmith. Usage: melos run release:sdk -- beta|stable [--patch|--minor|--major] [-m note]... [--core patch|minor|major] [--dry-run]"

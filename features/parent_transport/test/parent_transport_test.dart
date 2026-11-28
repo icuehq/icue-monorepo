@@ -1,8 +1,12 @@
 import 'package:api_client/api_client.dart';
+import 'package:auth/auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parent_transport/src/models/live_track.dart';
+import 'package:parent_transport/src/models/route_coordinates.dart';
 import 'package:parent_transport/src/models/transport_record.dart';
 import 'package:parent_transport/src/models/vehicle_location.dart';
+import 'package:parent_transport/src/providers/parent_tracking_provider.dart';
 import 'package:parent_transport/src/services/location_service.dart';
 import 'package:parent_transport/src/services/parent_transport_service.dart';
 
@@ -13,7 +17,26 @@ class _FakeApiClient extends Fake implements ApiClient {
 
   int status = 200;
   dynamic body;
+  String? lastPath;
   Map<String, dynamic>? lastData;
+  Map<String, dynamic>? lastQueryParameters;
+
+  @override
+  Future<Response<T>> get<T>(
+    String path, {
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    lastPath = path;
+    lastQueryParameters = queryParameters;
+    return Response<T>(
+      data: body as T,
+      statusCode: status,
+      requestOptions: RequestOptions(path: path),
+    );
+  }
 
   @override
   Future<Response<T>> post<T>(
@@ -24,6 +47,7 @@ class _FakeApiClient extends Fake implements ApiClient {
     Options? options,
     CancelToken? cancelToken,
   }) async {
+    lastPath = path;
     lastData = data as Map<String, dynamic>?;
     return Response<T>(
       data: body as T,
@@ -124,11 +148,13 @@ void main() {
   });
 
   group('LocationService', () {
-    test('getActiveRoute and getLiveTrack post expected payloads', () async {
+    test('getActiveRoute and getLiveTrack send GET query parameters', () async {
       final api = _FakeApiClient()
         ..body = {'route_id': 12, 'route_track_id': 34};
       final active = await LocationService(api).getActiveRoute(12);
-      expect(api.lastData, {'route_id': '12'});
+      expect(api.lastPath, '/getactiveroute');
+      expect(api.lastQueryParameters, {'route_id': '12'});
+      expect(api.lastData, isNull);
       expect(active.routeId, '12');
       expect(active.routeTrackId, '34');
 
@@ -141,9 +167,120 @@ void main() {
         'ServerTime': '10:00:05',
       };
       final track = await LocationService(api).getLiveTrack(active);
-      expect(api.lastData, {'route_id': '12', 'route_track_id': '34'});
+      expect(api.lastPath, '/getlivetrack');
+      expect(api.lastQueryParameters, {
+        'route_id': '12',
+        'route_track_id': '34',
+      });
+      expect(api.lastData, isNull);
       expect(track.routeTrackId, '34');
       expect(track.coordinates.single, [12.3, 77.4]);
     });
   });
+
+  group('ParentTrackingProvider', () {
+    ParentStudent student({bool serverless = true}) => ParentStudent(
+      organizationId: 1,
+      branchId: 1,
+      zoneId: 1,
+      id: 42,
+      name: 'Stu',
+      admissionNumber: 'A1',
+      classId: 1,
+      gender: 'M',
+      roles: const <ParentAppFeature>[],
+      parentAppFeature: const ParentAppFeature(id: 1, name: ''),
+      isServerLessConfig: serverless,
+    );
+
+    test('sets unavailable when initial serverless lookup fails', () async {
+      final auth = _FakeAuthProvider(student());
+      final service = _FakeTransportService();
+      final location = _FakeLocationService()..failActiveRoute = true;
+      final provider = ParentTrackingProvider(
+        service,
+        location,
+        auth,
+        _FakeDeviceInfo(),
+      );
+
+      await provider.refresh();
+
+      expect(provider.status, TrackingStatus.unavailable);
+      expect(provider.message, const NetworkException().message);
+      expect(provider.liveData, isNull);
+    });
+
+    test('keeps live data when polling fails after a fix', () async {
+      final auth = _FakeAuthProvider(student());
+      final service = _FakeTransportService();
+      final location = _FakeLocationService();
+      final provider = ParentTrackingProvider(
+        service,
+        location,
+        auth,
+        _FakeDeviceInfo(),
+      );
+
+      await provider.refresh();
+      expect(provider.status, TrackingStatus.live);
+      expect(provider.liveData, isNotNull);
+
+      location.failLiveTrack = true;
+      await provider.refresh(polling: true);
+      expect(provider.status, TrackingStatus.live);
+      expect(provider.liveData, isNotNull);
+    });
+  });
+}
+
+class _FakeAuthProvider extends ChangeNotifier implements ParentAuthProvider {
+  _FakeAuthProvider(this.selectedStudent);
+
+  @override
+  ParentStudent? selectedStudent;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeDeviceInfo extends Fake implements ParentDeviceInfo {
+  @override
+  Map<String, dynamic> get json => const <String, dynamic>{};
+}
+
+class _FakeTransportService extends Fake implements ParentTransportService {
+  @override
+  Future<({int routeId, String? mode})?> getStudentRoute(int studentId) async =>
+      (routeId: 12, mode: 'Pickup');
+
+  @override
+  Future<RouteCoordinates> getRouteCoordinates({
+    required int studentId,
+    required int routeDetailsId,
+  }) async => const RouteCoordinates(path: <List<double>>[]);
+}
+
+class _FakeLocationService extends Fake implements LocationService {
+  bool failActiveRoute = false;
+  bool failLiveTrack = false;
+
+  @override
+  Future<ActiveRoute> getActiveRoute(int routeId) async {
+    if (failActiveRoute) throw const NetworkException();
+    return const ActiveRoute(routeId: '12', routeTrackId: '34');
+  }
+
+  @override
+  Future<LiveTrack> getLiveTrack(ActiveRoute route) async {
+    if (failLiveTrack) throw const NetworkException();
+    return const LiveTrack(
+      routeTrackId: '34',
+      coordinates: <List<double>>[
+        <double>[12.3, 77.4],
+      ],
+      coordinatesTime: '10:00:00',
+      serverTime: '10:00:05',
+    );
+  }
 }

@@ -10,9 +10,9 @@ class LocationService {
   final ApiClient _client;
 
   Future<ActiveRoute> getActiveRoute(int routeId) async {
-    final response = await _client.post<dynamic>(
+    final response = await _client.get<dynamic>(
       '/getactiveroute',
-      data: <String, dynamic>{'route_id': '$routeId'},
+      queryParameters: <String, dynamic>{'route_id': '$routeId'},
     );
     return _client.parse(
       response,
@@ -21,9 +21,9 @@ class LocationService {
   }
 
   Future<LiveTrack> getLiveTrack(ActiveRoute route) async {
-    final response = await _client.post<dynamic>(
+    final response = await _client.get<dynamic>(
       '/getlivetrack',
-      data: <String, dynamic>{
+      queryParameters: <String, dynamic>{
         'route_id': route.routeId,
         'route_track_id': route.routeTrackId,
       },

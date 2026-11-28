@@ -151,24 +151,15 @@ class _NotificationsButton extends StatelessWidget {
   final int routeTrackId;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    alignment: Alignment.topRight,
-    children: [
-      IconButton(
-        icon: const Icon(Icons.notifications_none_outlined, size: 40),
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => RouteNotificationsDialog(routeTrackId: routeTrackId),
-        ),
-      ),
-      Positioned(
-        left: 30,
-        top: 10,
-        child: CircleAvatar(
-          radius: 7,
-          backgroundColor: unread ? Colors.green : Colors.red,
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => IconButton(
+    icon: Badge(
+      smallSize: 12,
+      backgroundColor: unread ? Colors.green : Colors.red,
+      child: const Icon(Icons.notifications_none_outlined, size: 28),
+    ),
+    onPressed: () => showDialog<void>(
+      context: context,
+      builder: (_) => RouteNotificationsDialog(routeTrackId: routeTrackId),
+    ),
   );
 }

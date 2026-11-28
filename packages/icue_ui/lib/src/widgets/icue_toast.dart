@@ -31,13 +31,22 @@ abstract final class IcueToast {
     IcueToastSeverity severity,
     String message,
   ) {
+    final overlay =
+        Overlay.maybeOf(context, rootOverlay: true) ??
+        // Callers without a route context (e.g. a root navigator key) pass
+        // `overlay.context`, which is the Overlay's own element and has no
+        // Overlay ancestor above it.
+        (context is StatefulElement && context.state is OverlayState
+            ? context.state as OverlayState
+            : null);
+    if (overlay == null || !overlay.mounted) return;
     _queue.add(severity, message);
     if (_entry?.mounted ?? false) return;
     final entry = OverlayEntry(
       builder: (_) => _IcueToastLayer(queue: _queue, onEmpty: _remove),
     );
     _entry = entry;
-    Overlay.of(context, rootOverlay: true).insert(entry);
+    overlay.insert(entry);
   }
 
   static void _remove() {

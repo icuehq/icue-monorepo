@@ -103,8 +103,12 @@ class ParentTrackingProvider extends ChangeNotifier {
       } else {
         await _refreshServer(current, polling: polling);
       }
-    } on ApiException {
-      // ApiClient already told the user; keep the last data on screen.
+    } on ApiException catch (error) {
+      // Keep the last fix on screen during live polling; fail out of loading
+      // on initial failure so the page stops polling and shows an error dialog.
+      if (liveData == null) {
+        _finish(TrackingStatus.unavailable, message: error.message);
+      }
     } finally {
       notifyListeners();
     }
