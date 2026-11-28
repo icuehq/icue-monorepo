@@ -13,8 +13,8 @@ typedef _PendingUpdate = ({
   Duration pollInterval,
 });
 
-/// Drives smooth polyline-following bus animation, 60 m look-ahead bearing,
-/// dead reckoning, 2-poll offline debounce, pulse circle, and ~30 fps map
+/// Drives smooth polyline-following bus animation, corner-centred heading,
+/// route-following dead reckoning, 2-poll offline debounce, pulse circle, and ~20 fps map
 /// emission throttling. Shared by `parent_transport` and `icue_sdk`.
 class LiveBusAnimator {
   LiveBusAnimator({required this.vsync}) {
@@ -27,17 +27,6 @@ class LiveBusAnimator {
           ..addStatusListener((status) {
             if (status == AnimationStatus.completed) _onGlideCompleted();
           });
-
-    _pulse =
-        AnimationController(vsync: vsync, duration: const Duration(seconds: 2))
-          ..addListener(() {
-            if (!_glide.isAnimating) _updatePulseCircle();
-          });
-    _pulseRadius = Tween<double>(
-      begin: 0,
-      end: 30,
-    ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeInOut));
-    _pulse.repeat();
   }
 
   final TickerProvider vsync;
@@ -55,8 +44,6 @@ class LiveBusAnimator {
   final ValueNotifier<bool> isOfflineNotifier = ValueNotifier(false);
 
   late final AnimationController _glide;
-  late final AnimationController _pulse;
-  late final Animation<double> _pulseRadius;
 
   BitmapDescriptor? _busIcon;
   BitmapDescriptor? _busOffIcon;
@@ -73,17 +60,16 @@ class LiveBusAnimator {
   List<LatLng> _pathSegments = const <LatLng>[];
   double _totalPathDistance = 0;
   double _currentRotation = 0;
-  double _smoothedTargetRotation = 0;
+  // Recent drawn positions (newest last), about [_headingWindowMeters] long.
+  final List<LatLng> _trail = <LatLng>[];
   int _lastNearestIndex = 0;
   int _animSegmentIndex = 0;
   double _animCumulativeDist = 0;
   int _lastAnimTickMicros = 0;
 
-  // Dead reckoning via vsync Ticker (frame-synchronized, up to 3 s).
+  // Dead reckoning along the route via vsync Ticker (up to 3 s).
   Ticker? _deadReckoningTicker;
-  double _drLastElapsedSecs = 0;
   static const Duration _drMaxDuration = Duration(seconds: 3);
-  double _lastBearingDeg = 0;
   double _lastSpeedMps = 0;
   bool _shouldDeadReckon = false;
 
@@ -91,10 +77,13 @@ class LiveBusAnimator {
   int _offlinePollCount = 0;
   bool _effectiveHasNetwork = true;
 
-  // ~30 fps marker throttle & visual deduplication.
-  static const int _mapUpdateThrottleMs = 33;
-  static const double _rotDegsPerSec = 200;
-  static const double _lookAheadMeters = 60;
+  // ~20 fps marker throttle & visual deduplication: low-end phones jank at
+  // ~30 fps because each emit makes the native map redraw.
+  static const int _mapUpdateThrottleMs = 50;
+  static const double _rotDegsPerSec = 120;
+  // The heading is the direction from this far behind the bus to this far
+  // ahead of it, so a turn starts and ends this far either side of the corner.
+  static const double _headingWindowMeters = 12;
   int _lastMarkerEmitMs = 0;
   int _lastCircleUpdateMs = 0;
   LatLng? _lastEmittedPos;
@@ -138,6 +127,7 @@ class LiveBusAnimator {
     _previousBusPosition = null;
     _targetBusPosition = null;
     _currentBusPosition = null;
+    _trail.clear();
     _polylineCoords = const <LatLng>[];
     _lastNearestIndex = 0;
     _staticMarkersCache = const <Marker>{};
@@ -243,7 +233,13 @@ class LiveBusAnimator {
       _previousBusPosition = mappedPos;
       _currentBusPosition = mappedPos;
       _targetBusPosition = mappedPos;
-      _currentRotation = 0;
+      _currentRotation = snap.offRoute || polyline.length < 2
+          ? 0
+          : busRotation(
+              polyline[snap.segmentIndex],
+              polyline[snap.segmentIndex + 1],
+            );
+      _trail.clear();
       _pathSegments = <LatLng>[mappedPos, mappedPos];
       cameraTargetNotifier.value = mappedPos;
       _flushBusMarker();
@@ -256,22 +252,18 @@ class LiveBusAnimator {
       return;
     }
 
-    // Smoothly pull back if dead reckoning overshot the new fix.
-    if (dist < 20.0 && _lastBearingDeg != 0) {
+    // Dead reckoning ran past the new fix: wait for the bus instead of
+    // driving it backwards.
+    if (dist < 50.0 && _trail.length > 1) {
+      final travelBearing = (_currentRotation + 270) % 360;
       final dirToNew = bearingDegrees(_currentBusPosition!, mappedPos);
-      final angDiff = ((dirToNew - _lastBearingDeg + 540) % 360) - 180;
+      final angDiff = ((dirToNew - travelBearing + 540) % 360) - 180;
       if (angDiff.abs() > 100) {
-        _startLinearGlide(
-          mappedPos,
-          dist,
-          duration: const Duration(milliseconds: 300),
-          deadReckon: false,
-        );
+        _flushBusMarker();
         return;
       }
     }
 
-    _lastBearingDeg = bearingDegrees(_currentBusPosition!, mappedPos);
     _lastSpeedMps = speedKmh / 3.6;
 
     if (polyline.length < 2 || snap.offRoute) {
@@ -337,7 +329,6 @@ class LiveBusAnimator {
       _animSegmentIndex = 0;
       _animCumulativeDist = 0;
       _lastAnimTickMicros = 0;
-      _smoothedTargetRotation = _currentRotation;
       _shouldDeadReckon = true;
       _glide
         ..duration = _glideDuration()
@@ -369,7 +360,6 @@ class LiveBusAnimator {
     _animSegmentIndex = 0;
     _animCumulativeDist = 0;
     _lastAnimTickMicros = 0;
-    _smoothedTargetRotation = _currentRotation;
     _shouldDeadReckon = deadReckon;
     _glide
       ..duration = duration
@@ -381,6 +371,7 @@ class LiveBusAnimator {
     _currentBusPosition = target;
     _targetBusPosition = target;
     _pathSegments = <LatLng>[target, target];
+    _trail.clear();
     _shouldDeadReckon = false;
     cameraTargetNotifier.value = target;
     _flushBusMarker();
@@ -392,72 +383,63 @@ class LiveBusAnimator {
         _targetBusPosition == null) {
       return;
     }
+    _moveAlongPath(_totalPathDistance * _glide.value);
+  }
+
+  /// Places the bus [distance] metres along [_pathSegments] and turns it.
+  void _moveAlongPath(double distance) {
+    if (_pathSegments.length < 2) return;
     final nowMicros = DateTime.now().microsecondsSinceEpoch;
     final dtSecs = _lastAnimTickMicros == 0
         ? 1 / 60.0
         : (nowMicros - _lastAnimTickMicros) / 1e6;
     _lastAnimTickMicros = nowMicros;
-    final maxRotDelta = _rotDegsPerSec * dtSecs;
 
-    final t = _glide.value;
-    if (_pathSegments.length <= 1) {
-      _currentBusPosition = interpolateLatLng(
-        _previousBusPosition!,
-        _targetBusPosition!,
-        t,
+    while (_animSegmentIndex < _pathSegments.length - 2) {
+      final segDist = distanceMeters(
+        _pathSegments[_animSegmentIndex],
+        _pathSegments[_animSegmentIndex + 1],
       );
-    } else {
-      final targetDistance = _totalPathDistance * t;
-      while (_animSegmentIndex < _pathSegments.length - 2) {
-        final segDist = distanceMeters(
-          _pathSegments[_animSegmentIndex],
-          _pathSegments[_animSegmentIndex + 1],
-        );
-        if (_animCumulativeDist + segDist >= targetDistance) break;
-        _animCumulativeDist += segDist;
-        _animSegmentIndex++;
-      }
-      final p1 = _pathSegments[_animSegmentIndex];
-      final p2 = _pathSegments[_animSegmentIndex + 1];
-      final segDist = distanceMeters(p1, p2);
-      final segT = segDist > 0.1
-          ? ((targetDistance - _animCumulativeDist) / segDist).clamp(0.0, 1.0)
-          : 1.0;
-      _currentBusPosition = interpolateLatLng(p1, p2, segT);
+      if (_animCumulativeDist + segDist >= distance) break;
+      _animCumulativeDist += segDist;
+      _animSegmentIndex++;
+    }
+    final p1 = _pathSegments[_animSegmentIndex];
+    final p2 = _pathSegments[_animSegmentIndex + 1];
+    final segDist = distanceMeters(p1, p2);
+    final segT = segDist > 0.1
+        ? ((distance - _animCumulativeDist) / segDist).clamp(0.0, 1.0)
+        : 1.0;
+    final pos = interpolateLatLng(p1, p2, segT);
+    _currentBusPosition = pos;
+    _addToTrail(pos);
 
-      final lookAheadPt = _lookAheadPoint(_lookAheadMeters);
-      if (lookAheadPt != null &&
-          distanceMeters(_currentBusPosition!, lookAheadPt) > 2.0) {
-        final rawRot = busRotation(_currentBusPosition!, lookAheadPt);
-        var diff = rawRot - _smoothedTargetRotation;
-        if (diff > 180) diff -= 360;
-        if (diff < -180) diff += 360;
-        _smoothedTargetRotation =
-            (_smoothedTargetRotation + diff * 0.2 + 360) % 360;
-        _currentRotation = _stepRotation(
-          _currentRotation,
-          _smoothedTargetRotation,
-          maxRotDelta,
-        );
-      }
+    final behind = pointAlong(_trail.reversed.toList(), _headingWindowMeters);
+    final ahead = pointAlong(<LatLng>[
+      pos,
+      ..._pathSegments.skip(_animSegmentIndex + 1),
+    ], _headingWindowMeters);
+    if (distanceMeters(behind, ahead) > 2.0) {
+      _currentRotation = _stepRotation(
+        _currentRotation,
+        busRotation(behind, ahead),
+        _rotDegsPerSec * dtSecs,
+      );
     }
     _emitBusMarkerThrottled();
   }
 
-  LatLng? _lookAheadPoint(double distMeters) {
-    final pos = _currentBusPosition;
-    if (pos == null || _pathSegments.length < 2) return null;
-    var remaining = distMeters;
-    for (var i = _animSegmentIndex; i < _pathSegments.length - 1; i++) {
-      final p1 = i == _animSegmentIndex ? pos : _pathSegments[i];
-      final p2 = _pathSegments[i + 1];
-      final d = distanceMeters(p1, p2);
-      if (d >= remaining) {
-        return interpolateLatLng(p1, p2, remaining / d);
+  void _addToTrail(LatLng pos) {
+    if (_trail.isNotEmpty && distanceMeters(_trail.last, pos) < 0.5) return;
+    _trail.add(pos);
+    var length = 0.0;
+    for (var i = _trail.length - 1; i > 0; i--) {
+      length += distanceMeters(_trail[i], _trail[i - 1]);
+      if (length >= _headingWindowMeters) {
+        _trail.removeRange(0, i - 1);
+        return;
       }
-      remaining -= d;
     }
-    return _pathSegments.last;
   }
 
   double _stepRotation(double from, double to, double maxDelta) {
@@ -468,10 +450,30 @@ class LiveBusAnimator {
     return r < 0 ? r + 360 : r;
   }
 
+  /// Keeps the bus moving along the route (not in a straight line, which
+  /// left the road at corners) until the next fix, for at most
+  /// [_drMaxDuration].
   void _onGlideCompleted() {
-    if (!_shouldDeadReckon || _lastSpeedMps < 0.5) return;
+    final pos = _currentBusPosition;
+    if (!_shouldDeadReckon || _lastSpeedMps < 0.5 || pos == null) return;
+    final maxMeters = _lastSpeedMps * _drMaxDuration.inMilliseconds / 1000;
+    final path = <LatLng>[pos];
+    var length = 0.0;
+    for (
+      var i = _lastNearestIndex + 1;
+      i < _polylineCoords.length && length < maxMeters;
+      i++
+    ) {
+      length += distanceMeters(path.last, _polylineCoords[i]);
+      path.add(_polylineCoords[i]);
+    }
+    if (path.length < 2) return;
+    _pathSegments = path;
+    _totalPathDistance = length;
+    _animSegmentIndex = 0;
+    _animCumulativeDist = 0;
+    _lastAnimTickMicros = 0;
     _deadReckoningTicker?.dispose();
-    _drLastElapsedSecs = 0;
     _deadReckoningTicker = vsync.createTicker(_onDeadReckoningTick)..start();
   }
 
@@ -480,24 +482,14 @@ class LiveBusAnimator {
       _deadReckoningTicker?.stop();
       return;
     }
-    final totalSecs = elapsed.inMicroseconds / 1e6;
-    final dtSecs = totalSecs - _drLastElapsedSecs;
-    _drLastElapsedSecs = totalSecs;
-    final step = _lastSpeedMps * dtSecs;
-    if (step < 0.02) return;
-    _currentBusPosition = extrapolate(
-      _currentBusPosition!,
-      _lastBearingDeg,
-      step,
-    );
-    _emitBusMarkerThrottled();
+    final travelled = _lastSpeedMps * elapsed.inMicroseconds / 1e6;
+    _moveAlongPath(travelled.clamp(0.0, _totalPathDistance));
   }
 
   void _emitBusMarkerThrottled() {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - _lastMarkerEmitMs < _mapUpdateThrottleMs) return;
     _flushBusMarker();
-    _updatePulseCircle();
   }
 
   void _flushBusMarker() {
@@ -534,6 +526,7 @@ class LiveBusAnimator {
         flat: true,
       ),
     };
+    _updatePulseCircle();
   }
 
   void _updatePulseCircle() {
@@ -541,11 +534,14 @@ class LiveBusAnimator {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - _lastCircleUpdateMs < 150) return;
     _lastCircleUpdateMs = now;
+    // Pulse phase comes from the clock and advances only while the bus marker
+    // moves, so a parked bus costs no frames or map redraws.
+    final phase = (now % 2000) / 2000;
     circlesNotifier.value = <Circle>{
       Circle(
         circleId: const CircleId('bus_pulse'),
         center: _currentBusPosition!,
-        radius: _pulseRadius.value,
+        radius: 30 * Curves.easeInOut.transform(phase),
         fillColor: Colors.blue.withValues(alpha: 0.15),
         strokeColor: Colors.blue.withValues(alpha: 0.3),
         strokeWidth: 2,
@@ -558,7 +554,6 @@ class LiveBusAnimator {
     _disposed = true;
     _deadReckoningTicker?.dispose();
     _glide.dispose();
-    _pulse.dispose();
     markersNotifier.dispose();
     polylinesNotifier.dispose();
     circlesNotifier.dispose();

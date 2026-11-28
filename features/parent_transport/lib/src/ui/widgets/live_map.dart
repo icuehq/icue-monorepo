@@ -63,19 +63,13 @@ class _LiveMapState extends State<LiveMap> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  Future<BitmapDescriptor> _icon(String file, {double? height, Size? size}) =>
-      BitmapDescriptor.asset(
-        size == null
-            ? ImageConfiguration.empty
-            : ImageConfiguration(size: size),
-        '$_assets/$file',
-        height: height,
-      );
+  Future<BitmapDescriptor> _icon(String file, {required Size size}) =>
+      BitmapDescriptor.asset(ImageConfiguration(size: size), '$_assets/$file');
 
   Future<void> _loadIcons() async {
     final icons = await Future.wait([
-      _icon('bus.webp', height: 30),
-      _icon('bus-disable.webp', height: 40),
+      busMarkerIcon('$_assets/bus.webp', height: 30),
+      busMarkerIcon('$_assets/bus-disable.webp', height: 40),
       _icon('school.png', size: const Size(45, 45)),
       _icon('student-map.png', size: const Size(45, 45)),
     ]);

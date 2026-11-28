@@ -98,4 +98,27 @@ void main() {
       expect(offRoute.snapped, const LatLng(0.01, 0.0015));
     },
   );
+
+  group('pointAlong', () {
+    // 0.0001° of latitude is about 11.1 m.
+    const corner = LatLng(17.4001, 78.4);
+    const path = [LatLng(17.4, 78.4), corner, LatLng(17.4001, 78.4002)];
+
+    test('walks past a vertex onto the next segment', () {
+      final p = pointAlong(path, 11.1 + 5);
+      expect(p.latitude, closeTo(corner.latitude, 1e-7));
+      expect(distanceMeters(corner, p), closeTo(5, 0.2));
+    });
+
+    test('clamps to the last point when the path is short', () {
+      expect(pointAlong(path, 1000), path.last);
+    });
+
+    test('a window centred on a right-angle corner heads diagonally', () {
+      // Bus at the corner, having come north and about to turn east.
+      final behind = pointAlong(path.sublist(0, 2).reversed.toList(), 10);
+      final ahead = pointAlong(path.sublist(1), 10);
+      expect(bearingDegrees(behind, ahead), closeTo(45, 1));
+    });
+  });
 }

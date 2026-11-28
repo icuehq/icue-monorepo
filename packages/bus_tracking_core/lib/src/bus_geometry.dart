@@ -43,6 +43,22 @@ double interpolateRotation(double start, double end, double t) {
   return result < 0 ? result + 360 : result;
 }
 
+/// The point [meters] along [points] from its first point, or its last point
+/// when the path is shorter.
+LatLng pointAlong(List<LatLng> points, double meters) {
+  var remaining = meters;
+  for (var i = 0; i < points.length - 1; i++) {
+    final d = distanceMeters(points[i], points[i + 1]);
+    if (d >= remaining) {
+      return d == 0
+          ? points[i]
+          : interpolateLatLng(points[i], points[i + 1], remaining / d);
+    }
+    remaining -= d;
+  }
+  return points.last;
+}
+
 LatLng interpolateLatLng(LatLng start, LatLng end, double t) => LatLng(
   start.latitude + (end.latitude - start.latitude) * t,
   start.longitude + (end.longitude - start.longitude) * t,

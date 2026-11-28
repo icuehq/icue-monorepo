@@ -1,6 +1,7 @@
 library;
 
 export 'src/bus_geometry.dart';
+export 'src/bus_marker_icon.dart';
 export 'src/fix_age.dart';
 export 'src/live_bus_animator.dart';
 export 'src/live_bus_map.dart';
