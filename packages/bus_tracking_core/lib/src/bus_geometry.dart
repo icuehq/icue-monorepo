@@ -103,3 +103,122 @@ class PolylineSnapper {
     return best > offRouteMeters ? position : nearest;
   }
 }
+
+/// Adaptive poll interval: 10 s when stopped, 3 s within 500 m of
+/// [studentStop], 5 s otherwise.
+Duration adaptivePollInterval({
+  required num speedKmh,
+  LatLng? bus,
+  LatLng? studentStop,
+}) {
+  if (speedKmh.round() == 0) return const Duration(seconds: 10);
+  if (bus != null &&
+      studentStop != null &&
+      distanceMeters(bus, studentStop) < 500) {
+    return const Duration(seconds: 3);
+  }
+  return const Duration(seconds: 5);
+}
+
+/// Segment-level polyline projection and snapping with loop-index penalty.
+abstract final class RouteSnapping {
+  static const double offRouteThresholdMeters = 80;
+
+  /// Projects [point] onto segment `[a, b]` and returns the closest point on the
+  /// segment plus its distance in metres.
+  static ({LatLng point, double distance}) projectOntoSegment(
+    LatLng point,
+    LatLng a,
+    LatLng b,
+  ) {
+    final l2 =
+        pow(b.latitude - a.latitude, 2).toDouble() +
+        pow(b.longitude - a.longitude, 2).toDouble();
+    var t = 0.0;
+    if (l2 != 0.0) {
+      t =
+          ((point.latitude - a.latitude) * (b.latitude - a.latitude) +
+              (point.longitude - a.longitude) * (b.longitude - a.longitude)) /
+          l2;
+      t = t.clamp(0.0, 1.0);
+    }
+    final proj = LatLng(
+      a.latitude + t * (b.latitude - a.latitude),
+      a.longitude + t * (b.longitude - a.longitude),
+    );
+    return (point: proj, distance: distanceMeters(point, proj));
+  }
+
+  /// Snaps [position] to the nearest segment of [polyline] near [anchorIndex]
+  /// (falling back to the full route when > [offRouteThresholdMeters]).
+  /// Off-route fixes keep [anchorIndex] so future searches stay anchored.
+  static ({LatLng snapped, int segmentIndex, bool offRoute}) snapToRoute(
+    LatLng position,
+    List<LatLng> polyline,
+    int anchorIndex,
+  ) {
+    if (polyline.isEmpty) {
+      return (snapped: position, segmentIndex: 0, offRoute: true);
+    }
+    if (polyline.length == 1) {
+      final d = distanceMeters(position, polyline.first);
+      final off = d > offRouteThresholdMeters;
+      return (
+        snapped: off ? position : polyline.first,
+        segmentIndex: 0,
+        offRoute: off,
+      );
+    }
+
+    final startIndex = (anchorIndex - 5).clamp(0, polyline.length - 2);
+    final searchEnd = (anchorIndex + 60).clamp(0, polyline.length - 1);
+
+    var bestPoint = polyline[startIndex];
+    var minAdjusted = double.infinity;
+    var bestReal = double.infinity;
+    var bestIndex = startIndex;
+
+    void check(int i, bool fallback) {
+      final res = projectOntoSegment(position, polyline[i], polyline[i + 1]);
+      // Index penalty keeps the bus on its current branch across overlapping loops.
+      final penalty = fallback
+          ? (i - anchorIndex).abs() * 0.001
+          : (i - anchorIndex).abs() * 0.5;
+      final adjusted = res.distance + penalty;
+      if (adjusted < minAdjusted) {
+        minAdjusted = adjusted;
+        bestReal = res.distance;
+        bestPoint = res.point;
+        bestIndex = i;
+      }
+    }
+
+    for (var i = startIndex; i < searchEnd; i++) {
+      check(i, false);
+    }
+
+    if (bestReal > offRouteThresholdMeters) {
+      final localBestReal = bestReal;
+      final localBestIndex = bestIndex;
+      final localBestPoint = bestPoint;
+      minAdjusted = double.infinity;
+      bestReal = double.infinity;
+      for (var i = 0; i < polyline.length - 1; i++) {
+        if (i >= startIndex && i < searchEnd) continue;
+        check(i, true);
+      }
+      if (bestReal > localBestReal) {
+        bestReal = localBestReal;
+        bestIndex = localBestIndex;
+        bestPoint = localBestPoint;
+      }
+    }
+
+    final offRoute = bestReal > offRouteThresholdMeters;
+    return (
+      snapped: offRoute ? position : bestPoint,
+      segmentIndex: offRoute ? anchorIndex : bestIndex,
+      offRoute: offRoute,
+    );
+  }
+}

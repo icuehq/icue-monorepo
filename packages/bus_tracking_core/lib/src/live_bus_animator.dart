@@ -1,121 +1,21 @@
-import 'dart:math';
-
-import 'package:auth/auth.dart';
-import 'package:bus_tracking_core/bus_tracking_core.dart';
+import 'package:bus_tracking_core/src/bus_geometry.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:parent_transport/src/models/live_data.dart';
-import 'package:parent_transport/src/models/vehicle_location.dart';
 
-/// Pure segment-projection and polyline-snapping helpers used by [LiveBusAnimator]
-/// and tested directly without platform maps.
-abstract final class RouteSnapping {
-  static const double offRouteThresholdMeters = 80;
-
-  /// Distance in metres from [point] to the polyline segment `[a, b]`, plus
-  /// the projected point on that segment.
-  static ({LatLng point, double distance}) projectOntoSegment(
-    LatLng point,
-    LatLng a,
-    LatLng b,
-  ) {
-    final l2 =
-        pow(b.latitude - a.latitude, 2).toDouble() +
-        pow(b.longitude - a.longitude, 2).toDouble();
-    var t = 0.0;
-    if (l2 != 0.0) {
-      t =
-          ((point.latitude - a.latitude) * (b.latitude - a.latitude) +
-              (point.longitude - a.longitude) * (b.longitude - a.longitude)) /
-          l2;
-      t = t.clamp(0.0, 1.0);
-    }
-    final proj = LatLng(
-      a.latitude + t * (b.latitude - a.latitude),
-      a.longitude + t * (b.longitude - a.longitude),
-    );
-    return (point: proj, distance: distanceMeters(point, proj));
-  }
-
-  /// Snaps [position] to the closest segment of [polyline] near [anchorIndex]
-  /// (with a full fallback if > [offRouteThresholdMeters]), returning the
-  /// snapped point, segment index, and whether the fix is off-route.
-  static ({LatLng snapped, int segmentIndex, bool offRoute}) snapToRoute(
-    LatLng position,
-    List<LatLng> polyline,
-    int anchorIndex,
-  ) {
-    if (polyline.isEmpty) {
-      return (snapped: position, segmentIndex: 0, offRoute: true);
-    }
-    if (polyline.length == 1) {
-      final d = distanceMeters(position, polyline.first);
-      final off = d > offRouteThresholdMeters;
-      return (
-        snapped: off ? position : polyline.first,
-        segmentIndex: 0,
-        offRoute: off,
-      );
-    }
-
-    final startIndex = (anchorIndex - 5).clamp(0, polyline.length - 2);
-    final searchEnd = (anchorIndex + 60).clamp(0, polyline.length - 1);
-
-    var bestPoint = polyline[startIndex];
-    var minAdjusted = double.infinity;
-    var bestReal = double.infinity;
-    var bestIndex = startIndex;
-
-    void check(int i, bool fallback) {
-      final res = projectOntoSegment(position, polyline[i], polyline[i + 1]);
-      // Index penalty keeps the bus on its current branch across route loops.
-      final penalty = fallback
-          ? (i - anchorIndex).abs() * 0.001
-          : (i - anchorIndex).abs() * 0.5;
-      final adjusted = res.distance + penalty;
-      if (adjusted < minAdjusted) {
-        minAdjusted = adjusted;
-        bestReal = res.distance;
-        bestPoint = res.point;
-        bestIndex = i;
-      }
-    }
-
-    for (var i = startIndex; i < searchEnd; i++) {
-      check(i, false);
-    }
-
-    if (bestReal > offRouteThresholdMeters) {
-      final localBestReal = bestReal;
-      final localBestIndex = bestIndex;
-      final localBestPoint = bestPoint;
-      minAdjusted = double.infinity;
-      bestReal = double.infinity;
-      for (var i = 0; i < polyline.length - 1; i++) {
-        if (i >= startIndex && i < searchEnd) continue;
-        check(i, true);
-      }
-      if (bestReal > localBestReal) {
-        bestReal = localBestReal;
-        bestIndex = localBestIndex;
-        bestPoint = localBestPoint;
-      }
-    }
-
-    final offRoute = bestReal > offRouteThresholdMeters;
-    return (
-      snapped: offRoute ? position : bestPoint,
-      segmentIndex: offRoute ? anchorIndex : bestIndex,
-      offRoute: offRoute,
-    );
-  }
-}
+typedef _PendingUpdate = ({
+  LatLng? busPosition,
+  List<LatLng> polyline,
+  bool hasNetwork,
+  double speedKmh,
+  Set<Marker> staticMarkers,
+  Duration pollInterval,
+});
 
 /// Drives smooth polyline-following bus animation, 60 m look-ahead bearing,
-/// dead reckoning, 2-poll offline debounce, pulse circle, and 30 fps map
-/// emission throttling for [LiveMap].
+/// dead reckoning, 2-poll offline debounce, pulse circle, and ~30 fps map
+/// emission throttling. Shared by `parent_transport` and `icue_sdk`.
 class LiveBusAnimator {
   LiveBusAnimator({required this.vsync}) {
     _glide =
@@ -160,13 +60,7 @@ class LiveBusAnimator {
 
   BitmapDescriptor? _busIcon;
   BitmapDescriptor? _busOffIcon;
-  BitmapDescriptor? _schoolIcon;
-  BitmapDescriptor? _studentIcon;
-
-  LiveData? _latestData;
-  ParentStudent? _latestStudent;
-  String _schoolLabel = '';
-  String _yourPointLabel = '';
+  _PendingUpdate? _pending;
   Duration _pollInterval = const Duration(seconds: 5);
 
   List<LatLng> _polylineCoords = const <LatLng>[];
@@ -213,20 +107,18 @@ class LiveBusAnimator {
   void updateIcons({
     required BitmapDescriptor bus,
     required BitmapDescriptor busOff,
-    required BitmapDescriptor school,
-    required BitmapDescriptor student,
   }) {
     _busIcon = bus;
     _busOffIcon = busOff;
-    _schoolIcon = school;
-    _studentIcon = student;
-    if (_latestData != null && _latestStudent != null) {
-      onData(
-        _latestData,
-        student: _latestStudent!,
-        schoolLabel: _schoolLabel,
-        yourPointLabel: _yourPointLabel,
-        pollInterval: _pollInterval,
+    final pending = _pending;
+    if (pending != null) {
+      update(
+        busPosition: pending.busPosition,
+        polyline: pending.polyline,
+        hasNetwork: pending.hasNetwork,
+        speedKmh: pending.speedKmh,
+        staticMarkers: pending.staticMarkers,
+        pollInterval: pending.pollInterval,
       );
     }
   }
@@ -236,42 +128,50 @@ class LiveBusAnimator {
     _deadReckoningTicker?.stop();
   }
 
-  void onData(
-    LiveData? data, {
-    required ParentStudent student,
-    required String schoolLabel,
-    required String yourPointLabel,
+  void clear() {
+    if (_disposed) return;
+    _pending = null;
+    stopAnimations();
+    _offlinePollCount = 0;
+    _effectiveHasNetwork = true;
+    isOfflineNotifier.value = false;
+    _previousBusPosition = null;
+    _targetBusPosition = null;
+    _currentBusPosition = null;
+    _polylineCoords = const <LatLng>[];
+    _lastNearestIndex = 0;
+    _staticMarkersCache = const <Marker>{};
+    _staticMarkersDirty = true;
+    _lastEmittedPos = null;
+    _lastEmittedRot = -1;
+    polylinesNotifier.value = const <Polyline>{};
+    markersNotifier.value = const <Marker>{};
+    circlesNotifier.value = const <Circle>{};
+    cameraTargetNotifier.value = null;
+  }
+
+  void update({
+    required LatLng? busPosition,
+    required List<LatLng> polyline,
+    required bool hasNetwork,
+    required double speedKmh,
+    required Set<Marker> staticMarkers,
     required Duration pollInterval,
   }) {
     if (_disposed) return;
-    _latestData = data;
-    _latestStudent = student;
-    _schoolLabel = schoolLabel;
-    _yourPointLabel = yourPointLabel;
     _pollInterval = pollInterval;
-
-    if (data == null) {
-      stopAnimations();
-      _offlinePollCount = 0;
-      _effectiveHasNetwork = true;
-      isOfflineNotifier.value = false;
-      _previousBusPosition = null;
-      _targetBusPosition = null;
-      _currentBusPosition = null;
-      _polylineCoords = const <LatLng>[];
-      _lastNearestIndex = 0;
-      _staticMarkersCache = const <Marker>{};
-      _staticMarkersDirty = true;
-      polylinesNotifier.value = const <Polyline>{};
-      markersNotifier.value = const <Marker>{};
-      circlesNotifier.value = const <Circle>{};
-      cameraTargetNotifier.value = null;
-      return;
-    }
+    _pending = (
+      busPosition: busPosition,
+      polyline: polyline,
+      hasNetwork: hasNetwork,
+      speedKmh: speedKmh,
+      staticMarkers: staticMarkers,
+      pollInterval: pollInterval,
+    );
 
     _deadReckoningTicker?.stop();
 
-    if (data.hasNetwork) {
+    if (hasNetwork) {
       if (_offlinePollCount >= 2 && !_effectiveHasNetwork) {
         isOfflineNotifier.value = false;
       }
@@ -285,10 +185,16 @@ class LiveBusAnimator {
       }
     }
 
-    _updatePolyline(data.polyline);
-    _updateStaticMarkers(data, student);
-    if (_busIcon != null && _busOffIcon != null) {
-      _updateAndAnimateBus(data);
+    _updatePolyline(polyline);
+    if (!setEquals(_staticMarkersCache, staticMarkers)) {
+      _staticMarkersDirty = true;
+    }
+    _staticMarkersCache = staticMarkers;
+
+    if (busPosition != null && _busIcon != null && _busOffIcon != null) {
+      _updateAndAnimateBus(busPosition, polyline, speedKmh);
+    } else {
+      _flushBusMarker();
     }
   }
 
@@ -322,77 +228,13 @@ class LiveBusAnimator {
     };
   }
 
-  void _updateStaticMarkers(LiveData data, ParentStudent student) {
-    final statics = <Marker>{};
-    final school = student.schoolPoint;
-    if (school != null && school.length >= 2 && _schoolIcon != null) {
-      statics.add(
-        Marker(
-          markerId: const MarkerId('school'),
-          position: LatLng(school.first, school.last),
-          icon: _schoolIcon!,
-          infoWindow: InfoWindow(
-            title: student.schoolName,
-            snippet: _schoolLabel,
-          ),
-          zIndexInt: 2,
-        ),
-      );
-    }
-    final stop = data.studentStop;
-    if (stop != null && stop.coordinates.length >= 2 && _studentIcon != null) {
-      statics.add(
-        Marker(
-          markerId: const MarkerId('student'),
-          position: LatLng(stop.coordinates.first, stop.coordinates.last),
-          icon: _studentIcon!,
-          infoWindow: InfoWindow(
-            title: stop.pickPoint,
-            snippet: _yourPointLabel,
-          ),
-          zIndexInt: 2,
-        ),
-      );
-    }
-    for (final s in data.stops) {
-      if (s.coordinates.length < 2) continue;
-      if (_isSameStop(s, stop)) continue;
-      statics.add(
-        Marker(
-          markerId: MarkerId(
-            'stop_${s.pickPoint ?? s.landMark ?? s.coordinates.join(',')}',
-          ),
-          position: LatLng(s.coordinates.first, s.coordinates.last),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueAzure,
-          ),
-          infoWindow: InfoWindow(title: s.pickPoint ?? '', snippet: s.landMark),
-          zIndexInt: 1,
-        ),
-      );
-    }
-    if (!setEquals(_staticMarkersCache, statics)) {
-      _staticMarkersDirty = true;
-    }
-    _staticMarkersCache = statics;
-  }
-
-  bool _isSameStop(RouteStop a, RouteStop? b) {
-    if (b == null || b.coordinates.length < 2) return false;
-    return a.coordinates.first == b.coordinates.first &&
-        a.coordinates.last == b.coordinates.last;
-  }
-
-  void _updateAndAnimateBus(LiveData data) {
-    final rawPos = data.busPosition;
-    if (rawPos == null) return;
-
+  void _updateAndAnimateBus(
+    LatLng rawPos,
+    List<LatLng> polyline,
+    double speedKmh,
+  ) {
     final savedIndex = _lastNearestIndex;
-    final snap = RouteSnapping.snapToRoute(
-      rawPos,
-      data.polyline,
-      _lastNearestIndex,
-    );
+    final snap = RouteSnapping.snapToRoute(rawPos, polyline, _lastNearestIndex);
     _lastNearestIndex = snap.segmentIndex;
     final mappedPos = snap.snapped;
 
@@ -430,9 +272,9 @@ class LiveBusAnimator {
     }
 
     _lastBearingDeg = bearingDegrees(_currentBusPosition!, mappedPos);
-    _lastSpeedMps = data.speed / 3.6;
+    _lastSpeedMps = speedKmh / 3.6;
 
-    if (data.polyline.length < 2 || snap.offRoute) {
+    if (polyline.length < 2 || snap.offRoute) {
       _lastNearestIndex = savedIndex;
       _lastSpeedMps = 0;
       if (dist > 2) {
@@ -449,18 +291,17 @@ class LiveBusAnimator {
       return;
     }
 
-    // Find the current animated position's polyline segment so we only insert
-    // intermediate road vertices between current and target.
+    // Build path segments along the polyline between current and target.
     final curSnap = RouteSnapping.snapToRoute(
       _currentBusPosition!,
-      data.polyline,
+      polyline,
       savedIndex,
     );
     final segments = <LatLng>[_currentBusPosition!];
     if (!curSnap.offRoute && curSnap.segmentIndex <= snap.segmentIndex) {
       for (var i = curSnap.segmentIndex + 1; i <= snap.segmentIndex; i++) {
-        if (distanceMeters(segments.last, data.polyline[i]) > 2.0) {
-          segments.add(data.polyline[i]);
+        if (distanceMeters(segments.last, polyline[i]) > 2.0) {
+          segments.add(polyline[i]);
         }
       }
     }

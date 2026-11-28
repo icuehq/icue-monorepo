@@ -2,7 +2,6 @@ import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:parent_transport/src/models/live_track.dart';
 import 'package:parent_transport/src/models/route_coordinates.dart';
 import 'package:parent_transport/src/models/transport_record.dart';
@@ -10,7 +9,6 @@ import 'package:parent_transport/src/models/vehicle_location.dart';
 import 'package:parent_transport/src/providers/parent_tracking_provider.dart';
 import 'package:parent_transport/src/services/location_service.dart';
 import 'package:parent_transport/src/services/parent_transport_service.dart';
-import 'package:parent_transport/src/ui/widgets/live_bus_animator.dart';
 
 class _FakeApiClient extends Fake implements ApiClient {
   @override
@@ -405,32 +403,6 @@ void main() {
         expect(provider.nextPollInterval(), const Duration(seconds: 5));
       },
     );
-  });
-
-  group('RouteSnapping', () {
-    test('projects onto segment midpoint instead of vertex', () {
-      const line = [LatLng(0, 0), LatLng(0, 0.001)];
-      final res = RouteSnapping.snapToRoute(
-        const LatLng(0.0001, 0.0005),
-        line,
-        0,
-      );
-      expect(res.offRoute, isFalse);
-      expect(res.snapped.latitude, closeTo(0, 1e-6));
-      expect(res.snapped.longitude, closeTo(0.0005, 1e-6));
-    });
-
-    test('restores anchorIndex when fix is off-route (> 80 m)', () {
-      const line = [LatLng(0, 0), LatLng(0, 0.001), LatLng(0, 0.002)];
-      final res = RouteSnapping.snapToRoute(
-        const LatLng(0.01, 0.0015),
-        line,
-        0,
-      );
-      expect(res.offRoute, isTrue);
-      expect(res.segmentIndex, 0);
-      expect(res.snapped, const LatLng(0.01, 0.0015));
-    });
   });
 }
 

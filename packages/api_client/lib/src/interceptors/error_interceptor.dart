@@ -39,8 +39,10 @@ class ErrorInterceptor extends Interceptor {
     final message = ErrorHelpers.extractErrorMessage(err);
     final apiException = _mapDioException(err, message);
 
-    // 3. Trigger user-facing error notification callback if configured
-    onShowErrorMessage?.call(apiException.message);
+    // 3. Trigger user-facing error notification callback unless silent (e.g. background polling)
+    if (err.requestOptions.extra['silent'] != true) {
+      onShowErrorMessage?.call(apiException.message);
+    }
 
     // 4. Skip reporting expected user validation & authentication errors to crash logger
     final statusCode = err.response?.statusCode;

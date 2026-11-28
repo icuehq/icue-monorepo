@@ -48,6 +48,21 @@ void main() {
       expect(nullPointUser.schoolPoint, isNull);
     });
 
+    test('User.fromJson parses numeric and string booleans', () {
+      final user = User.fromJson({
+        'Id': 1,
+        'OrganizationId': 100,
+        'BranchId': 10,
+        'ZoneId': 1,
+        'IsTransportOpted': 1,
+        'ShowRoutePanel': 'true',
+        'ShowETA': '0',
+      });
+      expect(user.isTransportOpted, isTrue);
+      expect(user.showRoutePanel, isTrue);
+      expect(user.showEta, isFalse);
+    });
+
     test('VehicleLocation.fromJson filters out invalid coordinate pairs', () {
       final json = {
         'RouteDetailsId': 12,

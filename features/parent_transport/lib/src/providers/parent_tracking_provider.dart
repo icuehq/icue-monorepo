@@ -102,14 +102,15 @@ class ParentTrackingProvider extends ChangeNotifier {
   Duration nextPollInterval() {
     final data = liveData;
     if (data == null) return const Duration(seconds: 5);
-    if (data.speed.round() == 0) return const Duration(seconds: 10);
-    final bus = data.busPosition;
     final stopCoords = data.studentStop?.coordinates;
-    if (bus != null && stopCoords != null && stopCoords.length >= 2) {
-      final stop = LatLng(stopCoords.first, stopCoords.last);
-      if (distanceMeters(bus, stop) < 500) return const Duration(seconds: 3);
-    }
-    return const Duration(seconds: 5);
+    final stop = (stopCoords != null && stopCoords.length >= 2)
+        ? LatLng(stopCoords.first, stopCoords.last)
+        : null;
+    return adaptivePollInterval(
+      speedKmh: data.speed,
+      bus: data.busPosition,
+      studentStop: stop,
+    );
   }
 
   /// One refresh. [polling] is false for the first call of a page visit.
@@ -140,6 +141,7 @@ class ParentTrackingProvider extends ChangeNotifier {
     final result = await _service.getVehicleLocation(
       studentId: student.id,
       routeCached: _route != null,
+      silent: polling,
     );
     switch (result) {
       case VehicleLocationNone():

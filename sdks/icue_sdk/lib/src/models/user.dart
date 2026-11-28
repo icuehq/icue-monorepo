@@ -63,13 +63,13 @@ class User {
         pickArea: json['PickArea'] as String?,
         dropArea: json['DropArea'] as String?,
         dropPoint: json['DropPoint'] as String?,
-        isMessOpted: json['IsMessOpted'] as bool?,
-        isTransportOpted: json['IsTransportOpted'] as bool?,
+        isMessOpted: _toBool(json['IsMessOpted']),
+        isTransportOpted: _toBool(json['IsTransportOpted']),
         area: json['Area'],
-        showRoutePanel: json['ShowRoutePanel'] as bool?,
-        showNotification: json['ShowNotification'] as bool?,
-        showContactNo: json['ShowContactNo'] as bool?,
-        showEta: json['ShowETA'] as bool?,
+        showRoutePanel: _toBool(json['ShowRoutePanel']),
+        showNotification: _toBool(json['ShowNotification']),
+        showContactNo: _toBool(json['ShowContactNo']),
+        showEta: _toBool(json['ShowETA']),
         etainfo: json['ETAINFO'] as String?,
         socketserver: json['socketserver'] as String?,
         locSocketServer: json['locSocketServer'] as String?,
@@ -158,5 +158,16 @@ class User {
       }
     }
     return coords.length >= 2 ? coords : null;
+  }
+
+  static bool? _toBool(dynamic value) {
+    if (value == null) return null;
+    if (value is bool) return value;
+    if (value is num) return value == 1;
+    if (value is String) {
+      final lower = value.toLowerCase();
+      return lower == 'true' || lower == '1';
+    }
+    return null;
   }
 }

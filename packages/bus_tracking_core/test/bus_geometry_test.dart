@@ -54,4 +54,48 @@ void main() {
     expect(snapper.snap(far, line), far);
     expect(snapper.snap(const LatLng(5, 5), const []), const LatLng(5, 5));
   });
+
+  test('adaptivePollInterval returns 10s stopped, 3s near stop, 5s normal', () {
+    expect(adaptivePollInterval(speedKmh: 0), const Duration(seconds: 10));
+    expect(
+      adaptivePollInterval(
+        speedKmh: 25,
+        bus: const LatLng(12.305, 77.405),
+        studentStop: const LatLng(12.306, 77.406),
+      ),
+      const Duration(seconds: 3),
+    );
+    expect(
+      adaptivePollInterval(
+        speedKmh: 25,
+        bus: const LatLng(12.5, 77.5),
+        studentStop: const LatLng(12.306, 77.406),
+      ),
+      const Duration(seconds: 5),
+    );
+  });
+
+  test(
+    'RouteSnapping projects onto segment midpoint and keeps anchor off-route',
+    () {
+      const line = [LatLng(0, 0), LatLng(0, 0.001), LatLng(0, 0.002)];
+      final onRoute = RouteSnapping.snapToRoute(
+        const LatLng(0.0001, 0.0005),
+        line,
+        0,
+      );
+      expect(onRoute.offRoute, isFalse);
+      expect(onRoute.snapped.latitude, closeTo(0, 1e-6));
+      expect(onRoute.snapped.longitude, closeTo(0.0005, 1e-6));
+
+      final offRoute = RouteSnapping.snapToRoute(
+        const LatLng(0.01, 0.0015),
+        line,
+        0,
+      );
+      expect(offRoute.offRoute, isTrue);
+      expect(offRoute.segmentIndex, 0);
+      expect(offRoute.snapped, const LatLng(0.01, 0.0015));
+    },
+  );
 }

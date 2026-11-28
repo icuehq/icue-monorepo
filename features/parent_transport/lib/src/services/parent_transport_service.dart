@@ -37,6 +37,7 @@ class ParentTransportService {
   Future<VehicleLocationResult> getVehicleLocation({
     required int studentId,
     required bool routeCached,
+    bool silent = false,
   }) async {
     final response = await _apiClient.post<dynamic>(
       '/v1.0/getVehicleLocation',
@@ -45,6 +46,9 @@ class ParentTransportService {
         'isCoOrdinatesAvailable': routeCached,
         'updateApp': true,
       },
+      options: silent
+          ? Options(extra: const <String, dynamic>{'silent': true})
+          : null,
     );
     if (response.statusCode == 204) return const VehicleLocationNone();
     return _apiClient.parse(response, (payload) {
@@ -110,6 +114,7 @@ class ParentTransportService {
       'Contact': contact,
       ...deviceInfo,
     },
+    options: Options(extra: const <String, dynamic>{'silent': true}),
   );
 
   /// Started route of the student (`/getStuRtDetails`), used to resolve the
@@ -143,6 +148,7 @@ class ParentTransportService {
         'RouteTrackId': routeTrackId,
         'PickPoint': pickPoint,
       },
+      options: Options(extra: const <String, dynamic>{'silent': true}),
     );
     if (response.statusCode == 204) return null;
     return _apiClient.parse(

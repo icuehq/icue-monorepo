@@ -702,6 +702,23 @@ void main() {
       expect(shownMessage, equals('Session timed out'));
       expect(sessionExpiredCalled, isTrue);
     });
+
+    test('suppresses onShowErrorMessage when request has silent extra', () {
+      String? shownMessage;
+      final interceptor = ErrorInterceptor(
+        onShowErrorMessage: (msg) => shownMessage = msg,
+      );
+      final err = DioException(
+        requestOptions: RequestOptions(
+          path: '/getlivetrack',
+          extra: <String, dynamic>{'silent': true},
+        ),
+        type: DioExceptionType.connectionTimeout,
+      );
+
+      interceptor.onError(err, _TestErrorHandler((_) {}));
+      expect(shownMessage, isNull);
+    });
   });
 }
 

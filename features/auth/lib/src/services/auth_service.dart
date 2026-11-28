@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 
 import 'package:api_client/api_client.dart';
 import 'package:auth/src/models/app_settings.dart';
@@ -288,7 +287,6 @@ class AuthService {
       '/v1.0/listOrgEmployees',
       data: <String, dynamic>{'ScopeType': 'BRANCH', 'RoleId': roleId},
     );
-    log(jsonEncode(response.data), name: 'listOrgEmployees');
     return apiClient.parse(response, (data) {
       final employees = (data as Map<String, dynamic>)['data'] as List<dynamic>;
       return [
