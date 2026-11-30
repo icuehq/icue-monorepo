@@ -1,5 +1,5 @@
 import 'package:icue_ui/src/table/icue_table_models.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Hover and keyboard-focus aware tap target shared by every table control.
 class IcueTablePressable extends StatefulWidget {

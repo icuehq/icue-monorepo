@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// URL schemes a page may navigate to; anything else (intent://, upi://...) is blocked.
 const _allowedSchemes = {

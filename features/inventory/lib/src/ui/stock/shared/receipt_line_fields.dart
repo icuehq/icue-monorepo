@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/stock/shared/line_editor.dart';
 import 'package:inventory/src/ui/stock/shared/stock_validators.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Quantity, unit cost and batch fields of one received item, with the line
 /// total underneath.

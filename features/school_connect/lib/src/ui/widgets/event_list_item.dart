@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:school_connect/src/models/event_timing.dart';
 import 'package:school_connect/src/models/school_event.dart';

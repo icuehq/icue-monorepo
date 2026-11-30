@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/src/widgets/icue_empty_state.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// White body with rounded top corners that sits under a coloured app bar
 /// (set the Scaffold background to the primary colour). Shows a spinner while

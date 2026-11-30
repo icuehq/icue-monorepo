@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:icue_sdk/src/models/route_notifications.dart';
 import 'package:icue_sdk/src/providers/notifications_provider.dart';
 import 'package:icue_sdk/src/providers/user_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class NotificationsDialog extends StatefulWidget {

@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
@@ -7,6 +6,7 @@ import 'package:inventory/src/ui/assets/registry/widgets/asset_form_sections.dar
 import 'package:inventory/src/ui/assets/registry/widgets/sample_assets.dart';
 import 'package:inventory/src/ui/assets/shared/asset_ui.dart';
 import 'package:inventory/src/ui/stock/shared/stock_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Registers one received (unregistered) asset unit with its name, make, serial number, purchase and warranty details.

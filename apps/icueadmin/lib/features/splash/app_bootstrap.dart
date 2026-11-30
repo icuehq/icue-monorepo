@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/app_firebase_options.dart';
 import 'package:icueadmin/di/injection.dart';
 import 'package:icueadmin/features/splash/splash_page.dart';
 import 'package:local_storage/local_storage.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shows [SplashPage] while startup tasks run, then builds [builder].
 class AppBootstrap extends StatefulWidget {

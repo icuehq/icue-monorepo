@@ -1,6 +1,5 @@
 import 'package:announcements/announcements.dart';
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:gatepass/gatepass.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_firebase/icue_firebase.dart';
@@ -13,6 +12,7 @@ import 'package:impl/features/profile/profile_page.dart';
 import 'package:impl/features/profile/terms_and_conditions_page.dart';
 import 'package:impl/routing/app_navigator.dart';
 import 'package:impl/routing/app_routes.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/mess_meals.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:parent_transport/parent_transport.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Loads a deferred library (`import '...' deferred as x;` → `x.loadLibrary`)
 /// on first build, then shows [builder]. Keeps the web bundle small by

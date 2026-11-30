@@ -1,7 +1,7 @@
 import 'package:icue_ui/src/table/icue_table.dart';
 import 'package:icue_ui/src/table/icue_table_models.dart';
 import 'package:icue_ui/src/table/icue_table_pagination.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Filter whose predicate runs in memory.
 class IcueClientFilter<T> {

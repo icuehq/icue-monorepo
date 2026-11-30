@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/features/request_item/models/request_item_line.dart';
 import 'package:icueadmin/features/request_item/widgets/request_selected_item_card.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Summary panel showing selected items grouped by store, request purpose, and submission action.
 class RequestSummaryPanel extends StatelessWidget {

@@ -1,5 +1,5 @@
 import 'package:api_client/api_client.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   Response<dynamic> responseWith(Object? data) => Response<dynamic>(

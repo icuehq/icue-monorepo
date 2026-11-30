@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/features/request_item/models/request_item_line.dart';
 import 'package:icueadmin/features/request_item/widgets/request_bottom_bar.dart';
@@ -11,6 +10,7 @@ import 'package:icueadmin/features/request_item/widgets/request_summary_panel.da
 import 'package:icueadmin/features/request_item/widgets/request_variant_dialog.dart';
 import 'package:icueadmin/features/request_item/widgets/requested_items_view.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Lists every inventory item (across all stores) so staff/admins can pick items

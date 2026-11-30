@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:bus_tracking_core/bus_tracking_core.dart';
-import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:icue_sdk/src/models/live_data.dart';
 import 'package:icue_sdk/src/models/user.dart';
 import 'package:icue_sdk/src/providers/vehicle_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Orchestrates SDK polling and delegates polyline snapping, path animation,
 /// dead reckoning, offline debounce, and throttling to [LiveBusAnimator].

@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:auth/auth.dart';
 import 'package:bus_tracking_core/bus_tracking_core.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:parent_transport/src/providers/parent_tracking_provider.dart';
 import 'package:parent_transport/src/ui/widgets/live_map.dart';

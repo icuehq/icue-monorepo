@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:icue_firebase/icue_firebase.dart' show FirestorePager;
 import 'package:icue_ui/src/table/icue_table_controls.dart';
 import 'package:icue_ui/src/table/icue_table_models.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pagination strip inside the table surface.
 ///

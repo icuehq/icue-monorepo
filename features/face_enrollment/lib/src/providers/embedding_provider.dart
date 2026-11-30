@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:face_enrollment/src/services/student_service.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_face_sdk/icue_face_sdk.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
+import 'package:material_ui/material_ui.dart';
 
 @injectable
 class EmbeddingProvider extends ChangeNotifier {

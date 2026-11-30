@@ -4,11 +4,11 @@ import 'package:auth/src/ui/parent/not_registered_dialog.dart';
 import 'package:auth/src/ui/parent/parent_auth_routes.dart';
 import 'package:auth/src/ui/parent/parent_auth_scaffold.dart';
 import 'package:auth/src/utils/indian_phone_validator.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:provider/provider.dart';
 

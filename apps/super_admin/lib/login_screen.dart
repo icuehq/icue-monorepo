@@ -1,7 +1,7 @@
 import 'package:auth/auth.dart';
-import 'package:icue_ui/icue_ui.dart';
 import 'package:face_enrollment/face_enrollment.dart';
-import 'package:flutter/material.dart';
+import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class LoginScreen extends StatefulWidget {

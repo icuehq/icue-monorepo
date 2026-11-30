@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_stat_tile.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Specifications and identification card (item, store, serial, RFID, make, model).
 class AssetSpecsCard extends StatelessWidget {

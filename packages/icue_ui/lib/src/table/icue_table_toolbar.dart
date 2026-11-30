@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:icue_ui/src/table/icue_table_controls.dart';
 import 'package:icue_ui/icue_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:icue_ui/src/table/icue_table_controls.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One-row toolbar: title+count · search · filters · display · CTA.
 /// Collapses by width (search → icon, filters → one menu, CTA → icon) and

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:icue_ui/src/services/icue_connectivity_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Wrap the app with it via `MaterialApp.builder`:
 /// `builder: (_, child) => IcueConnectivityBanner(service: s, child: child!)`.

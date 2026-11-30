@@ -1,6 +1,6 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:provider/provider.dart';
 

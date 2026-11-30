@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Status of a gate pass request, coloured by what the server text says.
 class GatePassStatusPill extends StatelessWidget {

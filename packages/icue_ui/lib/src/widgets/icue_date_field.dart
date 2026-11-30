@@ -1,5 +1,5 @@
 import 'package:icue_ui/src/utils/icue_date_time_formatting.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Read-only date field with a picker. [controller] keeps the stored `yyyy-MM-dd` value;
 /// the field shows it the Indian way (`05/03/2025`).

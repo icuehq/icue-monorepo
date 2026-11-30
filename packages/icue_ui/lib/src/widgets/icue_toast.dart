@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:icue_ui/src/layout/icue_adaptive.dart';
 import 'package:icue_ui/src/widgets/icue_toast_queue.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Short messages shown above everything, including dialogs: top-right on wide
 /// screens, full width at the top on phones.

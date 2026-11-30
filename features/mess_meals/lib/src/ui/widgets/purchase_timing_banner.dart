@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/src/models/voucher_date_rules.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 

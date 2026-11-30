@@ -19,6 +19,7 @@ dependencies:
   image_picker: ^1.0.7
   injectable: ^2.5.0
   local_storage:
+  material_ui: any
   path_provider: ^2.1.2
   provider: ^6.1.2
 

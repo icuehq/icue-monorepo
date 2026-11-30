@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:parent_transport/src/models/transport_record.dart';
 
 class TransportRecordCard extends StatelessWidget {

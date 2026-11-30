@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Search input bar with clear action and search icon for the item catalog.
 class RequestSearchBar extends StatelessWidget {

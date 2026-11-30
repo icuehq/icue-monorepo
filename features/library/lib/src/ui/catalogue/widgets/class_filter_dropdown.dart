@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:routes/routes.dart';
 
 /// Catalogue filter: books meant for one ERP class (sections do not matter to books).

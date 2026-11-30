@@ -1,5 +1,5 @@
 import 'package:icue_ui/src/widgets/icue_text_field.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The one dropdown of every form, styled like [IcueTextField]. Pass `onChanged: null` to disable it.
 class IcueDropdown<T> extends StatelessWidget {

@@ -31,6 +31,7 @@ dependencies:
   inventory:
   local_storage:
   logbook:
+  material_ui: any
   otp_autofill: ^4.1.0
   pdf: ^3.11.3
   printing: ^5.14.2

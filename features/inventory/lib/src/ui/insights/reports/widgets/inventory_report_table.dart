@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/shared/widgets/inventory_status_chip.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A report's rows in an [IcueClientTable] (search, sort and pages over the computed rows), with a
 /// totals strip for the summed columns. [filters] (period, store, report filter) are owned by the page.

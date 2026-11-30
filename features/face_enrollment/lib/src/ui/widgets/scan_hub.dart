@@ -2,10 +2,10 @@ import 'package:face_enrollment/src/models/student.dart';
 import 'package:face_enrollment/src/ui/theme_context.dart';
 import 'package:face_enrollment/src/ui/widgets/glass_card.dart';
 import 'package:face_enrollment/src/ui/widgets/identify_results.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_face_sdk/icue_face_sdk.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ScanHub extends StatelessWidget {
   const ScanHub({

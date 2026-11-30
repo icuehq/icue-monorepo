@@ -6,9 +6,9 @@ import 'package:face_enrollment/src/ui/theme_context.dart';
 import 'package:face_enrollment/src/ui/widgets/ambient_background.dart';
 import 'package:face_enrollment/src/ui/widgets/biometric_scanner_view.dart';
 import 'package:face_enrollment/src/ui/widgets/student_header_card.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class EmbeddingScreen extends StatefulWidget {

@@ -1,8 +1,8 @@
 import 'package:bus_tracking_core/src/bus_geometry.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef _PendingUpdate = ({
   LatLng? busPosition,

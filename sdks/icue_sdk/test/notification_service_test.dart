@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icue_sdk/icue_sdk.dart';
 import 'package:icue_sdk/src/providers/user_provider.dart';
@@ -9,6 +8,7 @@ import 'package:icue_sdk/src/services/networking/api_client.dart';
 import 'package:icue_sdk/src/services/notification_service.dart';
 import 'package:icue_sdk/src/services/session.dart';
 import 'package:icue_sdk/src/widgets/in_app_notification_banner.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Table cell for a member: bold name and the class/section as a small pill.
 /// Shared by reports, issued books and fines so they look the same.

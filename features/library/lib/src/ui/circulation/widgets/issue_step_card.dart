@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Card for one step of the issue flow: numbered badge, title, subtitle and an
 /// optional trailing chip. Matches the soft card look of [IcueFormSectionCard].

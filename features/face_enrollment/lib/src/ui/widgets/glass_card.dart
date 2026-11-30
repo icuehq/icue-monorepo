@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// White bordered card used across the screens.
 class GlassCard extends StatelessWidget {

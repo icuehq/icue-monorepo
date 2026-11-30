@@ -16,6 +16,7 @@ dependencies:
   icue_ui:
   injectable: ^2.5.0
   intl: ^0.20.2
+  material_ui: any
   parent_l10n:
   provider: ^6.1.2
   routes:

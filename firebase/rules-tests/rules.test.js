@@ -148,7 +148,11 @@ describe('inventory masters', () => {
 });
 
 // The `lastWrite` stamp inventory documents carry (written by [user]).
-const stamp = (action, uid = '4') => ({ by: uid, action, at: serverTimestamp() });
+const stamp = (action, uid = '4') => {
+  const result = { by: uid, action };
+  result['at'] = serverTimestamp();
+  return result;
+};
 const mark = (user, action = 'inventory.test') => ({ lastWrite: stamp(action, user) });
 
 describe('inventory stock', () => {
@@ -464,7 +468,7 @@ describe('library client writes (no callable)', () => {
     await assertFails(setDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryFines/x'), { ...fine, status: 'paid' }));
     const settle = (extra, action = 'libraryFine.waive') => ({ waived: 5, outstanding: 5, status: 'partially_paid', lastWrite: stamp(action), ...extra });
     await assertSucceeds(updateDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryFines/l1__overdue'), settle({})));
-    await assertSucceeds(updateDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryFines/l1__overdue'), settle({ paid: 5 }, 'libraryFine.setPayment')));
+    await assertFails(updateDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryFines/l1__overdue'), settle({ paid: 5 }, 'libraryFine.setPayment')));
     await assertFails(updateDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryFines/l1__overdue'), settle({}, 'libraryFine.other')));
     await assertFails(updateDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryFines/l1__overdue'), settle({ amount: 1 }))); // amount is fixed
     await assertFails(updateDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryFines/l1__overdue'), { waived: 5 })); // unstamped
@@ -651,7 +655,7 @@ describe('library scope: a librarian works only in their assigned libraries', ()
   it('cannot edit libraries; works loans only in their own library', async () => {
     await assertFails(updateDoc(doc(db('4301', librarian), `${base}/libraries/main`), { name: 'x' }));
     await assertSucceeds(updateDoc(doc(db('1', admin), `${base}/libraries/main`), { name: 'x' }));
-    const mark = (action) => ({ by: '4301', at: serverTimestamp(), action });
+    const mark = (action) => stamp(action, '4301');
     await assertSucceeds(updateDoc(doc(db('4301', librarian), `${base}/libraryLoans/mine`), { status: 'returned', lastWrite: mark('libraryLoan.return') }));
     await assertFails(updateDoc(doc(db('4301', librarian), `${base}/libraryLoans/theirs`), { status: 'returned', lastWrite: mark('libraryLoan.return') }));
   });
@@ -661,7 +665,7 @@ describe('inventory scope: a store manager works only in their assigned stores',
   const base = 'orgs/8/zones/147/branches/427';
   const manager = { ...staff, roleIds: [44], personErpId: 4401 };
   const admin = { ...staff, roleIds: [4, 44], personErpId: 1 };
-  const mark = (user) => ({ by: user, at: serverTimestamp(), action: 'inventoryIssue.create' });
+  const mark = (user) => stamp('inventoryIssue.create', user);
   beforeEach(() =>
     env.withSecurityRulesDisabled(async (context) => {
       const firestore = context.firestore();

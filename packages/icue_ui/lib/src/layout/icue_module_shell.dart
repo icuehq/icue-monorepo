@@ -1,6 +1,6 @@
-import 'package:icue_ui/src/layout/icue_adaptive.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icue_ui/src/layout/icue_adaptive.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A screen of a [IcueModuleDestination]; the screens draw their own tab bar.
 class IcueModuleTab {

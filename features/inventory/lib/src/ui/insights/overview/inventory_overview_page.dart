@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
@@ -9,6 +8,7 @@ import 'package:inventory/src/ui/insights/overview/widgets/overview_kpi_grid.dar
 import 'package:inventory/src/ui/insights/overview/widgets/overview_quick_actions.dart';
 import 'package:inventory/src/ui/insights/overview/widgets/overview_skeleton.dart';
 import 'package:inventory/src/ui/insights/overview/widgets/overview_stores_card.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// The Inventory landing page: the tile grid on phones, the [InventoryOverviewPage] on wide screens.

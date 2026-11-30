@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/src/widgets/icue_button.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Maximum width of an [IcueDialog]: 360, 480, 600 or 760.
 enum IcueDialogSize {

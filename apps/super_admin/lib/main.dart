@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
-import 'package:icue_ui/icue_ui.dart';
 import 'package:face_enrollment/face_enrollment.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_face_sdk/icue_face_sdk.dart';
 import 'package:icue_firebase/icue_firebase.dart';
+import 'package:icue_ui/icue_ui.dart';
 import 'package:local_storage/local_storage.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:super_admin/app_firebase_options.dart';
 import 'package:super_admin/di/injection.dart';

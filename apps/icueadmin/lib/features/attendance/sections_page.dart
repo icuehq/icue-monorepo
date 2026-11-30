@@ -1,10 +1,10 @@
 import 'package:attendance/attendance.dart';
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/features/attendance/widgets/attendance_mode_sheet.dart';
 import 'package:icueadmin/routing/app_routes.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class SectionsPage extends StatefulWidget {

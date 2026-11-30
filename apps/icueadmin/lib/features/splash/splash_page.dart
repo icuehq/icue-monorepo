@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shown while [AppBootstrap] runs startup tasks; swaps to a retry button if
 /// they fail.

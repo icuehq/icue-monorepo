@@ -1,7 +1,7 @@
 import 'package:api_client/api_client.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:reports/reports.dart';
 
 class MockApiClient extends Fake implements ApiClient {

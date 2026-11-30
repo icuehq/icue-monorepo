@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/providers/list_state.dart';
 import 'package:inventory/src/ui/shared/widgets/paged_list_table.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Wide-screen damaged / expired stock over the provider's [ListState]: status filter,
 /// item-name search and paging are server queries. Rows the user may resolve open the resolve screen.

@@ -1,7 +1,7 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/src/providers/meals_provider.dart';
 import 'package:mess_meals/src/ui/widgets/voucher_purchase_card.dart';
 import 'package:parent_l10n/parent_l10n.dart';

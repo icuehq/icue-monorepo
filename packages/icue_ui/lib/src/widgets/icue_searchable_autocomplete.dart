@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Generic, accessible autocomplete input field for searching and picking items
 /// such as vehicles, drivers, or students.

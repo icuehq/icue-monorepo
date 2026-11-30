@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/src/widgets/icue_button.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One scan input (architecture §11): type or use a USB / Bluetooth scanner or RFID reader in
 /// keyboard-wedge mode (Enter submits), or type a code and tap the search button.

@@ -5,8 +5,8 @@ import 'package:drop_boarding/src/models/boarding_type.dart';
 import 'package:drop_boarding/src/models/vehicle_arrival.dart';
 import 'package:drop_boarding/src/services/drop_boarding_service.dart';
 import 'package:drop_boarding/src/services/drop_boarding_socket_service.dart';
-import 'package:flutter/material.dart';
 import 'package:injectable/injectable.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:routes/routes.dart';
 
 @injectable

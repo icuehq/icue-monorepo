@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
@@ -6,6 +5,7 @@ import 'package:inventory/src/ui/shared/widgets/inventory_status_chip.dart';
 import 'package:inventory/src/ui/shared/widgets/paged_list_page.dart';
 import 'package:inventory/src/ui/shared/widgets/paged_list_table.dart';
 import 'package:inventory/src/ui/stock/issues/widgets/issue_request_card.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Issue requests of the branch (approvers and stock users), or of the store manager's stores.

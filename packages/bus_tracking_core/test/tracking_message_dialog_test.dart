@@ -1,6 +1,6 @@
 import 'package:bus_tracking_core/bus_tracking_core.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<int> _open(WidgetTester tester) async {
   var closed = 0;

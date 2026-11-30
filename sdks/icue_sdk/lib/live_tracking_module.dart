@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:icue_sdk/src/pages/initial_page.dart';
 import 'package:icue_sdk/src/providers/notifications_provider.dart';
 import 'package:icue_sdk/src/providers/user_provider.dart';
 import 'package:icue_sdk/src/providers/vehicle_provider.dart';
 import 'package:icue_sdk/src/services/injectable.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Composable module that wires up providers and renders the initial screen

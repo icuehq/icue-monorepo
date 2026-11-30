@@ -1,5 +1,5 @@
 import 'package:bus_tracking_core/bus_tracking_core.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shows [message], then leaves live tracking: pops the dialog and the
 /// tracking page back to the host app.

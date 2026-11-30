@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Simple placeholder shown when there is no content to display.
 class NoDataWidget extends StatelessWidget {

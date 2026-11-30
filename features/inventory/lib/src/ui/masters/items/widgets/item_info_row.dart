@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A label/value line with a leading icon and an optional helper text.
 class ItemInfoRow extends StatelessWidget {

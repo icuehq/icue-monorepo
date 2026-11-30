@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/src/widgets/icue_text_field.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pick items by typing: chosen ones show as removable chips, the rest are
 /// suggested (all of them while the box is empty), built on [RawAutocomplete].

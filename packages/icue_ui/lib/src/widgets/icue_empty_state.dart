@@ -1,5 +1,5 @@
 import 'package:icue_ui/icue_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A centred icon, title, optional message and optional action, for lists with nothing to show.
 ///

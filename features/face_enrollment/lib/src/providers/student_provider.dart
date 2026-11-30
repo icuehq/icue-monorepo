@@ -8,10 +8,10 @@ import 'package:face_enrollment/src/providers/batch_progress.dart';
 import 'package:face_enrollment/src/services/student_service.dart';
 import 'package:face_enrollment/src/storage/embedding_store.dart';
 import 'package:face_enrollment/src/utils/error_message.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_face_sdk/icue_face_sdk.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:injectable/injectable.dart';
+import 'package:material_ui/material_ui.dart';
 
 @injectable
 class StudentProvider extends ChangeNotifier {

@@ -1,11 +1,11 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:local_storage/local_storage.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:portal/app_firebase_options.dart';
 import 'package:portal/di/injection.dart';
 import 'package:portal/routing/app_router.dart';

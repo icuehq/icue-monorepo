@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:bus_tracking_core/bus_tracking_core.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:icue_sdk/src/dialogs/tracking_info_dialog.dart';
@@ -13,6 +12,7 @@ import 'package:icue_sdk/src/providers/vehicle_provider.dart';
 import 'package:icue_sdk/src/services/live_tracking_controller.dart';
 import 'package:icue_sdk/src/widgets/page_wrapper.dart';
 import 'package:icue_sdk/src/widgets/tracking_overlays.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class LiveTrackingPage extends StatefulWidget {

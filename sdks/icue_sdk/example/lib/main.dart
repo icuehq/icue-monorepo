@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_example/firebase_options.dart';
 import 'package:icue_sdk/icue_sdk.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 import 'select_student_page.dart';

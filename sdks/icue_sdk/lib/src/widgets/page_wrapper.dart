@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-
 import 'package:icue_sdk/src/widgets/no_data_widget.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Styled container that provides loading and empty-state handling.
 class PageWrapper extends StatelessWidget {

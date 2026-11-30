@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Card listing stock and workflow alerts requiring immediate attention.
 class OverviewAttentionCard extends StatelessWidget {

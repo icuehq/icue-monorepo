@@ -1,6 +1,6 @@
 import 'package:attendance/attendance.dart';
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AttendanceModeSheet extends StatelessWidget {
   const AttendanceModeSheet({super.key, this.settings});

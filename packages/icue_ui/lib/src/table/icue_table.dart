@@ -4,7 +4,7 @@ import 'package:icue_ui/src/table/icue_table_models.dart';
 import 'package:icue_ui/src/table/icue_table_pagination.dart';
 import 'package:icue_ui/src/table/icue_table_parts.dart';
 import 'package:icue_ui/src/table/icue_table_toolbar.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Table workspace: toolbar, sticky header, rows and pagination in one
 /// bordered surface. Purely presentational — it renders the [rows] it is given

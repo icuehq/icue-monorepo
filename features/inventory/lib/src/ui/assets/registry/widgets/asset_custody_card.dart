@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Custody card showing current assignee and past custody log.
 class AssetCustodyCard extends StatelessWidget {

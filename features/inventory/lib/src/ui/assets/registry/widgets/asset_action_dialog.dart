@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/assets/shared/asset_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum AssetAction {
   assign('Assign', 'inventory-asset-assign'),
@@ -46,8 +46,9 @@ class _AssetActionDialogState extends State<AssetActionDialog> {
   var _ack = false;
   var _busy = false;
 
-  AssetAction get _a => widget.action;
-  bool get _custody => _a == AssetAction.assign || _a == AssetAction.transfer;
+  AssetAction get _action => widget.action;
+  bool get _custody =>
+      _action == AssetAction.assign || _action == AssetAction.transfer;
 
   @override
   void dispose() {
@@ -70,11 +71,11 @@ class _AssetActionDialogState extends State<AssetActionDialog> {
         'expectedReturn': opt(_expected),
         'acknowledged': _ack,
       },
-      if (_a != AssetAction.retire) 'condition': _condition,
-      if (_a == AssetAction.giveBack || _a == AssetAction.condition)
+      if (_action != AssetAction.retire) 'condition': _condition,
+      if (_action == AssetAction.giveBack || _action == AssetAction.condition)
         'remarks': opt(_text),
-      if (_a == AssetAction.condition) 'status': _status,
-      if (_a == AssetAction.retire) ...{
+      if (_action == AssetAction.condition) 'status': _status,
+      if (_action == AssetAction.retire) ...{
         'status': _kind,
         'reason': _text.text.trim(),
       },
@@ -87,13 +88,13 @@ class _AssetActionDialogState extends State<AssetActionDialog> {
     await assetSubmit(
       context,
       (assetsProvider) =>
-          assetsProvider.act(_a.value, _body(), requestId: _requestId),
-      done: '${_a.title} done',
+          assetsProvider.act(_action.value, _body(), requestId: _requestId),
+      done: '${_action.title} done',
     );
     if (mounted) setState(() => _busy = false);
   }
 
-  IconData get _icon => switch (_a) {
+  IconData get _icon => switch (_action) {
     AssetAction.assign || AssetAction.transfer => Icons.swap_horiz_rounded,
     AssetAction.giveBack => Icons.assignment_return_outlined,
     AssetAction.condition => Icons.fact_check_outlined,
@@ -135,44 +136,44 @@ class _AssetActionDialogState extends State<AssetActionDialog> {
           onChanged: (value) => setState(() => _ack = value),
         ),
       ],
-      if (_a != AssetAction.retire)
+      if (_action != AssetAction.retire)
         labelled(
           _custody
               ? 'Condition at handover'
-              : _a == AssetAction.giveBack
+              : _action == AssetAction.giveBack
               ? 'Condition at return'
               : 'Condition',
           AssetCondition.values,
           _condition,
           (value) => setState(() => _condition = value!),
         ),
-      if (_a == AssetAction.condition)
+      if (_action == AssetAction.condition)
         labelled(
           'Mark as (optional)',
           const ['available', 'damaged', 'lost'],
           _status,
           (value) => setState(() => _status = value),
         ),
-      if (_a == AssetAction.retire)
+      if (_action == AssetAction.retire)
         labelled(
           'Outcome',
           const ['retired', 'disposed'],
           _kind,
           (value) => setState(() => _kind = value!),
         ),
-      if (_a == AssetAction.giveBack ||
-          _a == AssetAction.condition ||
-          _a == AssetAction.retire)
+      if (_action == AssetAction.giveBack ||
+          _action == AssetAction.condition ||
+          _action == AssetAction.retire)
         IcueTextField(
           controller: _text,
-          validator: _a == AssetAction.retire ? requiredText : null,
-          label: _a == AssetAction.retire ? 'Reason *' : 'Remarks',
+          validator: _action == AssetAction.retire ? requiredText : null,
+          label: _action == AssetAction.retire ? 'Reason *' : 'Remarks',
           minLines: 2,
           maxLines: 4,
         ),
     ];
     return IcueDialog(
-      title: _a.title,
+      title: _action.title,
       icon: _icon,
       description: asset.name,
       content: Form(
@@ -195,7 +196,7 @@ class _AssetActionDialogState extends State<AssetActionDialog> {
             : () => Navigator.of(context, rootNavigator: true).pop(),
       ),
       primaryAction: IcueDialogAction(
-        label: _a == AssetAction.condition ? 'Save' : _a.title,
+        label: _action == AssetAction.condition ? 'Save' : _action.title,
         isLoading: _busy,
         onPressed: _busy ? null : _save,
       ),

@@ -27,6 +27,7 @@ dependencies:
   injectable: ^2.5.0
   intl: ^0.20.2
   local_storage:
+  material_ui: any
   mess_meals:
   parent_l10n:
   parent_transport:

@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/analytics/app_events.dart';
 import 'package:icueadmin/features/logbook/widgets/complaint_status_badge.dart';
 import 'package:icueadmin/features/logbook/widgets/update_complaint_modal.dart';
 import 'package:logbook/logbook.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class ComplaintDetailsPage extends StatefulWidget {

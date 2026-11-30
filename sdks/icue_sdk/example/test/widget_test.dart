@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icue_example/main.dart';
 import 'package:icue_example/school_config.dart';
@@ -6,6 +5,7 @@ import 'package:icue_example/select_student_page.dart';
 import 'package:icue_example/session_manager.dart';
 import 'package:icue_example/student_dashboard_page.dart';
 import 'package:icue_sdk/icue_sdk.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

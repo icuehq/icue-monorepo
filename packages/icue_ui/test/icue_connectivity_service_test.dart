@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:icue_ui/icue_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icue_ui/icue_ui.dart';
 
 class _Fake implements Connectivity {
   // Test-lifetime controller; never needs closing.

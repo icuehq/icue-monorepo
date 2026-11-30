@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A headline figure (stock, reorder level, price) with a caption underneath.
 class ItemStatTile extends StatelessWidget {

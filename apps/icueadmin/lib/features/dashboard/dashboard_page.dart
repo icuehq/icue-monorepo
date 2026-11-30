@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icueadmin/dialogs/logout_dialog.dart';
@@ -10,6 +9,7 @@ import 'package:icueadmin/features/dashboard/widgets/branch_selector_bar.dart';
 import 'package:icueadmin/routing/app_routes.dart';
 import 'package:icueadmin/widgets/option_card_tile.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_library/school_library.dart';
 

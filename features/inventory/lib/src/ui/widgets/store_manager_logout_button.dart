@@ -1,6 +1,6 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Logout for store managers, who have no dashboard to sign out from. Renders nothing for other roles.

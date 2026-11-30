@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Header row for [CategoryDialog]: icon badge, title, optional inactive badge, and subtitle.
 class CategoryDialogHeader extends StatelessWidget {

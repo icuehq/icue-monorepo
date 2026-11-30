@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/src/providers/list_state.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Wide-screen [IcueTable] over a [ListState]: the status filter is a Firestore query (the state
 /// reloads), search too unless the state searches locally; rows come from the state.

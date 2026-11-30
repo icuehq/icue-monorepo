@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A reusable card component for grid-based feature menus (e.g. Inventory, Library).
 class IcueOptionGridCard extends StatelessWidget {

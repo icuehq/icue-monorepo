@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LibraryInitialEmptyState extends StatelessWidget {
   const LibraryInitialEmptyState({this.onAdd, super.key});

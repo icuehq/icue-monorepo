@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/src/models/voucher_purchase.dart';
 import 'package:mess_meals/src/providers/meals_provider.dart';
 import 'package:parent_l10n/parent_l10n.dart';

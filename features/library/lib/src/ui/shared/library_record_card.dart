@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The bordered, tappable card every list row uses on phones.
 class LibraryRecordCard extends StatelessWidget {

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icueadmin/routing/app_routes.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GatePassPage extends StatelessWidget {
   const GatePassPage({super.key});

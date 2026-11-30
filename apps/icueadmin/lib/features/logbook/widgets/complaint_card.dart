@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/features/logbook/widgets/complaint_status_badge.dart';
 import 'package:logbook/logbook.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ComplaintCard extends StatelessWidget {
   const ComplaintCard({

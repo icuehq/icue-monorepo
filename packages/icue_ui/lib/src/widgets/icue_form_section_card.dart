@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Clean card container for form sections with a title, icon, and standardized spacing.
 class IcueFormSectionCard extends StatelessWidget {

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:developer';
-import 'package:flutter/material.dart';
 
 import 'package:icue_sdk/icue_sdk.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Controller and presenter for displaying in-app notification banners.
 class IcueNotificationOverlay {

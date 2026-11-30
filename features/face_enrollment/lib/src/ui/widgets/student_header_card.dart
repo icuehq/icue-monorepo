@@ -4,7 +4,7 @@ import 'package:face_enrollment/src/models/student.dart';
 import 'package:face_enrollment/src/providers/embedding_provider.dart';
 import 'package:face_enrollment/src/ui/theme_context.dart';
 import 'package:face_enrollment/src/ui/widgets/glass_card.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StudentHeaderCard extends StatelessWidget {
   const StudentHeaderCard({

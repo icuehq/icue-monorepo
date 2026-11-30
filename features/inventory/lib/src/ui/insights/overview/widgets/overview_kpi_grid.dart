@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Headline figures of the Inventory overview, two per row on phones up to five on desktop.
 class OverviewKpiGrid extends StatelessWidget {

@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:icue_sdk/src/pages/track_bus/live_tracking_page.dart';
 import 'package:icue_sdk/src/providers/user_provider.dart';
 import 'package:icue_sdk/src/services/injectable.dart';
 import 'package:icue_sdk/src/services/notification_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Gatekeeper screen that validates authentication before showing Live Tracking.

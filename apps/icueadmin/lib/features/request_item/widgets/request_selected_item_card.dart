@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/features/request_item/models/request_item_line.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Card showing one selected item in the request summary panel, with a quantity stepper and remove button.
 class RequestSelectedItemCard extends StatelessWidget {

@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_label.dart';
 import 'package:inventory/src/ui/shared/widgets/inventory_status_chip.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Top banner showing asset identity, status badge, barcode chip, and primary actions.
 class AssetDetailsHeader extends StatelessWidget {

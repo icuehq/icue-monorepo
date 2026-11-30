@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icue_sdk/src/dialogs/tracking_info_dialog.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Home -> maps page -> "Show Dialog" opens the SDK info dialog.
 Future<void> _openMapsAndDialog(WidgetTester tester) async {

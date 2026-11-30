@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart' show FirestorePager;
 import 'package:icue_ui/src/widgets/icue_button.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The "Load more" row under a paged card list.
 class IcueLoadMoreFooter extends StatelessWidget {

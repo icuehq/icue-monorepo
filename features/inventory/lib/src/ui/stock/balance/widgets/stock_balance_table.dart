@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart' show textSearchSupported;
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Wide-screen stock balances: an [IcueTable] fed by the provider's server-side
 /// store and low-stock filters, text search (web only) and cursor paging; it

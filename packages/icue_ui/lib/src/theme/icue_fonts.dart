@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Centralized font tokens and typography builders for icue apps.
 abstract final class IcueFonts {

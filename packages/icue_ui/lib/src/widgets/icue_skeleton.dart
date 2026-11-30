@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Sweeps a soft highlight across [child] while content loads. Wrap a whole placeholder layout in one shimmer so every box catches the same light.
 class IcueSkeletonPulse extends StatefulWidget {

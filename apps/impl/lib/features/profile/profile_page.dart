@@ -1,5 +1,4 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
@@ -7,6 +6,7 @@ import 'package:impl/di/injection.dart';
 import 'package:impl/features/profile/profile_setting_tile.dart';
 import 'package:impl/features/profile/widgets/profile_header_card.dart';
 import 'package:impl/features/profile/widgets/profile_section_card.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:parent_transport/parent_transport.dart';
 import 'package:provider/provider.dart';

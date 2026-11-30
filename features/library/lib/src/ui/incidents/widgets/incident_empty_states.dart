@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 class IncidentInitialEmptyState extends StatelessWidget {
   const IncidentInitialEmptyState({required this.status, super.key});

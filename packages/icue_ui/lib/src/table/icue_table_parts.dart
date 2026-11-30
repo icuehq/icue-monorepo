@@ -1,9 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:icue_ui/src/table/icue_table_controls.dart';
 import 'package:icue_ui/src/table/icue_table_models.dart';
 import 'package:icue_ui/src/widgets/icue_button.dart';
 import 'package:icue_ui/src/widgets/icue_skeleton.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Resolved horizontal layout shared by header, rows and skeleton so every
 /// cell lines up.

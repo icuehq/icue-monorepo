@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart' show IcueDatePreset;
 import 'package:injectable/injectable.dart';
+import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:routes/routes.dart';
 import 'package:school_library/src/models/library_fines.dart';
 import 'package:school_library/src/models/library_incidents.dart';

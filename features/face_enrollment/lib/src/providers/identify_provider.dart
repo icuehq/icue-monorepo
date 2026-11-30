@@ -1,7 +1,7 @@
 import 'package:face_enrollment/src/models/student.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_face_sdk/icue_face_sdk.dart';
 import 'package:injectable/injectable.dart';
+import 'package:material_ui/material_ui.dart';
 
 @injectable
 class IdentifyProvider extends ChangeNotifier {

@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/stock/shared/item_picker.dart';
 import 'package:inventory/src/ui/stock/shared/receipt_line_fields.dart';
 import 'package:inventory/src/ui/stock/shared/stock_validators.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One editable stock line. Controllers live here so the editor can rebuild freely.
 class LineDraft {

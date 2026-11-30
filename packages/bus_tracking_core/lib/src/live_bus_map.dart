@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:bus_tracking_core/src/live_bus_animator.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared live bus map widget with gesture-guarded camera auto-follow,
 /// connecting pill, animated GPS-loss banner, and Recenter FAB.

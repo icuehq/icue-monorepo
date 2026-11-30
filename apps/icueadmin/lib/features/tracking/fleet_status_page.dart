@@ -1,6 +1,6 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:icueadmin/features/tracking/widgets/fleet_slot_card.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tracking/tracking.dart';
 

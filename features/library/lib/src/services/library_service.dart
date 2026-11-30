@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:injectable/injectable.dart';
+import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:school_library/src/import/concurrent.dart';
 import 'package:school_library/src/models/library_copies.dart';
 import 'package:school_library/src/models/library_fines.dart';
@@ -77,13 +77,13 @@ class LibraryService {
         [
           for (final document in snapshot.docs)
             SchoolLibrary.fromMap(document.id, document.data()),
-        ]..sort((a, b) {
-          final newest = (b.createdAt ?? DateTime(0)).compareTo(
-            a.createdAt ?? DateTime(0),
+        ]..sort((first, second) {
+          final newest = (second.createdAt ?? DateTime(0)).compareTo(
+            first.createdAt ?? DateTime(0),
           );
           return newest != 0
               ? newest
-              : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+              : first.name.toLowerCase().compareTo(second.name.toLowerCase());
         });
   }
 

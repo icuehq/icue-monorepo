@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:face_enrollment/src/ui/theme_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BiometricScannerView extends StatelessWidget {
   const BiometricScannerView({

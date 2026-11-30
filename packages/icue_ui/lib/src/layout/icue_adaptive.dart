@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Width thresholds shared by every adaptive screen.
 abstract final class IcueBreakpoints {

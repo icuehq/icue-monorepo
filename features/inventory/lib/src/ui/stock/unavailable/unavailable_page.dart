@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/shared/widgets/paged_list_page.dart';
 import 'package:inventory/src/ui/stock/unavailable/widgets/unavailable_card.dart';
 import 'package:inventory/src/ui/stock/unavailable/widgets/unavailable_table.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Damaged / expired stock (FRS 10.12) and how it is resolved; status filter, item-name search and paging run on the server.

@@ -20,6 +20,7 @@ dependencies:
   icue_ui:
   injectable: ^2.5.0
   local_storage:
+  material_ui: any
   package_info_plus: ^10.2.2
   parent_l10n:
   provider: ^6.1.2

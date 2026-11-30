@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:gatepass/src/models/parent_gatepass_request.dart';
 import 'package:gatepass/src/ui/widgets/gatepass_status_pill.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 
 class GatePassRequestCard extends StatelessWidget {

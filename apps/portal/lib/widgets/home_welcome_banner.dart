@@ -1,5 +1,5 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class HomeWelcomeBanner extends StatelessWidget {
   const HomeWelcomeBanner({required this.user, super.key});

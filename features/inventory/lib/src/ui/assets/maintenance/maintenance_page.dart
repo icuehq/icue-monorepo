@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart' show MaintenanceStatus;
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
@@ -7,6 +6,7 @@ import 'package:inventory/src/ui/assets/maintenance/widgets/maintenance_update_d
 import 'package:inventory/src/ui/shared/widgets/inventory_status_chip.dart';
 import 'package:inventory/src/ui/shared/widgets/paged_list_page.dart';
 import 'package:inventory/src/ui/shared/widgets/paged_list_table.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Maintenance requests (FRS 10.20). Faults are reported from an asset; this lists and moves them on.

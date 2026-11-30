@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A small rounded label for a status, tinted with [color] (or [background] when given).
 ///

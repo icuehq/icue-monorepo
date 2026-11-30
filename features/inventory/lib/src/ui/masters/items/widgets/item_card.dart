@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _itemMetaPill(BuildContext context, IconData icon, String text) {
   final theme = Theme.of(context);

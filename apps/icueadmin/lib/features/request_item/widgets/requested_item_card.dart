@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Card showing one raised issue request with its number, store, status, date, and line items.
 class RequestedItemCard extends StatelessWidget {

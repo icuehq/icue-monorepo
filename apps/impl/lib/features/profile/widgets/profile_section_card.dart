@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Card container for grouping profile setting tiles with dividers.
 class ProfileSectionCard extends StatelessWidget {

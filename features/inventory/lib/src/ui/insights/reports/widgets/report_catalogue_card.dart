@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Icon and accent colour of each [InventoryReport] card.
 extension InventoryReportCatalogueDetails on InventoryReport {

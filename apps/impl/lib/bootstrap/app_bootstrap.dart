@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:impl/app_firebase_options.dart';
@@ -11,6 +10,7 @@ import 'package:impl/di/injection.dart';
 import 'package:impl/routing/app_navigator.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:local_storage/local_storage.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// `Source` value the parent endpoints expect on every request.
 const _parentSource = 'parentapp';

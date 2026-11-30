@@ -18,9 +18,10 @@ dependencies:
   go_router: ^18.1.1
   icue_firebase:
   icue_ui:
-  inventory:
   injectable: ^2.5.0
+  inventory:
   local_storage:
+  material_ui: any
   provider: ^6.1.2
   routes:
   school_library:

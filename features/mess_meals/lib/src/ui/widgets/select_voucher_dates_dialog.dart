@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
 import 'package:mess_meals/src/models/voucher_date_rules.dart';
 import 'package:mess_meals/src/ui/widgets/purchase_timing_banner.dart';

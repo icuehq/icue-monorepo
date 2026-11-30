@@ -1,11 +1,11 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/masters/stores/widgets/store_card.dart';
 import 'package:inventory/src/ui/masters/stores/widgets/store_dialog.dart';
 import 'package:inventory/src/ui/masters/stores/widgets/stores_table.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Stores: a table on wide screens, searchable cards on phones.

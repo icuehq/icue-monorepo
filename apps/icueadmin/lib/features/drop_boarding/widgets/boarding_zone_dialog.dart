@@ -1,6 +1,6 @@
 import 'package:drop_boarding/drop_boarding.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BoardingZoneDialog extends StatefulWidget {
   const BoardingZoneDialog({required this.boardingTypes, super.key});

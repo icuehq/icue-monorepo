@@ -1,5 +1,5 @@
 import 'package:icue_ui/icue_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Status model for a manageable document (e.g. License, RC, Insurance).
 class IcueDocumentItemData {

@@ -1,5 +1,4 @@
 import 'package:bus_tracking_core/bus_tracking_core.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_sdk/src/dialogs/notifications_dialog.dart';
 import 'package:icue_sdk/src/models/live_data.dart';
 import 'package:icue_sdk/src/models/user.dart';
@@ -7,6 +6,7 @@ import 'package:icue_sdk/src/models/vehicle_location.dart';
 import 'package:icue_sdk/src/providers/notifications_provider.dart';
 import 'package:icue_sdk/src/providers/user_provider.dart';
 import 'package:icue_sdk/src/providers/vehicle_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// App-bar bell that opens the route notifications dialog.

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/src/providers/list_state.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A phone list page over a [ListState]: search box (when [searchHint] is set), status
 /// chips, cards with "Load more". Wide screens show [table] instead.

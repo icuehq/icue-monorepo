@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Floating bottom summary bar shown on mobile screens when items are selected.
 class RequestBottomBar extends StatelessWidget {

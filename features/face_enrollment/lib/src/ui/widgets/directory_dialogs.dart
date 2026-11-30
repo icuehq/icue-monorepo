@@ -1,7 +1,7 @@
 import 'package:face_enrollment/src/providers/student_provider.dart';
 import 'package:face_enrollment/src/ui/theme_context.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 void confirmLogout(BuildContext context, VoidCallback onConfirm) {
   showDialog<void>(

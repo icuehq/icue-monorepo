@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:school_library/src/ui/routing/library_destinations.dart';
 
 /// Tabs shown inside a page's app bar, one per screen of its navigation group.

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_firebase/icue_firebase.dart' show AssetStatus;
 import 'package:icue_ui/icue_ui.dart';
@@ -9,6 +8,7 @@ import 'package:inventory/src/providers/list_state.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_cards.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_scan_dialog.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/assets_tables.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Asset management: the register of registered assets, and the received units still waiting to be registered.

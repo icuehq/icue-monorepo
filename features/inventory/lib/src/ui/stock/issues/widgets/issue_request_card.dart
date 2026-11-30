@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/shared/widgets/inventory_status_chip.dart';
+import 'package:material_ui/material_ui.dart';
 
 IconData _statusIcon(String status) => switch (status) {
   'approved' => Icons.check_circle_outline,

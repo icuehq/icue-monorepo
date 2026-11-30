@@ -21,13 +21,13 @@ describe('logged', () => {
   });
 
   it('hides unexpected errors behind a friendly message with a matching reference', async () => {
-    const error = await logged('fn', {}, () => Promise.reject(new Error('db exploded'))).catch(
-      (e) => e,
+    const caught = await logged('fn', {}, () => Promise.reject(new Error('db exploded'))).catch(
+      (error) => error,
     );
-    expect(error).toBeInstanceOf(HttpsError);
-    expect(error.code).toBe('internal');
-    expect(error.message).not.toContain('exploded');
-    expect(error.message).toContain(reports[0].errorId);
+    expect(caught).toBeInstanceOf(HttpsError);
+    expect(caught.code).toBe('internal');
+    expect(caught.message).not.toContain('exploded');
+    expect(caught.message).toContain(reports[0].errorId);
     expect(reports[0]).toMatchObject({ severity: 'error' });
   });
 

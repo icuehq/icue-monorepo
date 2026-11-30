@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Placeholder layout shown while the Inventory overview figures are loading.
 class OverviewSkeleton extends StatelessWidget {

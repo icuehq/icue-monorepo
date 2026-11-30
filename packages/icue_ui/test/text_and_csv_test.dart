@@ -1,5 +1,5 @@
-import 'package:icue_ui/icue_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icue_ui/icue_ui.dart';
 
 void main() {
   test(

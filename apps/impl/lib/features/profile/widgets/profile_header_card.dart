@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Card showing the user/parent's avatar, name, contact and student info.
 class ProfileHeaderCard extends StatelessWidget {

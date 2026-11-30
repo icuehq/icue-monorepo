@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/stock/balance/widgets/stock_balance_card.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Phone stock balances as cards; wide screens use `StockBalanceTable`.
 class StockBalanceList extends StatelessWidget {

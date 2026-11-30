@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_firebase/icue_firebase.dart' show textSearchSupported;
 import 'package:icue_ui/icue_ui.dart';
@@ -6,6 +5,7 @@ import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/stock/balance/widgets/stock_balance_list.dart';
 import 'package:inventory/src/ui/stock/balance/widgets/stock_balance_table.dart';
 import 'package:inventory/src/ui/stock/balance/widgets/unregistered_assets_card.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Stock overview (FRS 10.6): balances per store × item × variant × batch.

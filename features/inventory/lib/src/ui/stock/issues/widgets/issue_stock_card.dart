@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/shared/widgets/person_search_field.dart';
 import 'package:inventory/src/ui/stock/issues/widgets/issue_request_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Storekeeper step: how much of each approved line leaves now to the requester.
 class IssueStockCard extends StatelessWidget {

@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/insights/reports/widgets/report_catalogue_card.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The list of inventory reports; each opens with its own filters and CSV download.
 class InventoryReportsPage extends StatelessWidget {

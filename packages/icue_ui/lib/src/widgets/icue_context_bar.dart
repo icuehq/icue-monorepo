@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pill under an AppBar (`AppBar.bottom`) naming whose data the page shows,
 /// e.g. the selected student.

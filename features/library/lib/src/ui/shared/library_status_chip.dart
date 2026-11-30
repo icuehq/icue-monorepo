@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The one place a Library status (copy, loan, fine, incident, member, active flag) gets its
 /// colour and icon, rendered as an [IcueStatusPill] chip.

@@ -1,8 +1,8 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/src/providers/inventory_provider.dart';
 import 'package:inventory/src/ui/widgets/store_manager_logout_button.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Shows [child] unless a store manager has no store assigned, then a "contact your branch admin" page.

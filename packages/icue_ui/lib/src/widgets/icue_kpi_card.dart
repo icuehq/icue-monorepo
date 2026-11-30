@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One headline figure on a module overview: value, label and a context line.
 class IcueKpiCard extends StatelessWidget {

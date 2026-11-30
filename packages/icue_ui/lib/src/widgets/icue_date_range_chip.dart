@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/src/utils/icue_date_time_formatting.dart';
 import 'package:icue_ui/src/widgets/icue_toast.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Chip that shows a date range and opens a picker limited to [maxDays] days
 /// (ending today at the latest) when tapped; [onPicked] gets the new range.

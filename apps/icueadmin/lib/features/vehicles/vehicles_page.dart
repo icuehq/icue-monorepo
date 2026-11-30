@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/features/vehicles/widgets/vehicle_card.dart';
 import 'package:icueadmin/features/vehicles/widgets/vehicle_search_bar.dart';
 import 'package:icueadmin/routing/app_routes.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:vehicles/vehicles.dart';
 

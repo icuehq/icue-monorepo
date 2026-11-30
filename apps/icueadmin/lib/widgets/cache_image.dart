@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CacheImage extends StatelessWidget {
   const CacheImage({required this.url, required this.size, super.key});

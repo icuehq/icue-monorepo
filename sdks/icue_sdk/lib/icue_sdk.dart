@@ -3,7 +3,6 @@ import 'dart:developer';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
 import 'package:icue_sdk/live_tracking_module.dart';
 import 'package:icue_sdk/src/config/env.dart';
 import 'package:icue_sdk/src/models/icue_notification.dart';
@@ -16,6 +15,7 @@ import 'package:icue_sdk/src/services/injectable.dart';
 import 'package:icue_sdk/src/services/notification_service.dart';
 import 'package:icue_sdk/src/services/session.dart';
 import 'package:icue_sdk/src/version.dart';
+import 'package:material_ui/material_ui.dart';
 
 export 'package:icue_sdk/src/config/env.dart' show IcueEnvironment;
 export 'package:icue_sdk/src/models/icue_notification.dart'

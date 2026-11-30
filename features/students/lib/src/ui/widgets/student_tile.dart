@@ -1,5 +1,5 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:students/src/ui/widgets/student_avatar.dart';
 
 /// Name and class/section of a student with an avatar and optional trailing widget.

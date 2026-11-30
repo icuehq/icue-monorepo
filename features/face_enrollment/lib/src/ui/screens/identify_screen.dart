@@ -10,10 +10,10 @@ import 'package:face_enrollment/src/ui/widgets/ambient_background.dart';
 import 'package:face_enrollment/src/ui/widgets/identify_nav_bar.dart';
 import 'package:face_enrollment/src/ui/widgets/identify_states.dart';
 import 'package:face_enrollment/src/ui/widgets/scan_hub.dart';
-import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:icue_face_sdk/icue_face_sdk.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class IdentifyScreen extends StatefulWidget {

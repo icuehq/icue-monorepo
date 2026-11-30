@@ -1,6 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:dio/dio.dart' show HttpClientAdapter, ResponseBody;
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('fails fast with NetworkException while offline', () async {

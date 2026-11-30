@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/procurement/purchase_requests/purchase_receive_page.dart';
 import 'package:inventory/src/ui/procurement/purchase_requests/widgets/purchase_request_detail_widgets.dart';
 import 'package:inventory/src/ui/procurement/shared/procurement_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// One purchase request: what was asked for, what arrived, and its history. Store staff edit it

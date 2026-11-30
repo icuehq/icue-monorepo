@@ -1,8 +1,8 @@
 import 'package:auth/auth.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:portal/widgets/home_module_card.dart';
 import 'package:portal/widgets/home_welcome_banner.dart';
 import 'package:provider/provider.dart';

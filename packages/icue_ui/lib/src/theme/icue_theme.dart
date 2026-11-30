@@ -1,6 +1,6 @@
 import 'package:icue_ui/src/theme/icue_brand_colors.dart';
 import 'package:icue_ui/src/theme/icue_fonts.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Auto-picks a readable foreground for solid fills.
 Color _onColor(Color c) =>

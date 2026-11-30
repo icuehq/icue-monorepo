@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_action_dialog.dart';
@@ -6,6 +5,7 @@ import 'package:inventory/src/ui/assets/registry/widgets/asset_custody_card.dart
 import 'package:inventory/src/ui/assets/registry/widgets/asset_details_header.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_specs_card.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_stat_tile.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// One asset on its own page: details, actions, custody history and timeline (FRS 10.19).

@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icueadmin/main.dart' as app;
+import 'package:material_ui/material_ui.dart';
 
 /// Starts the real app (against the emulators, see e2e/README.md) and waits for its first screen: the Dashboard,
 /// or the login screen when there is no stored session (see auth/login.dart).

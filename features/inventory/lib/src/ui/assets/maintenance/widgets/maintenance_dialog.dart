@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/assets/shared/asset_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Reports a fault on [asset], or edits a live request [job] (FRS 10.20).
 class MaintenanceDialog extends StatefulWidget {

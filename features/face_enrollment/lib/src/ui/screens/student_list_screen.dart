@@ -11,9 +11,9 @@ import 'package:face_enrollment/src/ui/widgets/directory_dialogs.dart';
 import 'package:face_enrollment/src/ui/widgets/student_card.dart';
 import 'package:face_enrollment/src/ui/widgets/student_directory_header.dart';
 import 'package:face_enrollment/src/ui/widgets/student_filter_bar.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class StudentListScreen extends StatefulWidget {

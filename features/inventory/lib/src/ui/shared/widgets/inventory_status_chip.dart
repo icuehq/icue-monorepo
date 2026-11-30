@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The one place an Inventory status (request, order, invoice, issue, asset, job…) gets its
 /// colour and label, so the same status looks the same on every screen.
