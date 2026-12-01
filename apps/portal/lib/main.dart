@@ -8,6 +8,7 @@ import 'package:local_storage/local_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:portal/app_firebase_options.dart';
 import 'package:portal/di/injection.dart';
+import 'package:portal/host_session/host_session.dart';
 import 'package:portal/routing/app_router.dart';
 import 'package:provider/provider.dart';
 import 'package:routes/routes.dart';
@@ -36,7 +37,17 @@ Future<void> main() async {
   getIt<ApiClient>().source = 'web';
   // Forward unexpected API failures to Crashlytics as non-fatals.
   getIt<ApiClient>().onLogCrash = reportApiError;
-  runApp(PortalApp(authProvider: getIt<AuthProvider>()));
+  final authProvider = getIt<AuthProvider>();
+  if (isMountedInHost) {
+    authProvider.isEmbedded = true;
+    try {
+      await authProvider.adoptHostSession(readHostSession());
+    } catch (error, stack) {
+      // Signed out locally; the router then sends the user to the host login.
+      reportError(error, stack, 'Portal host session');
+    }
+  }
+  runApp(PortalApp(authProvider: authProvider));
 }
 
 class PortalApp extends StatefulWidget {

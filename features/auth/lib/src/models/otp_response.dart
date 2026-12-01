@@ -4,8 +4,9 @@ class OtpResponse {
 
   factory OtpResponse.fromJson(Map<String, dynamic> json) {
     return OtpResponse(
-      username: json['username'] as String? ?? '',
-      pin: json['pin'] as String? ?? '',
+      // Prod returns these as numbers, dev as strings.
+      username: json['username']?.toString() ?? '',
+      pin: json['pin']?.toString() ?? '',
     );
   }
 

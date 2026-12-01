@@ -177,15 +177,16 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => context.go(RouteAlignmentRoutes.alignment),
           ),
           const SizedBox(width: 8),
-          IconButton(
-            tooltip: 'Sign out',
-            icon: Icon(
-              Icons.logout_rounded,
-              size: 20,
-              color: scheme.onSurface.withValues(alpha: 0.7),
+          if (!authProvider.isEmbedded)
+            IconButton(
+              tooltip: 'Sign out',
+              icon: Icon(
+                Icons.logout_rounded,
+                size: 20,
+                color: scheme.onSurface.withValues(alpha: 0.7),
+              ),
+              onPressed: _handleSignOut,
             ),
-            onPressed: _handleSignOut,
-          ),
           const SizedBox(width: 12),
         ],
       ),

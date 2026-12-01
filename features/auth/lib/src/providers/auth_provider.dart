@@ -71,8 +71,7 @@ class AuthProvider extends ChangeNotifier {
       user?.roles.any((role) => role.name.toLowerCase() == 'librarian') ??
       false;
 
-  bool get _isBranchAdmin =>
-      user?.roles.any((role) => role.name == 'Branch_Admin') ?? false;
+  bool get _isBranchAdmin => user?.isBranchAdmin ?? false;
 
   /// A librarian who is not a branch admin works only in the libraries assigned to them.
   bool get isAssignedLibrariesOnly => isLibrarian && !_isBranchAdmin;
@@ -246,6 +245,30 @@ class AuthProvider extends ChangeNotifier {
       loading = false;
       notifyListeners();
     }
+  }
+
+  /// True when this app runs inside another web app that owns sign-in;
+  /// logout buttons are then hidden.
+  bool isEmbedded = false;
+
+  /// Mirrors the session of the host web app this app is mounted in: signs
+  /// in as [hostUser], or signs out locally when the host has none. Never
+  /// calls Node `logout`, which would end the host's session too.
+  Future<void> adoptHostSession(UserInfo? hostUser) async {
+    // A branch switch in the host may keep the token.
+    if (hostUser?.token == user?.token &&
+        hostUser?.branchId == user?.branchId) {
+      return;
+    }
+    await _authService.clearLocalSession();
+    if (hostUser == null) {
+      _handleSessionExpired();
+      return;
+    }
+    user = await _authService.startSession(hostUser);
+    _username = hostUser.userName;
+    _step = AuthStep.authenticated;
+    notifyListeners();
   }
 
   /// Users of the current branch holding [roleId] (see [RoleIds]).

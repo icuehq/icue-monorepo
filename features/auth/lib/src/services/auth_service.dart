@@ -63,11 +63,17 @@ class AuthService {
       options: Options(extra: <String, dynamic>{'no_auth': true}),
     );
 
-    final userInfo = apiClient.parse(
-      response,
-      (data) => UserInfo.fromJson(data as Map<String, dynamic>),
+    return startSession(
+      apiClient.parse(
+        response,
+        (data) => UserInfo.fromJson(data as Map<String, dynamic>),
+      ),
     );
+  }
 
+  /// Stores a Node session (from [login], or one a host web app already
+  /// signed in) and starts the Firebase exchange.
+  Future<UserInfo> startSession(UserInfo userInfo) async {
     if (userInfo.token.isNotEmpty) {
       tokenProvider.setToken(userInfo.token);
     }
@@ -426,11 +432,16 @@ class AuthService {
       reportError(error, stack, 'AuthService.logout');
       // Best-effort server notification; always proceed to clear local storage
     } finally {
-      await userLocalStorage.clearAll();
-      await tokenProvider.clear();
-      if (firebaseSessionEnabled && Firebase.apps.isNotEmpty) {
-        await FirebaseAuth.instance.signOut();
-      }
+      await clearLocalSession();
+    }
+  }
+
+  /// Forgets the session on this device only; the Node session stays valid.
+  Future<void> clearLocalSession() async {
+    await userLocalStorage.clearAll();
+    await tokenProvider.clear();
+    if (firebaseSessionEnabled && Firebase.apps.isNotEmpty) {
+      await FirebaseAuth.instance.signOut();
     }
   }
 }

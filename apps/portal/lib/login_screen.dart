@@ -6,8 +6,6 @@ import 'package:portal/widgets/login_hero_pane.dart';
 import 'package:portal/widgets/login_mobile_header.dart';
 import 'package:provider/provider.dart';
 
-const _branchAdminRole = 'Branch_Admin';
-
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -39,9 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
       source: 'web',
     );
     if (!success) return;
-    final isBranchAdmin =
-        authProvider.user?.roles.any((role) => role.name == _branchAdminRole) ??
-        false;
+    final isBranchAdmin = authProvider.user?.isBranchAdmin ?? false;
     if (!isBranchAdmin) {
       await authProvider.logout();
       if (mounted) {

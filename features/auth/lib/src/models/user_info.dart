@@ -117,6 +117,9 @@ class UserInfo {
   @HiveField(11)
   final List<Role> roles;
 
+  /// Whether the user holds the `Branch_Admin` role.
+  bool get isBranchAdmin => roles.any((role) => role.name == 'Branch_Admin');
+
   @HiveField(12)
   final String sesid;
 

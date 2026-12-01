@@ -24,7 +24,9 @@ class StoreManagerLogoutButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.watch<AuthProvider>().isAssignedStoresOnly) {
+    final auth = context.watch<AuthProvider>();
+    // Inside another web app, that app owns sign-out.
+    if (!auth.isAssignedStoresOnly || auth.isEmbedded) {
       return const SizedBox.shrink();
     }
     return expanded

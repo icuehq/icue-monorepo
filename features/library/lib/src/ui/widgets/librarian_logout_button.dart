@@ -24,9 +24,9 @@ class LibrarianLogoutButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.watch<AuthProvider>().isLibrarian) {
-      return const SizedBox.shrink();
-    }
+    final auth = context.watch<AuthProvider>();
+    // Inside another web app, that app owns sign-out.
+    if (!auth.isLibrarian || auth.isEmbedded) return const SizedBox.shrink();
     return expanded
         ? ListTile(
             leading: const Icon(Icons.logout, color: Colors.red),
