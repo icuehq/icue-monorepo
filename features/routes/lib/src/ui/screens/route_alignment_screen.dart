@@ -41,7 +41,8 @@ class _RouteAlignmentScreenState extends State<RouteAlignmentScreen> {
       if (_selectedMode != null && r.mode != _selectedMode) return false;
       if (query.isNotEmpty) {
         final matchesNo = r.routeNo.toLowerCase().contains(query);
-        final matchesVeh = r.vehicleNumber?.toLowerCase().contains(query) ?? false;
+        final matchesVeh =
+            r.vehicleNumber?.toLowerCase().contains(query) ?? false;
         return matchesNo || matchesVeh;
       }
       return true;
@@ -124,31 +125,31 @@ class _RouteAlignmentScreenState extends State<RouteAlignmentScreen> {
               child: provider.isLoadingRoutes
                   ? const Center(child: CircularProgressIndicator())
                   : filteredRoutes.isEmpty
-                      ? Center(
-                          child: Text(
-                            query.isNotEmpty
-                                ? 'No routes matching "$query"'
-                                : 'No routes available',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: filteredRoutes.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 10),
-                          itemBuilder: (context, index) {
-                            final route = filteredRoutes[index];
-                            return _RouteCard(
-                              route: route,
-                              onAlignTap: () {
-                                provider.startAlignment(route);
-                                RouteAlignmentDialog.show(context, route);
-                              },
-                            );
-                          },
+                  ? Center(
+                      child: Text(
+                        query.isNotEmpty
+                            ? 'No routes matching "$query"'
+                            : 'No routes available',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: filteredRoutes.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final route = filteredRoutes[index];
+                        return _RouteCard(
+                          route: route,
+                          onAlignTap: () {
+                            provider.startAlignment(route);
+                            RouteAlignmentDialog.show(context, route);
+                          },
+                        );
+                      },
+                    ),
             ),
           ],
         ),

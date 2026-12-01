@@ -19,20 +19,29 @@ void main() {
       expect(distance, closeTo(1112.0, 10.0));
     });
 
-    test('sanitizeCoordinates removes points within 10 meters and invalid coords', () {
-      final points = [
-        const RouteLatLng(17.430000, 78.340000),
-        const RouteLatLng(17.430010, 78.340010), // ~1.5m away -> should be dropped
-        const RouteLatLng(0.0, 0.0), // invalid -> dropped
-        const RouteLatLng(17.430200, 78.340200), // ~30m away -> kept
-        const RouteLatLng(95.0, 78.0), // out of bounds -> dropped
-      ];
+    test(
+      'sanitizeCoordinates removes points within 10 meters and invalid coords',
+      () {
+        final points = [
+          const RouteLatLng(17.430000, 78.340000),
+          const RouteLatLng(
+            17.430010,
+            78.340010,
+          ), // ~1.5m away -> should be dropped
+          const RouteLatLng(0.0, 0.0), // invalid -> dropped
+          const RouteLatLng(17.430200, 78.340200), // ~30m away -> kept
+          const RouteLatLng(95.0, 78.0), // out of bounds -> dropped
+        ];
 
-      final sanitized = service.sanitizeCoordinates(points);
-      expect(sanitized.length, equals(2));
-      expect(sanitized.first, equals(const RouteLatLng(17.430000, 78.340000)));
-      expect(sanitized.last, equals(const RouteLatLng(17.430200, 78.340200)));
-    });
+        final sanitized = service.sanitizeCoordinates(points);
+        expect(sanitized.length, equals(2));
+        expect(
+          sanitized.first,
+          equals(const RouteLatLng(17.430000, 78.340000)),
+        );
+        expect(sanitized.last, equals(const RouteLatLng(17.430200, 78.340200)));
+      },
+    );
 
     test('simplifyRDP downsamples collinear points', () {
       // Straight line with 10 intermediate points, then a sharp 90-degree corner

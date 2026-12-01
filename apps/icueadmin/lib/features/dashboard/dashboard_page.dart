@@ -54,6 +54,20 @@ const Map<String, String> dashboardRoutePaths = {
   'layout.request_items': AppRoutes.requestItem,
 };
 
+/// Resolves a backend `routeState` to an app route path case-insensitively.
+String? dashboardRouteFor(String routeState) =>
+    _forRouteState(dashboardRoutePaths, routeState);
+
+String? _forRouteState(Map<String, String> map, String routeState) {
+  final direct = map[routeState];
+  if (direct != null) return direct;
+  final target = routeState.toLowerCase();
+  for (final entry in map.entries) {
+    if (entry.key.toLowerCase() == target) return entry.value;
+  }
+  return null;
+}
+
 class DashboardPage extends StatefulWidget {
   const DashboardPage({this.environment, super.key});
 
@@ -151,13 +165,13 @@ class _DashboardPageState extends State<DashboardPage> {
                   itemCount: actions.length,
                   itemBuilder: (context, index) {
                     final item = actions[index];
-                    final iconPath = _iconsMap[item.routeState];
+                    final iconPath = _forRouteState(_iconsMap, item.routeState);
                     return OptionCardTile(
                       title: item.displayName,
                       iconAsset: iconPath,
                       networkIconUrl: item.icon,
                       onTap: () => context.push(
-                        dashboardRoutePaths[item.routeState] ??
+                        dashboardRouteFor(item.routeState) ??
                             '/${item.routeState}',
                       ),
                     );

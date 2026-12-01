@@ -166,7 +166,9 @@ class RouteService {
   }
 
   /// Fetches the raw coordinates (A to B, ~1000 points) for [routeId].
-  Future<List<RouteLatLng>> getRouteRawCoordinates({required int routeId}) async {
+  Future<List<RouteLatLng>> getRouteRawCoordinates({
+    required int routeId,
+  }) async {
     final response = await _apiClient.post<dynamic>(
       '/v1.0/test/getRouteRawCoordinates',
       data: {'RouteId': routeId},
@@ -176,7 +178,8 @@ class RouteService {
       if (data is List) {
         rawList = data;
       } else if (data is Map<String, dynamic>) {
-        rawList = data['Coordinates'] as List<dynamic>? ??
+        rawList =
+            data['Coordinates'] as List<dynamic>? ??
             data['OfflineCoordinates'] as List<dynamic>? ??
             data['data'] as List<dynamic>?;
       }

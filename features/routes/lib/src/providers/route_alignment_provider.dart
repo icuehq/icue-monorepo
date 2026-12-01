@@ -1,3 +1,4 @@
+import 'package:api_client/api_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
 import 'package:routes/src/models/routes.dart';
@@ -54,7 +55,8 @@ class RouteAlignmentProvider extends ChangeNotifier {
 
     try {
       _routes = await _routeService.getRoutesAndPoints(null);
-    } catch (e) {
+    } catch (e, stack) {
+      reportError(e, stack, 'RouteAlignmentProvider.fetchRoutes');
       _errorMessage = 'Failed to load routes: $e';
     } finally {
       _isLoadingRoutes = false;
@@ -72,10 +74,13 @@ class RouteAlignmentProvider extends ChangeNotifier {
 
     try {
       // 1. Fetch raw points (~1000)
-      final rawCoords = await _routeService.getRouteRawCoordinates(routeId: route.id);
+      final rawCoords = await _routeService.getRouteRawCoordinates(
+        routeId: route.id,
+      );
       if (rawCoords.isEmpty) {
         _step = AlignmentStep.error;
-        _errorMessage = 'No raw GPS coordinates found for route ${route.routeNo}.';
+        _errorMessage =
+            'No raw GPS coordinates found for route ${route.routeNo}.';
         notifyListeners();
         return;
       }
@@ -114,7 +119,8 @@ class RouteAlignmentProvider extends ChangeNotifier {
 
       _step = AlignmentStep.preview;
       notifyListeners();
-    } catch (e) {
+    } catch (e, stack) {
+      reportError(e, stack, 'RouteAlignmentProvider.startAlignment');
       _step = AlignmentStep.error;
       _errorMessage = 'Error during road alignment: $e';
       notifyListeners();
@@ -147,7 +153,8 @@ class RouteAlignmentProvider extends ChangeNotifier {
         notifyListeners();
         return false;
       }
-    } catch (e) {
+    } catch (e, stack) {
+      reportError(e, stack, 'RouteAlignmentProvider.saveAlignment');
       _step = AlignmentStep.error;
       _errorMessage = 'Error saving to database: $e';
       notifyListeners();

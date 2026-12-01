@@ -18,7 +18,7 @@ class ModuleCardDetails {
 }
 
 ModuleCardDetails getModuleCardDetails(RoleActions action, ColorScheme scheme) {
-  switch (action.routeState) {
+  switch (action.routeState.toLowerCase()) {
     case 'layout.stationeryinventory':
       return ModuleCardDetails(
         title: action.displayName.isNotEmpty

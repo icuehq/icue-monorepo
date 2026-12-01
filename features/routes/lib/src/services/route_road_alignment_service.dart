@@ -26,10 +26,8 @@ class RouteLatLng {
           (longitude - other.longitude).abs() < 1e-7;
 
   @override
-  int get hashCode => Object.hash(
-    (latitude * 1e5).round(),
-    (longitude * 1e5).round(),
-  );
+  int get hashCode =>
+      Object.hash((latitude * 1e5).round(), (longitude * 1e5).round());
 }
 
 /// Statistics detailing the reduction and alignment of route coordinates.
@@ -131,10 +129,7 @@ class RouteRoadAlignmentService {
     }
 
     if (maxDistance > epsilon) {
-      final left = simplifyRDP(
-        points.sublist(0, index + 1),
-        epsilon: epsilon,
-      );
+      final left = simplifyRDP(points.sublist(0, index + 1), epsilon: epsilon);
       final right = simplifyRDP(
         points.sublist(index, points.length),
         epsilon: epsilon,
@@ -146,11 +141,7 @@ class RouteRoadAlignmentService {
   }
 
   /// Distance from [p] to segment [a]-[b] in meters.
-  double _perpendicularDistance(
-    RouteLatLng p,
-    RouteLatLng a,
-    RouteLatLng b,
-  ) {
+  double _perpendicularDistance(RouteLatLng p, RouteLatLng a, RouteLatLng b) {
     final segmentLength = distanceMeters(a, b);
     if (segmentLength == 0.0) return distanceMeters(p, a);
 
@@ -193,15 +184,13 @@ class RouteRoadAlignmentService {
     for (int b = 0; b < chunks.length; b++) {
       onProgress?.call(b + 1, chunks.length);
       final chunk = chunks[b];
-      final pathParam = chunk.map((p) => '${p.latitude},${p.longitude}').join('|');
+      final pathParam = chunk
+          .map((p) => '${p.latitude},${p.longitude}')
+          .join('|');
 
       final response = await _dio.get<Map<String, dynamic>>(
         'https://roads.googleapis.com/v1/snapToRoads',
-        queryParameters: {
-          'path': pathParam,
-          'interpolate': 'true',
-          'key': key,
-        },
+        queryParameters: {'path': pathParam, 'interpolate': 'true', 'key': key},
       );
 
       final data = response.data;
@@ -232,9 +221,9 @@ class RouteRoadAlignmentService {
         // Skip duplicate boundary point from the overlapping batch
         final startIndex =
             (batchPoints.isNotEmpty &&
-                    distanceMeters(snappedResult.last, batchPoints.first) < 2.0)
-                ? 1
-                : 0;
+                distanceMeters(snappedResult.last, batchPoints.first) < 2.0)
+            ? 1
+            : 0;
         if (startIndex < batchPoints.length) {
           snappedResult.addAll(batchPoints.sublist(startIndex));
         }

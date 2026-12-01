@@ -15,6 +15,11 @@ const _routeByState = <String, String>{
   'layout.routes': RouteAlignmentRoutes.alignment,
 };
 
+VoidCallback? _tapFor(BuildContext context, RoleActions action) {
+  final path = _routeByState[action.routeState.toLowerCase()];
+  return path == null ? null : () => context.go(path);
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -272,14 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               for (final action in actions) ...[
                                 HomeModuleCard(
                                   action: action,
-                                  onTap:
-                                      _routeByState.containsKey(
-                                        action.routeState,
-                                      )
-                                      ? () => context.go(
-                                          _routeByState[action.routeState]!,
-                                        )
-                                      : null,
+                                  onTap: _tapFor(context, action),
                                 ),
                                 const SizedBox(height: 16),
                               ],
@@ -304,15 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Expanded(
                                     child: HomeModuleCard(
                                       action: firstAction,
-                                      onTap:
-                                          _routeByState.containsKey(
-                                            firstAction.routeState,
-                                          )
-                                          ? () => context.go(
-                                              _routeByState[firstAction
-                                                  .routeState]!,
-                                            )
-                                          : null,
+                                      onTap: _tapFor(context, firstAction),
                                     ),
                                   ),
                                   const SizedBox(width: 16),
@@ -320,15 +310,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: secondAction != null
                                         ? HomeModuleCard(
                                             action: secondAction,
-                                            onTap:
-                                                _routeByState.containsKey(
-                                                  secondAction.routeState,
-                                                )
-                                                ? () => context.go(
-                                                    _routeByState[secondAction
-                                                        .routeState]!,
-                                                  )
-                                                : null,
+                                            onTap: _tapFor(
+                                              context,
+                                              secondAction,
+                                            ),
                                           )
                                         : const SizedBox.shrink(),
                                   ),

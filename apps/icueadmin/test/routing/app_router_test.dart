@@ -147,6 +147,8 @@ void main() {
         expect(path, startsWith('/'));
         expect(path, isNot(contains('layout')));
       }
+      expect(dashboardRouteFor('layout.Library'), LibraryRoutes.library);
+      expect(dashboardRouteFor('layout.library'), LibraryRoutes.library);
     });
   });
 }

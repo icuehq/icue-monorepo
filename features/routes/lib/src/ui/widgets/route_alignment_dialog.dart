@@ -16,7 +16,9 @@ class RouteAlignmentDialog extends StatelessWidget {
         context: context,
         builder: (_) => Dialog(
           backgroundColor: Theme.of(context).colorScheme.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
@@ -59,7 +61,9 @@ class RouteAlignmentDialog extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.4,
+                ),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -153,7 +157,11 @@ class RouteAlignmentDialog extends StatelessWidget {
     }
   }
 
-  Widget _buildProgressStep(BuildContext context, String title, String subtitle) {
+  Widget _buildProgressStep(
+    BuildContext context,
+    String title,
+    String subtitle,
+  ) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
@@ -180,7 +188,10 @@ class RouteAlignmentDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildSummaryCard(BuildContext context, RouteAlignmentProvider provider) {
+  Widget _buildSummaryCard(
+    BuildContext context,
+    RouteAlignmentProvider provider,
+  ) {
     final summary = provider.summary;
     if (summary == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -206,7 +217,8 @@ class RouteAlignmentDialog extends StatelessWidget {
               _buildMetricRow(
                 context,
                 label: 'Sanitized Anchor Points',
-                value: '${summary.simplifiedCount} pts (-${summary.reductionPercentage.toStringAsFixed(0)}%)',
+                value:
+                    '${summary.simplifiedCount} pts (-${summary.reductionPercentage.toStringAsFixed(0)}%)',
                 icon: Icons.filter_alt_rounded,
                 valueColor: Colors.orange.shade700,
               ),
@@ -248,7 +260,9 @@ class RouteAlignmentDialog extends StatelessWidget {
                 icon: const Icon(Icons.copy_rounded, size: 18),
                 tooltip: 'Copy Encoded Polyline',
                 onPressed: () {
-                  Clipboard.setData(ClipboardData(text: summary.encodedPolyline));
+                  Clipboard.setData(
+                    ClipboardData(text: summary.encodedPolyline),
+                  );
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Polyline copied to clipboard'),
@@ -268,7 +282,9 @@ class RouteAlignmentDialog extends StatelessWidget {
           label: const Text('Save to Database'),
           style: ElevatedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -343,7 +359,10 @@ class RouteAlignmentDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildErrorCard(BuildContext context, RouteAlignmentProvider provider) {
+  Widget _buildErrorCard(
+    BuildContext context,
+    RouteAlignmentProvider provider,
+  ) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 20),
