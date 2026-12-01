@@ -703,6 +703,28 @@ void main() {
       expect(sessionExpiredCalled, isTrue);
     });
 
+    test('does not expire the session on 401 for no_auth requests', () {
+      var sessionExpiredCalled = false;
+      final interceptor = ErrorInterceptor(
+        onSessionExpired: () => sessionExpiredCalled = true,
+      );
+      final options = RequestOptions(
+        path: '/v2.0/login',
+        extra: <String, dynamic>{'no_auth': true},
+      );
+
+      interceptor.onError(
+        DioException(
+          requestOptions: options,
+          response: Response<dynamic>(requestOptions: options, statusCode: 401),
+          type: DioExceptionType.badResponse,
+        ),
+        _TestErrorHandler((_) {}),
+      );
+
+      expect(sessionExpiredCalled, isFalse);
+    });
+
     test('suppresses onShowErrorMessage when request has silent extra', () {
       String? shownMessage;
       final interceptor = ErrorInterceptor(

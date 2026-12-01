@@ -65,8 +65,9 @@ class ErrorInterceptor extends Interceptor {
       );
     }
 
-    // 5. Handle session expiration on 401
-    if (statusCode == 401) {
+    // 5. Handle session expiration on 401, except for requests sent without a
+    // token (login, OTP), where 401 means wrong credentials.
+    if (statusCode == 401 && err.requestOptions.extra['no_auth'] != true) {
       onSessionExpired?.call();
     }
 

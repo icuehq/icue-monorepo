@@ -106,7 +106,10 @@ class AuthInterceptor extends QueuedInterceptor {
     final is401 = response?.statusCode == 401;
     final isRetried = err.requestOptions.extra['is_retry'] == true;
 
-    if (is401 && !isRetried) {
+    // A request sent without a token (login, OTP) has no session to expire.
+    final isNoAuth = err.requestOptions.extra['no_auth'] == true;
+
+    if (is401 && !isRetried && !isNoAuth) {
       final provider = _resolveTokenProvider();
       if (provider != null) {
         try {
