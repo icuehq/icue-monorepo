@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:portal/widgets/home_module_card.dart';
 import 'package:portal/widgets/home_welcome_banner.dart';
 import 'package:provider/provider.dart';
+import 'package:routes/routes.dart';
 import 'package:school_library/school_library.dart';
 
 const _routeByState = <String, String>{
   'layout.stationeryinventory': InventoryRoutes.inventory,
   'layout.library': LibraryRoutes.library,
+  'layout.routes': RouteAlignmentRoutes.alignment,
 };
 
 class HomeScreen extends StatefulWidget {
@@ -159,6 +161,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Route Road Alignment',
+            icon: Icon(
+              Icons.alt_route_rounded,
+              size: 20,
+              color: scheme.onSurface.withValues(alpha: 0.7),
+            ),
+            onPressed: () => context.go(RouteAlignmentRoutes.alignment),
           ),
           const SizedBox(width: 8),
           IconButton(

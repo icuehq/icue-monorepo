@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:inventory/inventory.dart';
 import 'package:portal/home_screen.dart';
 import 'package:portal/login_screen.dart';
+import 'package:routes/routes.dart';
 import 'package:school_library/school_library.dart';
 
 const _loginPath = '/login';
@@ -21,5 +22,6 @@ GoRouter createRouter(AuthProvider authProvider) => GoRouter(
     GoRoute(path: _homePath, builder: (_, _) => const HomeScreen()),
     ...inventoryRoutes(),
     ...libraryRoutes(),
+    ...routeAlignmentRoutes(),
   ],
 );

@@ -39,6 +39,16 @@ ModuleCardDetails getModuleCardDetails(RoleActions action, ColorScheme scheme) {
         accentColor: const Color(0xFF1E88E5),
         badge: 'Library',
       );
+    case 'layout.routes':
+      return ModuleCardDetails(
+        title: action.displayName.isNotEmpty
+            ? action.displayName
+            : 'Route Management',
+        description: 'Manage school transport routes and align GPS coordinates to roads.',
+        icon: Icons.alt_route_rounded,
+        accentColor: const Color(0xFFE65100),
+        badge: 'Transport',
+      );
     default:
       return ModuleCardDetails(
         title: action.displayName.isNotEmpty ? action.displayName : action.name,

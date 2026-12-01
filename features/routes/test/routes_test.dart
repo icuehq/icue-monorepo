@@ -74,6 +74,18 @@ class MockRouteService implements RouteService {
     updateRouteTimeCalled = true;
     return true;
   }
+
+  @override
+  Future<List<RouteLatLng>> getRouteRawCoordinates({required int routeId}) async =>
+      const [];
+
+  @override
+  Future<bool> saveRouteCoordinates({
+    required int routeId,
+    required String encodedPolyline,
+    required List<RouteLatLng> coordinates,
+  }) async =>
+      true;
 }
 
 void main() {

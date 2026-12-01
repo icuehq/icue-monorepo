@@ -4,6 +4,7 @@ import 'package:routes/src/models/route_change_requests.dart';
 import 'package:routes/src/models/routes.dart';
 import 'package:routes/src/models/standards.dart';
 import 'package:routes/src/models/student.dart';
+import 'package:routes/src/services/route_road_alignment_service.dart';
 
 @lazySingleton
 class RouteService {
@@ -162,5 +163,62 @@ class RouteService {
       data: request.toJson(),
     );
     return response.statusCode == 200;
+  }
+
+  /// Fetches the raw coordinates (A to B, ~1000 points) for [routeId].
+  Future<List<RouteLatLng>> getRouteRawCoordinates({required int routeId}) async {
+    final response = await _apiClient.post<dynamic>(
+      '/v1.0/test/getRouteRawCoordinates',
+      data: {'RouteId': routeId},
+    );
+    return _apiClient.parse(response, (data) {
+      List<dynamic>? rawList;
+      if (data is List) {
+        rawList = data;
+      } else if (data is Map<String, dynamic>) {
+        rawList = data['Coordinates'] as List<dynamic>? ??
+            data['OfflineCoordinates'] as List<dynamic>? ??
+            data['data'] as List<dynamic>?;
+      }
+      if (rawList == null) return <RouteLatLng>[];
+
+      final coords = <RouteLatLng>[];
+      for (final item in rawList) {
+        if (item is List && item.length >= 2) {
+          final lat = (item[0] as num?)?.toDouble();
+          final lng = (item[1] as num?)?.toDouble();
+          if (lat != null && lng != null) coords.add(RouteLatLng(lat, lng));
+        } else if (item is Map<String, dynamic>) {
+          final lat = (item['lat'] ?? item['latitude']) as num?;
+          final lng = (item['lng'] ?? item['longitude']) as num?;
+          if (lat != null && lng != null) {
+            coords.add(RouteLatLng(lat.toDouble(), lng.toDouble()));
+          }
+        }
+      }
+      return coords;
+    });
+  }
+
+  /// Saves the road-aligned route back to the database with both encoded polyline and coordinates.
+  Future<bool> saveRouteCoordinates({
+    required int routeId,
+    required String encodedPolyline,
+    required List<RouteLatLng> coordinates,
+  }) async {
+    final response = await _apiClient.post<dynamic>(
+      '/v1.0/test/saveRouteCoordinates',
+      data: {
+        'RouteId': routeId,
+        'EncodedPolyline': encodedPolyline,
+        'Coordinates': coordinates.map((c) => c.toList()).toList(),
+      },
+    );
+    return _apiClient.parse(response, (data) {
+      if (data is Map<String, dynamic>) {
+        return data['err'] != true;
+      }
+      return response.statusCode == 200;
+    });
   }
 }

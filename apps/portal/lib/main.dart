@@ -101,6 +101,7 @@ class _PortalAppState extends State<PortalApp> {
         ChangeNotifierProvider(create: (_) => getIt<InsightsProvider>()),
         ChangeNotifierProvider.value(value: _libraryProvider),
         ChangeNotifierProvider(create: (_) => getIt<RoutesProvider>()),
+        ChangeNotifierProvider(create: (_) => getIt<RouteAlignmentProvider>()),
       ],
       child: MaterialApp.router(
         title: 'iCue Portal',
