@@ -4,3 +4,5 @@ bool isWebMountedAt(String path) => false;
 String? readSessionStorage(String key) => null;
 
 void openInPlace(String url) {}
+
+bool get isServedByFirebaseHosting => false;

@@ -3,5 +3,21 @@
     "default": "icueadmin-dev",
     "dev": "icueadmin-dev",
     "prod": "icueadmin"
+  },
+  "targets": {
+    "icueadmin-dev": {
+      "hosting": {
+        "portal": [
+          "icueportal"
+        ]
+      }
+    },
+    "icueadmin": {
+      "hosting": {
+        "portal": [
+          "icue-portal"
+        ]
+      }
+    }
   }
 }

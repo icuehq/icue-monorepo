@@ -12,8 +12,10 @@ const hostMountPath = '/f/';
 const hostSessionKey = 'Sess.SessStorage';
 
 /// Whether this app runs inside the host web app (served under
-/// [hostMountPath]) and so takes its session from it.
-bool get isMountedInHost => isWebMountedAt(hostMountPath);
+/// [hostMountPath] through its proxy) and so takes its session from it.
+/// Opened directly on the Firebase URL it signs users in itself.
+bool get isMountedInHost =>
+    isWebMountedAt(hostMountPath) && !isServedByFirebaseHosting;
 
 /// The host web app's signed-in user, or null when it has none.
 UserInfo? readHostSession() => isMountedInHost

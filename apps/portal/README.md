@@ -9,7 +9,7 @@ and the portal's HTTP referrers). Never commit it:
 
 ```sh
 cp env.example.json env.json   # then put the key in env.json (gitignored)
-flutter run -d chrome --dart-define-from-file=env.json
+flutter run -d chrome --web-port=5556 --dart-define-from-file=env.json
 flutter build web --base-href /f/ --dart-define-from-file=env.json
 ```
 
