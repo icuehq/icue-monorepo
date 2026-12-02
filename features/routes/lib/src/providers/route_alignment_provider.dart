@@ -54,10 +54,10 @@ class RouteAlignmentProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _routes = await _routeService.getRoutesAndPoints(null);
+      _routes = await _routeService.getBranchRouteNumbers();
     } catch (e, stack) {
       reportError(e, stack, 'RouteAlignmentProvider.fetchRoutes');
-      _errorMessage = 'Failed to load routes: $e';
+      _errorMessage = _describe(e, 'Could not load routes.');
     } finally {
       _isLoadingRoutes = false;
       notifyListeners();
@@ -73,14 +73,15 @@ class RouteAlignmentProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // 1. Fetch raw points (~1000)
-      final rawCoords = await _routeService.getRouteRawCoordinates(
-        routeId: route.id,
+      // 1. Fetch the recorded default trip.
+      final rawCoords = await _routeService.getDefaultRouteCoordinates(
+        routeDetailsId: route.id,
       );
       if (rawCoords.isEmpty) {
         _step = AlignmentStep.error;
         _errorMessage =
-            'No raw GPS coordinates found for route ${route.routeNo}.';
+            'No default trip has been recorded for ${route.routeNo} yet. '
+            'Run the route once with GPS tracking, then try again.';
         notifyListeners();
         return;
       }
@@ -122,7 +123,7 @@ class RouteAlignmentProvider extends ChangeNotifier {
     } catch (e, stack) {
       reportError(e, stack, 'RouteAlignmentProvider.startAlignment');
       _step = AlignmentStep.error;
-      _errorMessage = 'Error during road alignment: $e';
+      _errorMessage = _describe(e, 'Could not align this route.');
       notifyListeners();
     }
   }
@@ -156,11 +157,21 @@ class RouteAlignmentProvider extends ChangeNotifier {
     } catch (e, stack) {
       reportError(e, stack, 'RouteAlignmentProvider.saveAlignment');
       _step = AlignmentStep.error;
-      _errorMessage = 'Error saving to database: $e';
+      _errorMessage = _describe(e, 'Could not save the aligned route.');
       notifyListeners();
       return false;
     }
   }
+
+  /// A message a school user can act on, never the raw exception text.
+  static String _describe(Object error, String fallback) => switch (error) {
+    RoadsApiException(:final message) => message,
+    NotFoundException() =>
+      'Road alignment is not available on the server yet. '
+          'Please contact support.',
+    ApiException(:final message) when message.isNotEmpty => message,
+    _ => '$fallback Please try again.',
+  };
 
   void resetAlignment() {
     _step = AlignmentStep.idle;

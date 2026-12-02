@@ -97,7 +97,8 @@
       "deviceId": "chrome",
       "args": [
         "--web-port=5556",
-        "--dart-define=ENV=dev"
+        "--dart-define=ENV=dev",
+        "--dart-define-from-file=env.json"
       ]
     },
     {
@@ -110,7 +111,8 @@
       "args": [
         "--web-port=5556",
         "--dart-define=ENV=dev",
-        "--dart-define=FIREBASE_EMULATOR=127.0.0.1"
+        "--dart-define=FIREBASE_EMULATOR=127.0.0.1",
+        "--dart-define-from-file=env.json"
       ]
     },
     {
@@ -122,7 +124,8 @@
       "deviceId": "chrome",
       "args": [
         "--web-port=5556",
-        "--dart-define=ENV=prod"
+        "--dart-define=ENV=prod",
+        "--dart-define-from-file=env.json"
       ]
     },
     {

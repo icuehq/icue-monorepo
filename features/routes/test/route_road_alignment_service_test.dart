@@ -87,6 +87,16 @@ void main() {
       expect(result, equals(points));
     });
 
+    test('snapToRoads fails clearly without an API key', () {
+      expect(
+        service.snapToRoads(const [
+          RouteLatLng(17.400, 78.300),
+          RouteLatLng(17.405, 78.300),
+        ], apiKey: ''),
+        throwsA(isA<RoadsApiException>()),
+      );
+    });
+
     test('snapToRoads parses API response correctly', () async {
       final mockDio = Dio();
       mockDio.interceptors.add(
@@ -118,7 +128,7 @@ void main() {
       final snapped = await customService.snapToRoads([
         const RouteLatLng(17.400, 78.300),
         const RouteLatLng(17.405, 78.300),
-      ]);
+      ], apiKey: 'test-key');
 
       expect(snapped.length, equals(2));
       expect(snapped.first.latitude, equals(17.4001));

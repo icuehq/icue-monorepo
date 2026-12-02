@@ -76,8 +76,12 @@ class MockRouteService implements RouteService {
   }
 
   @override
-  Future<List<RouteLatLng>> getRouteRawCoordinates({
-    required int routeId,
+  Future<List<Routee>> getBranchRouteNumbers({RouteMode? mode}) async =>
+      const [];
+
+  @override
+  Future<List<RouteLatLng>> getDefaultRouteCoordinates({
+    required int routeDetailsId,
   }) async => const [];
 
   @override

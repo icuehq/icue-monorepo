@@ -18,6 +18,12 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(FileInputStream(localPropertiesFile))
+}
+
 android {
     namespace = "com.icue.parent.impl"
     compileSdk = flutter.compileSdkVersion
@@ -36,9 +42,11 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Google Maps key: MAPS_API_KEY in ~/.gradle/gradle.properties or the environment. Never commit it.
+        // Google Maps key: MAPS_API_KEY in android/local.properties (gitignored), ~/.gradle/gradle.properties or the environment. Never commit it.
         manifestPlaceholders["mapsApiKey"] =
-            (project.findProperty("MAPS_API_KEY") as String?) ?: System.getenv("MAPS_API_KEY") ?: ""
+            localProperties.getProperty("MAPS_API_KEY")
+                ?: (project.findProperty("MAPS_API_KEY") as String?)
+                ?: System.getenv("MAPS_API_KEY") ?: ""
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
         }

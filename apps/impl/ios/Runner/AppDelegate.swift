@@ -14,7 +14,10 @@ import UserNotifications
     FirebaseApp.configure()
     
     // Configure Google Maps
-    GMSServices.provideAPIKey("AIzaSyAolUu6Y8BnIbhsbnXEyWsfP176NBb993o")
+    // Key comes from ios/Flutter/Secrets.xcconfig (MAPS_API_KEY) via Info.plist; never commit it.
+    if let mapsKey = Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String, !mapsKey.isEmpty {
+      GMSServices.provideAPIKey(mapsKey)
+    }
     
     // Request notification permissions
     UNUserNotificationCenter.current().delegate = self

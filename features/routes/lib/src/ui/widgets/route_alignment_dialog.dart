@@ -90,7 +90,7 @@ class RouteAlignmentDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Route ${route.routeNo}',
+                      route.routeNo,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -122,8 +122,8 @@ class RouteAlignmentDialog extends StatelessWidget {
       case AlignmentStep.fetchingRaw:
         return _buildProgressStep(
           context,
-          'Fetching raw coordinates...',
-          'Loading GPS trail (~1,000 points) from backend',
+          'Fetching the default trip...',
+          'Loading the recorded GPS trail for this route',
         );
       case AlignmentStep.simplifying:
         return _buildProgressStep(
@@ -381,22 +381,27 @@ class RouteAlignmentDialog extends StatelessWidget {
           Text(
             provider.errorMessage ?? 'An unexpected error occurred.',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 20),
+          // Theme buttons are full width; Expanded keeps them side by side.
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
               ),
               const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: () => provider.startAlignment(route),
-                child: const Text('Retry'),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => provider.startAlignment(route),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry'),
+                ),
               ),
             ],
           ),

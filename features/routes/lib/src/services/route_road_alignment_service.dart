@@ -53,6 +53,16 @@ class AlignmentSummary {
       rawCount == 0 ? 0.0 : ((rawCount - simplifiedCount) / rawCount) * 100;
 }
 
+/// A Google Roads failure, with a message a school user can act on.
+class RoadsApiException implements Exception {
+  const RoadsApiException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 @lazySingleton
 class RouteRoadAlignmentService {
   RouteRoadAlignmentService() : _dio = Dio();
@@ -60,10 +70,11 @@ class RouteRoadAlignmentService {
 
   final Dio _dio;
 
-  /// Default Google Roads API key. Replace or pass via `--dart-define=GOOGLE_ROADS_API_KEY=...`.
+  /// Google Roads API key from `--dart-define-from-file=env.json`
+  /// (`GOOGLE_ROADS_API_KEY`, see `apps/portal/README.md`).
+  /// Never commit it; empty when the build was not given one.
   static const String defaultRoadsApiKey = String.fromEnvironment(
     'GOOGLE_ROADS_API_KEY',
-    defaultValue: 'YOUR_GOOGLE_ROADS_API_KEY_HERE',
   );
 
   /// Great-circle distance in meters between two coordinates.
@@ -170,6 +181,12 @@ class RouteRoadAlignmentService {
   }) async {
     if (points.length < 2) return points;
     final key = apiKey ?? defaultRoadsApiKey;
+    if (key.isEmpty) {
+      throw const RoadsApiException(
+        'Road alignment is not set up in this build (no Google Roads API '
+        'key). Please contact support.',
+      );
+    }
     const maxBatchSize = 100;
 
     final chunks = <List<RouteLatLng>>[];
@@ -188,10 +205,27 @@ class RouteRoadAlignmentService {
           .map((p) => '${p.latitude},${p.longitude}')
           .join('|');
 
-      final response = await _dio.get<Map<String, dynamic>>(
-        'https://roads.googleapis.com/v1/snapToRoads',
-        queryParameters: {'path': pathParam, 'interpolate': 'true', 'key': key},
-      );
+      final Response<Map<String, dynamic>> response;
+      try {
+        response = await _dio.get<Map<String, dynamic>>(
+          'https://roads.googleapis.com/v1/snapToRoads',
+          queryParameters: {
+            'path': pathParam,
+            'interpolate': 'true',
+            'key': key,
+          },
+        );
+        // errors:ok rethrown as RoadsApiException; the provider reports it.
+      } on DioException catch (error) {
+        final status = error.response?.statusCode;
+        throw RoadsApiException(
+          status == 400 || status == 403
+              ? 'Google rejected the Roads API key. Check that the key is '
+                    'valid and the Roads API is enabled for it.'
+              : 'Could not reach Google Roads. Check the connection and '
+                    'try again.',
+        );
+      }
 
       final data = response.data;
       final pointsList = data?['snappedPoints'] as List<dynamic>? ?? const [];

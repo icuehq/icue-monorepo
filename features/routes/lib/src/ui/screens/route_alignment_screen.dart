@@ -31,22 +31,21 @@ class _RouteAlignmentScreenState extends State<RouteAlignmentScreen> {
     super.dispose();
   }
 
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() => _selectedMode = null);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final provider = context.watch<RouteAlignmentProvider>();
 
     final query = _searchController.text.trim().toLowerCase();
-    final filteredRoutes = provider.routes.where((r) {
-      if (_selectedMode != null && r.mode != _selectedMode) return false;
-      if (query.isNotEmpty) {
-        final matchesNo = r.routeNo.toLowerCase().contains(query);
-        final matchesVeh =
-            r.vehicleNumber?.toLowerCase().contains(query) ?? false;
-        return matchesNo || matchesVeh;
-      }
-      return true;
+    final filteredRoutes = provider.routes.where((route) {
+      if (_selectedMode != null && route.mode != _selectedMode) return false;
+      return route.routeNo.toLowerCase().contains(query);
     }).toList();
+    final isFiltered = query.isNotEmpty || _selectedMode != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -55,90 +54,34 @@ class _RouteAlignmentScreenState extends State<RouteAlignmentScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Reload Routes',
-            onPressed: () => provider.fetchRoutes(),
+            tooltip: 'Reload routes',
+            onPressed: provider.fetchRoutes,
           ),
         ],
       ),
       body: IcueCenteredBody(
         child: Column(
           children: [
-            // Filter & Search Header
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Search by route number or vehicle...',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded),
-                              onPressed: () => _searchController.clear(),
-                            )
-                          : null,
-                      filled: true,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      FilterChip(
-                        label: const Text('All'),
-                        selected: _selectedMode == null,
-                        onSelected: (_) => setState(() => _selectedMode = null),
-                      ),
-                      const SizedBox(width: 8),
-                      FilterChip(
-                        label: const Text('Pickup'),
-                        selected: _selectedMode == RouteMode.pickup,
-                        onSelected: (_) =>
-                            setState(() => _selectedMode = RouteMode.pickup),
-                      ),
-                      const SizedBox(width: 8),
-                      FilterChip(
-                        label: const Text('Drop'),
-                        selected: _selectedMode == RouteMode.drop,
-                        onSelected: (_) =>
-                            setState(() => _selectedMode = RouteMode.drop),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            _FilterBar(
+              searchController: _searchController,
+              selectedMode: _selectedMode,
+              onModeChanged: (mode) => setState(() => _selectedMode = mode),
             ),
-            const Divider(height: 1),
-
-            // Route List
             Expanded(
               child: provider.isLoadingRoutes
                   ? const Center(child: CircularProgressIndicator())
-                  : filteredRoutes.isEmpty
-                  ? Center(
-                      child: Text(
-                        query.isNotEmpty
-                            ? 'No routes matching "$query"'
-                            : 'No routes available',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                  : filteredRoutes.isEmpty && isFiltered
+                  ? IcueEmptyState.noResults(
+                      title: 'No routes match your filters',
+                      actionLabel: 'Clear filters',
+                      onAction: _clearFilters,
                     )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
+                  : IcueAdaptiveCardList(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      spacing: 12,
                       itemCount: filteredRoutes.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      emptyMessage: 'No routes available',
+                      emptyIcon: Icons.route_outlined,
                       itemBuilder: (context, index) {
                         final route = filteredRoutes[index];
                         return _RouteCard(
@@ -158,6 +101,75 @@ class _RouteAlignmentScreenState extends State<RouteAlignmentScreen> {
   }
 }
 
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.searchController,
+    required this.selectedMode,
+    required this.onModeChanged,
+  });
+
+  final TextEditingController searchController;
+  final RouteMode? selectedMode;
+  final ValueChanged<RouteMode?> onModeChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final search = TextField(
+      controller: searchController,
+      decoration: InputDecoration(
+        hintText: 'Search by route number',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: searchController.text.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.clear_rounded),
+                tooltip: 'Clear search',
+                onPressed: searchController.clear,
+              ),
+        isDense: true,
+      ),
+    );
+    final modes = SegmentedButton<RouteMode?>(
+      showSelectedIcon: false,
+      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      segments: const [
+        ButtonSegment(value: null, label: Text('All')),
+        ButtonSegment(
+          value: RouteMode.pickup,
+          label: Text('Pickup'),
+          icon: Icon(Icons.wb_sunny_outlined, size: 18),
+        ),
+        ButtonSegment(
+          value: RouteMode.drop,
+          label: Text('Drop'),
+          icon: Icon(Icons.nights_stay_outlined, size: 18),
+        ),
+      ],
+      selected: {selectedMode},
+      onSelectionChanged: (selection) => onModeChanged(selection.first),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            constraints.maxWidth >= IcueBreakpoints.table
+            ? Row(
+                children: [
+                  Expanded(child: search),
+                  const SizedBox(width: 12),
+                  modes,
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [search, const SizedBox(height: 10), modes],
+              ),
+      ),
+    );
+  }
+}
+
 class _RouteCard extends StatelessWidget {
   const _RouteCard({required this.route, required this.onAlignTap});
 
@@ -167,65 +179,76 @@ class _RouteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final isPickup = route.mode == RouteMode.pickup;
+    final modeColor = isPickup ? Colors.blue.shade700 : Colors.purple.shade700;
 
     return Card(
+      margin: EdgeInsets.zero,
       elevation: 0,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
+        side: BorderSide(color: colors.outlineVariant),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: isPickup
-                    ? Colors.blue.withValues(alpha: 0.12)
-                    : Colors.purple.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                isPickup ? Icons.wb_sunny_rounded : Icons.nights_stay_rounded,
-                color: isPickup ? Colors.blue.shade700 : Colors.purple.shade700,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Route ${route.routeNo}',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Vehicle: ${route.vehicleNumber ?? 'Unassigned'} • ${route.points.length} stops',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ElevatedButton.icon(
-              onPressed: onAlignTap,
-              icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
-              label: const Text('Align'),
-              style: ElevatedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onAlignTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: modeColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  isPickup ? Icons.wb_sunny_rounded : Icons.nights_stay_rounded,
+                  color: modeColor,
+                  size: 22,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      route.routeNo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    IcueStatusPill(
+                      label: isPickup ? 'Pickup' : 'Drop',
+                      color: modeColor,
+                      compact: true,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: onAlignTap,
+                icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                label: const Text('Align'),
+                // The app theme makes buttons full width; inside a row that
+                // squeezes the route details to one letter per line.
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  textStyle: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
