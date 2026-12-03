@@ -38,7 +38,7 @@ class MessMealsRoutes {
 }
 
 /// Mount as children of the Mess & Meals hub route. [MealSelection] goes to
-/// the summary and a [PaymentSession] to the payment page as `extra`.
+/// checkout/payment (and [PaymentSession] may be passed directly to payment).
 List<RouteBase> messMealsHubRoutes() => [
   GoRoute(
     name: 'meal-menu-page',
@@ -75,8 +75,9 @@ List<RouteBase> messMealsHubRoutes() => [
           GoRoute(
             name: 'Meal Payment',
             path: MessMealsRoutes.payment,
-            builder: (_, state) =>
-                MealPaymentPage(session: state.extra! as PaymentSession),
+            builder: (_, state) => state.extra is MealSelection
+                ? MealPaymentPage(selection: state.extra! as MealSelection)
+                : MealPaymentPage(session: state.extra! as PaymentSession),
           ),
         ],
       ),

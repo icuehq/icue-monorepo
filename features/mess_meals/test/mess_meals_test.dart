@@ -331,5 +331,145 @@ void main() {
         isFalse,
       );
     });
+
+    test(
+      'checkOut sends selected payment method, charge breakdown and filters',
+      () async {
+        final api = _FakeApiClient()
+          ..body = {'OrderId': 'o2', 'paymentSessionId': 's2'};
+        const upiCharge = PaymentMethodCharge(
+          amount: 450,
+          showConvenienceFee: false,
+          vendorAmount: 450,
+          convenienceFee: 0,
+          total: 450,
+          paymentMethod: 'UPI',
+        );
+        const filters = <String, dynamic>{
+          'methods': <String, dynamic>{
+            'action': 'ALLOW',
+            'values': <String>['upi'],
+          },
+        };
+        final session = await MessMealsService(api).checkOut(
+          student: _student(),
+          order: const MealOrder(daysEligible: [], datesApplied: []),
+          amount: 450,
+          convenienceFeeEnabled: true,
+          charges: null,
+          selectedCharge: upiCharge,
+          paymentMethodsFilters: filters,
+          paymentMethod: 'UPI',
+        );
+        expect(session?.orderId, 'o2');
+        expect(session?.sessionId, 's2');
+        final body = api.lastData!;
+        expect(body['PymntMethod'], 'UPI');
+        expect(body['Amount'], 450);
+        expect(body['ConvenienceFee'], 0);
+        expect(body['TotalAmt'], 450);
+        expect(body['OrderAmount'], 450);
+        expect(body['PaymentMethodsFilters'], filters);
+      },
+    );
+
+    test(
+      'a 200 answer with err: true shows its message and yields null',
+      () async {
+        final api = _FakeApiClient()
+          ..status = 200
+          ..body = {'err': true, 'message': 'Invalid amount'};
+        final charges = await MessMealsService(api)
+            .calculateCharges(_student(), 10);
+        expect(charges, isNull);
+        expect(api.shown, ['Invalid amount']);
+      },
+    );
+
+    test('refreshOrderStatus returns Status string when present', () async {
+      final api = _FakeApiClient()..body = {'Status': 'PAID'};
+      final status = await MessMealsService(api)
+          .refreshOrderStatus(_student(), 'order_123');
+      expect(status, 'PAID');
+    });
+  });
+
+  test('MealCharges parses PymntMethods and resolves chargeForMethod', () {
+    final charges = MealCharges.fromJson(const <String, dynamic>{
+      'err': false,
+      'message': 'Charges Details',
+      'Amount': 450,
+      'IsShowConvCharges': true,
+      'VndrAmount': 450,
+      'ConvFee': 20,
+      'TotalAmt': 470,
+      'PymntMethod': 'ALL',
+      'PymntMethods': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'Amount': 450,
+          'IsShowConvCharges': true,
+          'VndrAmount': 450,
+          'ConvFee': 30,
+          'TotalAmt': 480,
+          'PymntMethod': 'DEBIT_CARD',
+        },
+        <String, dynamic>{
+          'Amount': 450,
+          'IsShowConvCharges': false,
+          'VndrAmount': 450,
+          'ConvFee': 0,
+          'TotalAmt': 450,
+          'PymntMethod': 'UPI',
+        },
+        <String, dynamic>{
+          'Amount': 450,
+          'IsShowConvCharges': true,
+          'VndrAmount': 450,
+          'ConvFee': 20,
+          'TotalAmt': 470,
+          'PymntMethod': 'CREDIT_CARD',
+        },
+        <String, dynamic>{
+          'Amount': 450,
+          'IsShowConvCharges': true,
+          'VndrAmount': 450,
+          'ConvFee': 20,
+          'TotalAmt': 470,
+          'PymntMethod': 'NET_BANKING',
+        },
+      ],
+    });
+
+    expect(charges.err, isFalse);
+    expect(charges.message, 'Charges Details');
+    expect(charges.amount, 450);
+    expect(charges.convenienceFee, 20);
+    expect(charges.total, 470);
+    expect(charges.paymentMethod, 'ALL');
+    expect(charges.paymentMethods, hasLength(4));
+
+    final cc = charges.chargeForMethod('CREDIT_CARD');
+    expect(cc, isNotNull);
+    expect(cc!.convenienceFee, 20);
+    expect(cc.total, 470);
+    expect(cc.showConvenienceFee, isTrue);
+
+    final dc = charges.chargeForMethod('DEBIT_CARD');
+    expect(dc, isNotNull);
+    expect(dc!.convenienceFee, 30);
+    expect(dc.total, 480);
+    expect(dc.showConvenienceFee, isTrue);
+
+    final nb = charges.chargeForMethod('NET_BANKING');
+    expect(nb, isNotNull);
+    expect(nb!.convenienceFee, 20);
+    expect(nb.total, 470);
+    expect(nb.showConvenienceFee, isTrue);
+
+    final upi = charges.chargeForMethod('UPI');
+    expect(upi, isNotNull);
+    expect(upi!.convenienceFee, 0);
+    expect(upi.total, 450);
+    expect(upi.showConvenienceFee, isFalse);
   });
 }

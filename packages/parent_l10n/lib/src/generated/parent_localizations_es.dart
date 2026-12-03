@@ -883,4 +883,246 @@ class ParentLocalizationsEs extends ParentLocalizations {
 
   @override
   String get gpsSignalLost => 'Señal GPS perdida';
+
+  @override
+  String get orderCheckout => 'Pago del pedido';
+
+  @override
+  String get paymentReceipt => 'Recibo de pago';
+
+  @override
+  String get completePaymentTitle => 'Completar pago';
+
+  @override
+  String get reviewAndPay => 'Revisar y pagar';
+
+  @override
+  String get receiptStep => 'Recibo';
+
+  @override
+  String get paymentStep => 'Pago';
+
+  @override
+  String itemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count artículos',
+      one: '1 artículo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mealDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count días de comida',
+      one: '1 día de comida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mealVoucherPurchase => 'Compra de vales de comida';
+
+  @override
+  String get hideLabel => 'Ocultar';
+
+  @override
+  String get detailsLabel => 'Detalles';
+
+  @override
+  String get itemBreakdown => 'DESGLOSE DE ARTÍCULOS';
+
+  @override
+  String get selectedMealVouchers => 'VALES DE COMIDA SELECCIONADOS';
+
+  @override
+  String daysTimesPrice(int days, String price) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days días',
+      one: '1 día',
+    );
+    return '$_temp0 × $price';
+  }
+
+  @override
+  String get baseVoucherAmount => 'Importe base del vale';
+
+  @override
+  String convenienceFeeForMethod(String method) {
+    return 'Cargo por servicio ($method)';
+  }
+
+  @override
+  String get freeZero => 'Gratis (₹0)';
+
+  @override
+  String get totalPayable => 'Total a pagar';
+
+  @override
+  String get selectPaymentMethod => 'SELECCIONAR MÉTODO DE PAGO';
+
+  @override
+  String get securePercent => '100% Seguro';
+
+  @override
+  String get recommendedBadge => 'RECOMENDADO';
+
+  @override
+  String get paymentUpiTitle => 'UPI';
+
+  @override
+  String get paymentUpiSubtitle =>
+      'Google Pay, PhonePe, Paytm, CRED y cualquier app UPI';
+
+  @override
+  String get paymentDebitTitle => 'Tarjetas de débito';
+
+  @override
+  String get paymentDebitSubtitle =>
+      'Tarjetas de débito Visa, MasterCard, RuPay y Maestro';
+
+  @override
+  String get paymentCreditTitle => 'Tarjetas de crédito / prepago';
+
+  @override
+  String get paymentCreditSubtitle =>
+      'Tarjetas de crédito Visa, MasterCard, RuPay y corporativas';
+
+  @override
+  String get paymentNetBankingTitle => 'Banca en línea (28+ bancos)';
+
+  @override
+  String get paymentNetBankingSubtitle =>
+      'HDFC, ICICI, Kotak, PNB, Canara, SBI y principales bancos';
+
+  @override
+  String convFeeChip(String fee) {
+    return '+$fee cargo';
+  }
+
+  @override
+  String get zeroExtraFee => 'Sin cargo adicional';
+
+  @override
+  String get amountToPay => 'Importe a pagar';
+
+  @override
+  String get connectingToGateway =>
+      'Conectando a la pasarela de pago segura...';
+
+  @override
+  String get verifyingPayment => 'Verificando el pago con su banco...';
+
+  @override
+  String get unableToCreateOrder =>
+      'No se pudo crear la orden de pago. Verifique su conexión e inténtelo de nuevo.';
+
+  @override
+  String get missingOrderDetails =>
+      'Faltan detalles del pedido para iniciar el pago.';
+
+  @override
+  String get couldNotConfirmPayment =>
+      'No se pudo confirmar el estado del pago desde el servidor. Verifique su historial de transacciones.';
+
+  @override
+  String get paymentUnexpectedError =>
+      'Ocurrió un error inesperado durante la transacción. Inténtelo de nuevo.';
+
+  @override
+  String get paymentCancelledSelectMethod =>
+      'El pago fue cancelado. Puede seleccionar su método de pago preferido e intentarlo de nuevo.';
+
+  @override
+  String get vouchersActivated => 'Sus vales de comida han sido activados.';
+
+  @override
+  String get paymentVerified => 'Pago verificado';
+
+  @override
+  String get transactionDetails => 'DETALLES DE LA TRANSACCIÓN';
+
+  @override
+  String get transactionRef => 'Ref. de transacción';
+
+  @override
+  String get paymentDateLabel => 'Fecha de pago';
+
+  @override
+  String get paymentMethodLabel => 'Método de pago';
+
+  @override
+  String get studentNameLabel => 'Nombre del estudiante';
+
+  @override
+  String get admissionNoLabel => 'N.º de admisión';
+
+  @override
+  String get statusLabel => 'Estado';
+
+  @override
+  String get paidStatus => 'PAGADO';
+
+  @override
+  String get viewMyMealPasses => 'Ver mis pases de comida';
+
+  @override
+  String get backToHome => 'Volver al inicio';
+
+  @override
+  String get paymentNotCompleted => 'Pago no completado';
+
+  @override
+  String get refundGuaranteeNotice =>
+      'Si se debitó dinero de su cuenta, su banco lo reembolsará automáticamente en 2 a 4 días hábiles.';
+
+  @override
+  String get retryPayment => 'Reintentar pago';
+
+  @override
+  String get changePaymentMethod => 'Cambiar método de pago';
+
+  @override
+  String get cancelAndReturn => 'Cancelar y volver';
+
+  @override
+  String get orderIdCopiedToClipboard => 'ID de pedido copiado al portapapeles';
+
+  @override
+  String get feeLoadFailed => 'No se pudo cargar el cargo por conveniencia.';
+
+  @override
+  String get tryAgain => 'Reintentar';
+
+  @override
+  String get checkPaymentStatus => 'Comprobar estado del pago';
+
+  @override
+  String get paymentPendingTitle => 'Pago pendiente';
+
+  @override
+  String get paymentAwaitingConfirmation =>
+      'Su pago aún no está confirmado. Si se debitó dinero de su cuenta, no vuelva a pagar. Compruebe el estado en unos minutos.';
+
+  @override
+  String get earlierPaymentTitle => 'Hay un pago anterior';
+
+  @override
+  String earlierPaymentPaid(String orderId) {
+    return 'El pedido $orderId se pagó correctamente. Revise sus vales antes de volver a pagar.';
+  }
+
+  @override
+  String earlierPaymentUnfinished(String orderId) {
+    return 'El pedido $orderId no está confirmado como pagado. Si se debitó dinero de su cuenta, no vuelva a pagar.';
+  }
+
+  @override
+  String get startNewPayment => 'Iniciar nuevo pago';
 }
