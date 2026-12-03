@@ -9,6 +9,12 @@ extension DateTimeFormatting on DateTime {
   /// `03/05/2025`: for APIs that take US-style dates.
   String toUsDate() => DateFormat('MM/dd/yyyy').format(this);
 
+  /// Unpadded US date some Node endpoints expect, e.g. `3/5/2025`.
+  String toShortUsDate() => DateFormat('M/d/yyyy').format(this);
+
+  /// 12-hour time with seconds for Node request stamps, e.g. `2:30:05 PM`.
+  String toRequestTime() => DateFormat('h:mm:ss a').format(this);
+
   /// `05/03/2025`.
   String toNumericDate() => DateFormat('dd/MM/yyyy').format(this);
 

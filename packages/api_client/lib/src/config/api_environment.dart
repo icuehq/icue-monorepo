@@ -2,17 +2,20 @@
 enum ApiEnvironment {
   dev(
     baseUrl: 'https://itraxpro.com',
+    hrmsBaseUrl: 'https://hrmscore.itraxpro.com',
     locationBaseUrl: 'https://dev-livetrack-api.itraxpro.com',
     locationApiKey: 'cd39cd2f8dc54e59a62c897b2d60cace',
   ),
   prod(
     baseUrl: 'https://icuepro.com',
+    hrmsBaseUrl: 'https://hrmscore.icuepro.com',
     locationBaseUrl: 'https://dev-livetrack-api.itraxpro.com',
     locationApiKey: 'cd39cd2f8dc54e59a62c897b2d60cace',
   );
 
   const ApiEnvironment({
     required this.baseUrl,
+    required this.hrmsBaseUrl,
     required this.locationBaseUrl,
     required this.locationApiKey,
   });
@@ -33,6 +36,7 @@ enum ApiEnvironment {
   }
 
   final String baseUrl;
+  final String hrmsBaseUrl;
   final String locationBaseUrl;
   final String locationApiKey;
 

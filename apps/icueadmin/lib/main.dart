@@ -6,10 +6,12 @@ import 'package:attendance/attendance.dart';
 import 'package:auth/auth.dart';
 import 'package:drivers/drivers.dart';
 import 'package:drop_boarding/drop_boarding.dart';
+import 'package:exams/exams.dart';
 import 'package:expenses/expenses.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:gatepass/gatepass.dart';
 import 'package:go_router/go_router.dart';
+import 'package:home_assignments/home_assignments.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/analytics/app_events.dart';
@@ -17,6 +19,7 @@ import 'package:icueadmin/di/injection.dart';
 import 'package:icueadmin/features/splash/app_bootstrap.dart';
 import 'package:icueadmin/routing/app_router.dart';
 import 'package:inventory/inventory.dart';
+import 'package:leaves/leaves.dart';
 import 'package:logbook/logbook.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -73,6 +76,9 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
   late final TrackingProvider _trackingProvider;
   late final DropBoardingProvider _dropBoardingProvider;
   late final AttendanceProvider _attendanceProvider;
+  late final ExamProvider _examProvider;
+  late final HomeAssignmentProvider _homeAssignmentProvider;
+  late final LeaveProvider _leaveProvider;
   late final GoRouter _router;
   int? _trackedUserId;
   int? _trackedBranchId;
@@ -99,6 +105,9 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
     _trackingProvider = getIt<TrackingProvider>();
     _dropBoardingProvider = getIt<DropBoardingProvider>();
     _attendanceProvider = getIt<AttendanceProvider>();
+    _examProvider = getIt<ExamProvider>();
+    _homeAssignmentProvider = getIt<HomeAssignmentProvider>();
+    _leaveProvider = getIt<LeaveProvider>();
     // Seed so a restored session isn't logged as a fresh login.
     _trackedUserId = _authProvider.user?.id;
     _trackedBranchId = _authProvider.selectedBranch?.id;
@@ -151,6 +160,9 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
     if (user?.id != _trackedUserId ||
         (branch != null && branch.id != _trackedBranchId)) {
       _libraryProvider.clearSession();
+      _examProvider.reset();
+      _homeAssignmentProvider.resetFilters();
+      _leaveProvider.clear();
     }
     if (user?.id != _trackedUserId) {
       if (user == null) {
@@ -198,6 +210,11 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>.value(value: _authProvider),
+        ChangeNotifierProvider<ExamProvider>.value(value: _examProvider),
+        ChangeNotifierProvider<HomeAssignmentProvider>.value(
+          value: _homeAssignmentProvider,
+        ),
+        ChangeNotifierProvider<LeaveProvider>.value(value: _leaveProvider),
         ChangeNotifierProvider<DriverProvider>.value(value: _driverProvider),
         ChangeNotifierProvider<InventoryProvider>.value(
           value: _inventoryProvider,
