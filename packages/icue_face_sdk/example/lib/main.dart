@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:icue_face_sdk/icue_face_sdk.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'local_face_store.dart';
 

@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icue_face_sdk/icue_face_sdk.dart';
 import 'package:icue_face_sdk/icue_face_sdk_platform_interface.dart';
 import 'package:icue_face_sdk_example/local_face_store.dart';
 import 'package:icue_face_sdk_example/main.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _FakeFaceSdkPlatform extends IcueFaceSdkPlatform {
   @override
