@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:auth/src/models/parent_user.dart';
+import 'package:auth/src/storage/legacy_parent_session_migrator.dart';
 import 'package:injectable/injectable.dart';
 import 'package:local_storage/local_storage.dart';
 
@@ -19,8 +20,12 @@ class ParentSessionStorage {
 
   final StorageService _storage;
 
-  /// Opens the box; call once at startup before reading the session.
-  Future<void> init() => _storage.openBox<String>(_box);
+  /// Opens the box and migrates any legacy `icue-parent` session on disk;
+  /// call once at startup before reading the session.
+  Future<void> init() async {
+    await _storage.openBox<String>(_box);
+    await LegacyParentSessionMigrator.migrateIfNeeded(this);
+  }
 
   String? _read(String key) => _storage.get<String>(_box, key);
 
