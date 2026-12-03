@@ -21,6 +21,12 @@ class UserLocalStorage {
     if (!Hive.isAdapterRegistered(UserClassAdapter().typeId)) {
       Hive.registerAdapter(UserClassAdapter());
     }
+    if (!Hive.isAdapterRegistered(SubjectInfoAdapter().typeId)) {
+      Hive.registerAdapter(SubjectInfoAdapter());
+    }
+    if (!Hive.isAdapterRegistered(SubjectAdapter().typeId)) {
+      Hive.registerAdapter(SubjectAdapter());
+    }
     if (!Hive.isAdapterRegistered(RoleAdapter().typeId)) {
       Hive.registerAdapter(RoleAdapter());
     }

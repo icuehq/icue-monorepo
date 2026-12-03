@@ -10,6 +10,10 @@ abstract class ApiClientModule {
   @lazySingleton
   ApiClient apiClient() => ApiClient();
 
+  @Named('hrms')
+  @lazySingleton
+  ApiClient hrmsClient() => ApiClient.hrms();
+
   @Named('location')
   @lazySingleton
   ApiClient locationClient() => ApiClient.location();

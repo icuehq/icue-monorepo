@@ -16,12 +16,15 @@ import 'package:attendance/attendance.dart' as _i305;
 import 'package:auth/auth.dart' as _i662;
 import 'package:drivers/drivers.dart' as _i359;
 import 'package:drop_boarding/drop_boarding.dart' as _i516;
+import 'package:exams/exams.dart' as _i830;
 import 'package:expenses/expenses.dart' as _i398;
 import 'package:gatepass/gatepass.dart' as _i973;
 import 'package:get_it/get_it.dart' as _i174;
+import 'package:home_assignments/home_assignments.dart' as _i539;
 import 'package:icueadmin/features/home/home_view_model.dart' as _i717;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:inventory/inventory.dart' as _i781;
+import 'package:leaves/leaves.dart' as _i804;
 import 'package:local_storage/local_storage.dart' as _i486;
 import 'package:logbook/logbook.dart' as _i668;
 import 'package:reports/reports.dart' as _i363;
@@ -51,6 +54,9 @@ extension GetItInjectableX on _i174.GetIt {
     await _i668.LogbookPackageModule().init(gh);
     await _i363.ReportsPackageModule().init(gh);
     await _i843.TrackingPackageModule().init(gh);
+    await _i830.ExamsPackageModule().init(gh);
+    await _i539.HomeAssignmentsPackageModule().init(gh);
+    await _i804.LeavesPackageModule().init(gh);
     await _i781.InventoryPackageModule().init(gh);
     await _i489.SchoolLibraryPackageModule().init(gh);
     gh.factory<_i717.HomeViewModel>(

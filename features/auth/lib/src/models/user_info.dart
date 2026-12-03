@@ -182,6 +182,7 @@ class UserClass {
     required this.standard,
     required this.classId,
     required this.sections,
+    this.subjectInfo = const <SubjectInfo>[],
   });
 
   factory UserClass.fromJson(Map<String, dynamic> json) => UserClass(
@@ -192,6 +193,11 @@ class UserClass {
             (json['Sections'] as List<dynamic>).map((x) => x.toString()),
           )
         : <String>[],
+    subjectInfo: json['SubjectInfo'] is List
+        ? (json['SubjectInfo'] as List<dynamic>)
+              .map((x) => SubjectInfo.fromJson(x as Map<String, dynamic>))
+              .toList()
+        : <SubjectInfo>[],
   );
 
   @HiveField(0)
@@ -203,11 +209,59 @@ class UserClass {
   @HiveField(2)
   final String standard;
 
+  /// Subjects the user teaches in each section of this class.
+  @HiveField(3)
+  final List<SubjectInfo> subjectInfo;
+
   Map<String, dynamic> toJson() => {
     'Standard': standard,
     'ClassId': classId,
     'Sections': List<dynamic>.from(sections.map((x) => x)),
+    'SubjectInfo': subjectInfo.map((x) => x.toJson()).toList(),
   };
+}
+
+@HiveType(typeId: 23)
+class SubjectInfo {
+  SubjectInfo({required this.section, required this.subjects});
+
+  factory SubjectInfo.fromJson(Map<String, dynamic> json) => SubjectInfo(
+    section: json['Section']?.toString() ?? '',
+    subjects: json['Subjects'] is List
+        ? (json['Subjects'] as List<dynamic>)
+              .map((x) => Subject.fromJson(x as Map<String, dynamic>))
+              .toList()
+        : <Subject>[],
+  );
+
+  @HiveField(0)
+  final String section;
+
+  @HiveField(1)
+  final List<Subject> subjects;
+
+  Map<String, dynamic> toJson() => {
+    'Section': section,
+    'Subjects': subjects.map((x) => x.toJson()).toList(),
+  };
+}
+
+@HiveType(typeId: 24)
+class Subject {
+  Subject({required this.subjectId, required this.subject});
+
+  factory Subject.fromJson(Map<String, dynamic> json) => Subject(
+    subjectId: int.tryParse('${json['SubjectId']}') ?? 0,
+    subject: json['Subject']?.toString() ?? '',
+  );
+
+  @HiveField(0)
+  final int subjectId;
+
+  @HiveField(1)
+  final String subject;
+
+  Map<String, dynamic> toJson() => {'SubjectId': subjectId, 'Subject': subject};
 }
 
 @HiveType(typeId: 3)
@@ -335,19 +389,22 @@ class UserClassAdapter extends TypeAdapter<UserClass> {
       sections: fields[1] != null
           ? (fields[1] as List).cast<String>()
           : <String>[],
+      subjectInfo: (fields[3] as List?)?.cast<SubjectInfo>() ?? <SubjectInfo>[],
     );
   }
 
   @override
   void write(BinaryWriter writer, UserClass obj) {
     writer
-      ..writeByte(3)
+      ..writeByte(4)
       ..writeByte(0)
       ..write(obj.classId)
       ..writeByte(1)
       ..write(obj.sections)
       ..writeByte(2)
-      ..write(obj.standard);
+      ..write(obj.standard)
+      ..writeByte(3)
+      ..write(obj.subjectInfo);
   }
 
   @override
@@ -391,6 +448,80 @@ class RoleAdapter extends TypeAdapter<Role> {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is RoleAdapter &&
+          runtimeType == other.runtimeType &&
+          typeId == other.typeId;
+}
+
+class SubjectInfoAdapter extends TypeAdapter<SubjectInfo> {
+  @override
+  final int typeId = 23;
+
+  @override
+  SubjectInfo read(BinaryReader reader) {
+    final numOfFields = reader.readByte();
+    final fields = <int, dynamic>{
+      for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
+    };
+    return SubjectInfo(
+      section: fields[0] as String? ?? '',
+      subjects: (fields[1] as List?)?.cast<Subject>() ?? <Subject>[],
+    );
+  }
+
+  @override
+  void write(BinaryWriter writer, SubjectInfo obj) {
+    writer
+      ..writeByte(2)
+      ..writeByte(0)
+      ..write(obj.section)
+      ..writeByte(1)
+      ..write(obj.subjects);
+  }
+
+  @override
+  int get hashCode => typeId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SubjectInfoAdapter &&
+          runtimeType == other.runtimeType &&
+          typeId == other.typeId;
+}
+
+class SubjectAdapter extends TypeAdapter<Subject> {
+  @override
+  final int typeId = 24;
+
+  @override
+  Subject read(BinaryReader reader) {
+    final numOfFields = reader.readByte();
+    final fields = <int, dynamic>{
+      for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
+    };
+    return Subject(
+      subjectId: fields[0] as int? ?? 0,
+      subject: fields[1] as String? ?? '',
+    );
+  }
+
+  @override
+  void write(BinaryWriter writer, Subject obj) {
+    writer
+      ..writeByte(2)
+      ..writeByte(0)
+      ..write(obj.subjectId)
+      ..writeByte(1)
+      ..write(obj.subject);
+  }
+
+  @override
+  int get hashCode => typeId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SubjectAdapter &&
           runtimeType == other.runtimeType &&
           typeId == other.typeId;
 }

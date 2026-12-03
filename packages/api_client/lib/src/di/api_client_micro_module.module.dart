@@ -18,6 +18,10 @@ class ApiClientPackageModule extends _i526.MicroPackageModule {
     final apiClientModule = _$ApiClientModule();
     gh.lazySingleton<_i307.ApiClient>(() => apiClientModule.apiClient());
     gh.lazySingleton<_i307.ApiClient>(
+      () => apiClientModule.hrmsClient(),
+      instanceName: 'hrms',
+    );
+    gh.lazySingleton<_i307.ApiClient>(
       () => apiClientModule.locationClient(),
       instanceName: 'location',
     );

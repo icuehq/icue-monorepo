@@ -157,6 +157,38 @@ class ApiClient {
     return client;
   }
 
+  /// Client for the HRMS backend: same session token and error handling, but
+  /// no Node context fields (Source, BranchId...) in request bodies.
+  factory ApiClient.hrms({ApiEnvironment? environment, Dio? dio}) {
+    final resolved = environment ?? ApiEnvironment.fromEnvironment();
+    final client = ApiClient(
+      environment: resolved,
+      dio:
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: resolved.hrmsBaseUrl,
+              connectTimeout: const Duration(seconds: 30),
+              receiveTimeout: const Duration(seconds: 30),
+              headers: <String, dynamic>{
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+            ),
+          ),
+    );
+    client.dio.interceptors.insert(
+      0,
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          options.extra['no_context'] = true;
+          handler.next(options);
+        },
+      ),
+    );
+    return client;
+  }
+
   final Dio dio;
   final ApiEnvironment environment;
 
