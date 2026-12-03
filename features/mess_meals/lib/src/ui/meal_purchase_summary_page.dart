@@ -2,16 +2,18 @@ import 'package:auth/auth.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
+import 'package:mess_meals/src/models/voucher_purchase.dart';
 import 'package:mess_meals/src/providers/meals_provider.dart';
 import 'package:mess_meals/src/ui/routing/mess_meals_router.dart';
+import 'package:mess_meals/src/ui/widgets/payment_method_selector.dart';
+import 'package:mess_meals/src/ui/widgets/payment_step_indicator.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:provider/provider.dart';
 
-/// Price breakdown of the chosen vouchers, then on to the payment.
+/// Price breakdown of the chosen vouchers, then on to the payment page.
 class MealPurchaseSummaryPage extends StatefulWidget {
   const MealPurchaseSummaryPage({required this.selection, super.key});
 
@@ -33,17 +35,11 @@ class _MealPurchaseSummaryPageState extends State<MealPurchaseSummaryPage> {
       _amount = widget.selection.totalFor(
         meals.config?.messConfig.vouchers ?? [],
       );
-      meals.calculateCharges(_amount);
+      if (_amount > 0 &&
+          (meals.charges == null || meals.charges!.amount != _amount)) {
+        meals.calculateCharges(_amount);
+      }
     });
-  }
-
-  Future<void> _pay() async {
-    final session = await context.read<MealsProvider>().checkOut(
-      widget.selection,
-      _amount,
-    );
-    if (!mounted || session == null) return;
-    await context.push(MessMealsRoutes.paymentPath, extra: session);
   }
 
   @override
@@ -52,12 +48,17 @@ class _MealPurchaseSummaryPageState extends State<MealPurchaseSummaryPage> {
     final theme = Theme.of(context);
     final meals = context.watch<MealsProvider>();
     final vouchers = meals.config?.messConfig.vouchers ?? [];
-    final charges = meals.charges;
     final amount = widget.selection.totalFor(vouchers);
+    final providerCharges = meals.charges;
+    final charges =
+        (providerCharges != null && providerCharges.amount == amount)
+        ? providerCharges
+        : null;
     final showFee =
         charges != null &&
         charges.showConvenienceFee &&
         (meals.config?.convenienceFeeEnabled ?? false);
+    final effectiveTotal = charges?.total ?? amount;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.primary,
@@ -67,68 +68,55 @@ class _MealPurchaseSummaryPageState extends State<MealPurchaseSummaryPage> {
           label: context.watch<ParentAuthProvider>().selectedStudent?.name,
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: IcueButton(
-          label: l10n.proceedToPay,
-          isFullWidth: true,
-          size: IcueButtonSize.large,
-          onPressed: meals.loading ? null : _pay,
-        ),
-      ),
       body: IcueSheetBody(
         loading: meals.loading,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+        child: Column(
           children: [
-            Card(
-              elevation: 3,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    Text(
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  PaymentStepIndicator(
+                    currentStep: 1,
+                    labels: [
                       l10n.orderSummary,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      l10n.paymentStep,
+                      l10n.receiptStep,
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _OrderSummaryCard(
+                    totalAmount: amount,
+                    charges: charges,
+                    showFee: showFee,
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    l10n.selectedMealVouchers,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant,
+                      letterSpacing: 0.8,
                     ),
-                    if (charges != null)
-                      _Row(label: l10n.subTotal, value: charges.amount),
-                    if (showFee)
-                      _Row(
-                        label: l10n.convenienceFee,
-                        value: charges.convenienceFee,
-                      ),
-                    const Divider(height: 24),
-                    _Row(
-                      label: l10n.totalAmount,
-                      value: charges?.total ?? amount,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.secondary,
-                      ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final entry in widget.selection.datesByVoucher.entries)
+                    _VoucherItemCard(
+                      voucher: vouchers
+                          .where((v) => v.id == entry.key)
+                          .firstOrNull,
+                      dates: [...entry.value]..sort(),
                     ),
-                  ],
-                ),
+                ],
               ),
             ),
-            const SizedBox(height: 24),
-            Text(
-              l10n.voucherDetailsHeading,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w600,
+            PaymentStickyBottomBar(
+              payableAmount: effectiveTotal,
+              onProceed: () => context.push(
+                MessMealsRoutes.paymentPath,
+                extra: widget.selection,
               ),
             ),
-            for (final entry in widget.selection.datesByVoucher.entries)
-              _VoucherLines(
-                voucher: vouchers.where((v) => v.id == entry.key).firstOrNull,
-                dates: [...entry.value]..sort(),
-              ),
           ],
         ),
       ),
@@ -136,8 +124,79 @@ class _MealPurchaseSummaryPageState extends State<MealPurchaseSummaryPage> {
   }
 }
 
-class _VoucherLines extends StatelessWidget {
-  const _VoucherLines({required this.voucher, required this.dates});
+class _OrderSummaryCard extends StatelessWidget {
+  const _OrderSummaryCard({
+    required this.totalAmount,
+    required this.showFee,
+    this.charges,
+  });
+
+  final num totalAmount;
+  final bool showFee;
+  final MealCharges? charges;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = ParentLocalizations.of(context);
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            primary.withValues(alpha: 0.08),
+            primary.withValues(alpha: 0.02),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: primary.withValues(alpha: 0.22), width: 1.2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  l10n.orderSummary,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Icon(Icons.receipt_long_rounded, color: primary, size: 20),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (charges != null)
+              _SummaryRow(label: l10n.subTotal, value: charges!.amount),
+            if (showFee)
+              _SummaryRow(
+                label: l10n.convenienceFee,
+                value: charges!.convenienceFee,
+              ),
+            const Divider(height: 24),
+            _SummaryRow(
+              label: l10n.totalAmount,
+              value: charges?.total ?? totalAmount,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: primary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VoucherItemCard extends StatelessWidget {
+  const _VoucherItemCard({required this.voucher, required this.dates});
 
   final MealVoucher? voucher;
   final List<DateTime> dates;
@@ -146,49 +205,92 @@ class _VoucherLines extends StatelessWidget {
   Widget build(BuildContext context) {
     final voucher = this.voucher;
     if (voucher == null) return const SizedBox.shrink();
+    final l10n = ParentLocalizations.of(context);
     final theme = Theme.of(context);
-    final format = DateFormat('dd MMM yyyy');
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  voucher.displayName,
-                  style: theme.textTheme.titleMedium,
+    final primary = theme.colorScheme.primary;
+    final total = dates.length * voucher.price;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.restaurant_rounded,
+                    color: primary,
+                    size: 20,
+                  ),
                 ),
-              ),
-              Text(
-                (voucher.price * dates.length).toRupees(),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        voucher.displayName,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        l10n.daysTimesPrice(
+                          dates.length,
+                          voucher.price.toRupees(),
+                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final d in dates)
-                Chip(
-                  label: Text(format.format(d)),
-                  visualDensity: VisualDensity.compact,
+                Text(
+                  total.toRupees(),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: primary,
+                  ),
                 ),
-            ],
-          ),
-        ],
+              ],
+            ),
+            const Divider(height: 24),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final d in dates)
+                  Chip(
+                    label: Text(d.toDisplayDate()),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row({required this.label, required this.value, this.style});
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({required this.label, required this.value, this.style});
 
   final String label;
   final num value;
@@ -196,13 +298,28 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = Theme.of(context).textTheme.bodyLarge;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: base),
-        Text(value.toRupees(), style: style ?? base),
-      ],
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Text(
+            value.toRupees(),
+            style:
+                style ??
+                theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
     );
   }
 }

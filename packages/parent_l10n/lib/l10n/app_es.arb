@@ -440,5 +440,109 @@
   "effectiveDateLabel": "Fecha de inicio",
   "expiryDateLabel": "Fecha de vencimiento",
   "connectingToLiveGps": "Conectando al GPS en vivo...",
-  "gpsSignalLost": "Señal GPS perdida"
+  "gpsSignalLost": "Señal GPS perdida",
+  "orderCheckout": "Pago del pedido",
+  "paymentReceipt": "Recibo de pago",
+  "completePaymentTitle": "Completar pago",
+  "reviewAndPay": "Revisar y pagar",
+  "receiptStep": "Recibo",
+  "paymentStep": "Pago",
+  "itemsCount": "{count, plural, =1{1 artículo} other{{count} artículos}}",
+  "@itemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mealDaysCount": "{count, plural, =1{1 día de comida} other{{count} días de comida}}",
+  "@mealDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mealVoucherPurchase": "Compra de vales de comida",
+  "hideLabel": "Ocultar",
+  "detailsLabel": "Detalles",
+  "itemBreakdown": "DESGLOSE DE ARTÍCULOS",
+  "selectedMealVouchers": "VALES DE COMIDA SELECCIONADOS",
+  "daysTimesPrice": "{days, plural, =1{1 día} other{{days} días}} × {price}",
+  "@daysTimesPrice": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "baseVoucherAmount": "Importe base del vale",
+  "convenienceFeeForMethod": "Cargo por servicio ({method})",
+  "@convenienceFeeForMethod": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "freeZero": "Gratis (₹0)",
+  "totalPayable": "Total a pagar",
+  "selectPaymentMethod": "SELECCIONAR MÉTODO DE PAGO",
+  "securePercent": "100% Seguro",
+  "recommendedBadge": "RECOMENDADO",
+  "paymentUpiTitle": "UPI",
+  "paymentUpiSubtitle": "Google Pay, PhonePe, Paytm, CRED y cualquier app UPI",
+  "paymentDebitTitle": "Tarjetas de débito",
+  "paymentDebitSubtitle": "Tarjetas de débito Visa, MasterCard, RuPay y Maestro",
+  "paymentCreditTitle": "Tarjetas de crédito / prepago",
+  "paymentCreditSubtitle": "Tarjetas de crédito Visa, MasterCard, RuPay y corporativas",
+  "paymentNetBankingTitle": "Banca en línea (28+ bancos)",
+  "paymentNetBankingSubtitle": "HDFC, ICICI, Kotak, PNB, Canara, SBI y principales bancos",
+  "convFeeChip": "+{fee} cargo",
+  "@convFeeChip": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "zeroExtraFee": "Sin cargo adicional",
+  "amountToPay": "Importe a pagar",
+  "connectingToGateway": "Conectando a la pasarela de pago segura...",
+  "verifyingPayment": "Verificando el pago con su banco...",
+  "unableToCreateOrder": "No se pudo crear la orden de pago. Verifique su conexión e inténtelo de nuevo.",
+  "missingOrderDetails": "Faltan detalles del pedido para iniciar el pago.",
+  "couldNotConfirmPayment": "No se pudo confirmar el estado del pago desde el servidor. Verifique su historial de transacciones.",
+  "paymentUnexpectedError": "Ocurrió un error inesperado durante la transacción. Inténtelo de nuevo.",
+  "paymentCancelledSelectMethod": "El pago fue cancelado. Puede seleccionar su método de pago preferido e intentarlo de nuevo.",
+  "vouchersActivated": "Sus vales de comida han sido activados.",
+  "paymentVerified": "Pago verificado",
+  "transactionDetails": "DETALLES DE LA TRANSACCIÓN",
+  "transactionRef": "Ref. de transacción",
+  "paymentDateLabel": "Fecha de pago",
+  "paymentMethodLabel": "Método de pago",
+  "studentNameLabel": "Nombre del estudiante",
+  "admissionNoLabel": "N.º de admisión",
+  "statusLabel": "Estado",
+  "paidStatus": "PAGADO",
+  "viewMyMealPasses": "Ver mis pases de comida",
+  "backToHome": "Volver al inicio",
+  "paymentNotCompleted": "Pago no completado",
+  "refundGuaranteeNotice": "Si se debitó dinero de su cuenta, su banco lo reembolsará automáticamente en 2 a 4 días hábiles.",
+  "retryPayment": "Reintentar pago",
+  "changePaymentMethod": "Cambiar método de pago",
+  "cancelAndReturn": "Cancelar y volver",
+  "orderIdCopiedToClipboard": "ID de pedido copiado al portapapeles",
+  "feeLoadFailed": "No se pudo cargar el cargo por conveniencia.",
+  "tryAgain": "Reintentar",
+  "checkPaymentStatus": "Comprobar estado del pago",
+  "paymentPendingTitle": "Pago pendiente",
+  "paymentAwaitingConfirmation": "Su pago aún no está confirmado. Si se debitó dinero de su cuenta, no vuelva a pagar. Compruebe el estado en unos minutos.",
+  "earlierPaymentTitle": "Hay un pago anterior",
+  "earlierPaymentPaid": "El pedido {orderId} se pagó correctamente. Revise sus vales antes de volver a pagar.",
+  "earlierPaymentUnfinished": "El pedido {orderId} no está confirmado como pagado. Si se debitó dinero de su cuenta, no vuelva a pagar.",
+  "startNewPayment": "Iniciar nuevo pago"
 }

@@ -1,11 +1,9 @@
 import 'dart:async';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
-import 'package:material_ui/material_ui.dart';
 
 import 'parent_localizations_en.dart';
 import 'parent_localizations_es.dart';
@@ -1647,6 +1645,402 @@ abstract class ParentLocalizations {
   /// In en, this message translates to:
   /// **'GPS signal lost'**
   String get gpsSignalLost;
+
+  /// No description provided for @orderCheckout.
+  ///
+  /// In en, this message translates to:
+  /// **'Order Checkout'**
+  String get orderCheckout;
+
+  /// No description provided for @paymentReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Receipt'**
+  String get paymentReceipt;
+
+  /// No description provided for @completePaymentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete Payment'**
+  String get completePaymentTitle;
+
+  /// No description provided for @reviewAndPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Review & Pay'**
+  String get reviewAndPay;
+
+  /// No description provided for @receiptStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt'**
+  String get receiptStep;
+
+  /// No description provided for @paymentStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get paymentStep;
+
+  /// No description provided for @itemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Item} other{{count} Items}}'**
+  String itemsCount(int count);
+
+  /// No description provided for @mealDaysCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 Meal Day} other{{count} Meal Days}}'**
+  String mealDaysCount(int count);
+
+  /// No description provided for @mealVoucherPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal Voucher Purchase'**
+  String get mealVoucherPurchase;
+
+  /// No description provided for @hideLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get hideLabel;
+
+  /// No description provided for @detailsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get detailsLabel;
+
+  /// No description provided for @itemBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'ITEM BREAKDOWN'**
+  String get itemBreakdown;
+
+  /// No description provided for @selectedMealVouchers.
+  ///
+  /// In en, this message translates to:
+  /// **'SELECTED MEAL VOUCHERS'**
+  String get selectedMealVouchers;
+
+  /// No description provided for @daysTimesPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{1 Day} other{{days} Days}} × {price}'**
+  String daysTimesPrice(int days, String price);
+
+  /// No description provided for @baseVoucherAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Base Voucher Amount'**
+  String get baseVoucherAmount;
+
+  /// No description provided for @convenienceFeeForMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Convenience Fee ({method})'**
+  String convenienceFeeForMethod(String method);
+
+  /// No description provided for @freeZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Free (₹0)'**
+  String get freeZero;
+
+  /// No description provided for @totalPayable.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Payable'**
+  String get totalPayable;
+
+  /// No description provided for @selectPaymentMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'SELECT PAYMENT METHOD'**
+  String get selectPaymentMethod;
+
+  /// No description provided for @securePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'100% Secure'**
+  String get securePercent;
+
+  /// No description provided for @recommendedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'RECOMMENDED'**
+  String get recommendedBadge;
+
+  /// No description provided for @paymentUpiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'UPI'**
+  String get paymentUpiTitle;
+
+  /// No description provided for @paymentUpiSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Pay, PhonePe, Paytm, CRED & Any UPI App'**
+  String get paymentUpiSubtitle;
+
+  /// No description provided for @paymentDebitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Debit Cards'**
+  String get paymentDebitTitle;
+
+  /// No description provided for @paymentDebitSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visa, MasterCard, RuPay & Maestro Debit Cards'**
+  String get paymentDebitSubtitle;
+
+  /// No description provided for @paymentCreditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit / Prepaid Cards'**
+  String get paymentCreditTitle;
+
+  /// No description provided for @paymentCreditSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visa, MasterCard, RuPay & Corporate Credit Cards'**
+  String get paymentCreditSubtitle;
+
+  /// No description provided for @paymentNetBankingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Net Banking (28+ Banks)'**
+  String get paymentNetBankingTitle;
+
+  /// No description provided for @paymentNetBankingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'HDFC, ICICI, Kotak, PNB, Canara, SBI & All Major Banks'**
+  String get paymentNetBankingSubtitle;
+
+  /// No description provided for @convFeeChip.
+  ///
+  /// In en, this message translates to:
+  /// **'+{fee} conv. fee'**
+  String convFeeChip(String fee);
+
+  /// No description provided for @zeroExtraFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Zero Extra Fee'**
+  String get zeroExtraFee;
+
+  /// No description provided for @amountToPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount to Pay'**
+  String get amountToPay;
+
+  /// No description provided for @connectingToGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to secure payment gateway...'**
+  String get connectingToGateway;
+
+  /// No description provided for @verifyingPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying payment with your bank...'**
+  String get verifyingPayment;
+
+  /// No description provided for @unableToCreateOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to create payment order. Please check your connection and try again.'**
+  String get unableToCreateOrder;
+
+  /// No description provided for @missingOrderDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing order details to initiate payment.'**
+  String get missingOrderDetails;
+
+  /// No description provided for @couldNotConfirmPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm payment status from the server. Please check your transaction history.'**
+  String get couldNotConfirmPayment;
+
+  /// No description provided for @paymentUnexpectedError.
+  ///
+  /// In en, this message translates to:
+  /// **'An unexpected error occurred during the transaction. Please try again.'**
+  String get paymentUnexpectedError;
+
+  /// No description provided for @paymentCancelledSelectMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment was cancelled. You can select your preferred payment mode and try again.'**
+  String get paymentCancelledSelectMethod;
+
+  /// No description provided for @vouchersActivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Your meal vouchers have been activated.'**
+  String get vouchersActivated;
+
+  /// No description provided for @paymentVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Verified'**
+  String get paymentVerified;
+
+  /// No description provided for @transactionDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'TRANSACTION DETAILS'**
+  String get transactionDetails;
+
+  /// No description provided for @transactionRef.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction Ref'**
+  String get transactionRef;
+
+  /// No description provided for @paymentDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Date'**
+  String get paymentDateLabel;
+
+  /// No description provided for @paymentMethodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Method'**
+  String get paymentMethodLabel;
+
+  /// No description provided for @studentNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Student Name'**
+  String get studentNameLabel;
+
+  /// No description provided for @admissionNoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Admission No'**
+  String get admissionNoLabel;
+
+  /// No description provided for @statusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get statusLabel;
+
+  /// No description provided for @paidStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'PAID'**
+  String get paidStatus;
+
+  /// No description provided for @viewMyMealPasses.
+  ///
+  /// In en, this message translates to:
+  /// **'View My Meal Passes'**
+  String get viewMyMealPasses;
+
+  /// No description provided for @backToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Home'**
+  String get backToHome;
+
+  /// No description provided for @paymentNotCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Not Completed'**
+  String get paymentNotCompleted;
+
+  /// No description provided for @refundGuaranteeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'If money was debited from your account, your bank will automatically refund it within 2-4 working days.'**
+  String get refundGuaranteeNotice;
+
+  /// No description provided for @retryPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry Payment'**
+  String get retryPayment;
+
+  /// No description provided for @changePaymentMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Payment Method'**
+  String get changePaymentMethod;
+
+  /// No description provided for @cancelAndReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel & Return'**
+  String get cancelAndReturn;
+
+  /// No description provided for @orderIdCopiedToClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Order ID copied to clipboard'**
+  String get orderIdCopiedToClipboard;
+
+  /// No description provided for @feeLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the convenience fee.'**
+  String get feeLoadFailed;
+
+  /// No description provided for @tryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Again'**
+  String get tryAgain;
+
+  /// No description provided for @checkPaymentStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Payment Status'**
+  String get checkPaymentStatus;
+
+  /// No description provided for @paymentPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Pending'**
+  String get paymentPendingTitle;
+
+  /// No description provided for @paymentAwaitingConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment is not confirmed yet. If money was debited from your account, do not pay again. Check the status in a few minutes.'**
+  String get paymentAwaitingConfirmation;
+
+  /// No description provided for @earlierPaymentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier Payment Found'**
+  String get earlierPaymentTitle;
+
+  /// No description provided for @earlierPaymentPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Order {orderId} was paid successfully. Check your vouchers before paying again.'**
+  String earlierPaymentPaid(String orderId);
+
+  /// No description provided for @earlierPaymentUnfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Order {orderId} is not confirmed as paid. If money was debited from your account, do not pay again.'**
+  String earlierPaymentUnfinished(String orderId);
+
+  /// No description provided for @startNewPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Start New Payment'**
+  String get startNewPayment;
 }
 
 class _ParentLocalizationsDelegate

@@ -38,7 +38,9 @@ class MessMealsService {
   }) async {
     final response = await _apiClient.post<dynamic>(path, data: data);
     return _apiClient.parse(response, (body) {
-      if (response.statusCode == 200 && body is Map<String, dynamic>) {
+      if (response.statusCode == 200 &&
+          body is Map<String, dynamic> &&
+          body['err'] != true) {
         return body;
       }
       if (!quietRefusal) {
@@ -101,26 +103,37 @@ class MessMealsService {
     required num amount,
     required bool convenienceFeeEnabled,
     required MealCharges? charges,
+    PaymentMethodCharge? selectedCharge,
+    Map<String, dynamic>? paymentMethodsFilters,
+    String? paymentMethod,
   }) async {
+    final effectiveCharge = selectedCharge ?? charges?.asMethodCharge();
+    final resolvedMethod =
+        paymentMethod ??
+        (effectiveCharge != null && effectiveCharge.paymentMethod.isNotEmpty
+            ? effectiveCharge.paymentMethod
+            : 'ALL');
     final body = await _post('/v2.0/messPaymentCheckOut', <String, dynamic>{
       ..._scope(student),
       'FeeType': 'Mess Voucher',
       'AdmissionNumber': student.admissionNumber,
       'EnabledConvenienceFee': convenienceFeeEnabled,
-      if (charges != null)
-        ...charges.toCheckoutJson()
+      'PymntMethod': resolvedMethod,
+      if (effectiveCharge != null)
+        ...effectiveCharge.toCheckoutJson()
       else ...<String, dynamic>{
         'Amount': amount,
         'IsShowConvCharges': false,
         'VndrAmount': 0,
         'ConvenienceFee': 0,
       },
-      'OrderAmount': charges?.total ?? amount,
+      'OrderAmount': effectiveCharge?.total ?? amount,
       'PaymentMode': 'Online',
       'DaysEligible': order.daysEligible.map((e) => e.toJson()).toList(),
       'DatesAppl': order.datesApplied,
       'SubDomain': 'phoenix-purchases.itraxpro.com',
       'StandardType': 'STUDENT',
+      'PaymentMethodsFilters': ?paymentMethodsFilters,
     });
     if (body == null) return null;
     return PaymentSession(
@@ -130,11 +143,14 @@ class MessMealsService {
   }
 
   /// Tells the server to refresh the order's payment status after the gateway
-  /// reported success.
-  Future<void> refreshOrderStatus(ParentStudent s, String orderId) => _post(
-    '/v2.0/messOrderStatus',
-    <String, dynamic>{'StudentId': s.id, 'order_id': orderId},
-  );
+  /// reported success, returning the server `Status` string if available.
+  Future<String?> refreshOrderStatus(ParentStudent s, String orderId) async {
+    final body = await _post('/v2.0/messOrderStatus', <String, dynamic>{
+      'StudentId': s.id,
+      'order_id': orderId,
+    });
+    return body?['Status']?.toString();
+  }
 
   Future<VoucherPurchasePage?> getPurchases(
     ParentStudent s, {

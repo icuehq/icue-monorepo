@@ -38,13 +38,13 @@ files from secrets before building. Run `flutter clean` after changing a key.
 Generating the PROD appbundle:
 
 ```sh
-flutter build appbundle --dart-define=ENVIRONMENT=PROD --flavor prod
+flutter build appbundle --dart-define=ENV=prod --flavor prod
 ```
 
 Generating the PROD APK:
 
 ```sh
-flutter build apk --dart-define=ENVIRONMENT=PROD --flavor prod
+flutter build apk --dart-define=ENV=prod --flavor prod
 ```
 
 ### For generating the DEV builds
@@ -52,13 +52,13 @@ flutter build apk --dart-define=ENVIRONMENT=PROD --flavor prod
 Generating the DEV appbundle:
 
 ```sh
-flutter build appbundle --dart-define=ENVIRONMENT=DEV --flavor dev
+flutter build appbundle --dart-define=ENV=dev --flavor dev
 ```
 
 Generating the DEV APK:
 
 ```sh
-flutter build apk --dart-define=ENVIRONMENT=DEV --flavor dev
+flutter build apk --dart-define=ENV=dev --flavor dev
 ```
 
 ### Build Runner CMD
