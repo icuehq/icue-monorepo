@@ -3,9 +3,11 @@ import 'package:attendance/attendance.dart';
 import 'package:auth/auth.dart';
 import 'package:drivers/drivers.dart';
 import 'package:expenses/expenses.dart';
+import 'package:facility_management/facility_management.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:icueadmin/features/attendance/class_attendance_details_args.dart';
 import 'package:icueadmin/features/auth/login_page.dart';
 import 'package:icueadmin/features/branches/branches_page.dart';
 import 'package:icueadmin/features/dashboard/dashboard_page.dart';
@@ -114,6 +116,7 @@ GoRouter createRouter({
         name: AppRoutes.requestItemName,
         builder: (context, state) => _adminPage((_) => pages.RequestItemPage()),
       ),
+      ...facilityRoutes(),
       ...inventoryRoutes(),
       ...libraryRoutes(),
       GoRoute(
@@ -451,6 +454,24 @@ GoRouter createRouter({
         path: AppRoutes.attendance,
         name: AppRoutes.attendanceName,
         builder: (context, state) => _adminPage((_) => pages.AttendancePage()),
+      ),
+      GoRoute(
+        path: AppRoutes.classAttendanceStats,
+        name: AppRoutes.classAttendanceStatsName,
+        builder: (context, state) =>
+            _adminPage((_) => pages.ClassAttendanceStatsPage()),
+      ),
+      GoRoute(
+        path: AppRoutes.classAttendanceDetails,
+        name: AppRoutes.classAttendanceDetailsName,
+        redirect: _requireExtra<ClassAttendanceDetailsArgs>(
+          AppRoutes.classAttendanceStats,
+        ),
+        builder: (context, state) => _adminPage(
+          (_) => pages.ClassAttendanceDetailsPage(
+            args: state.extra as ClassAttendanceDetailsArgs,
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.attendanceSections,

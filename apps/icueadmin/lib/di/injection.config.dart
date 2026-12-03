@@ -17,6 +17,7 @@ import 'package:auth/auth.dart' as _i662;
 import 'package:drivers/drivers.dart' as _i359;
 import 'package:drop_boarding/drop_boarding.dart' as _i516;
 import 'package:expenses/expenses.dart' as _i398;
+import 'package:facility_management/facility_management.dart' as _i25;
 import 'package:gatepass/gatepass.dart' as _i973;
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:icueadmin/features/home/home_view_model.dart' as _i717;
@@ -47,6 +48,7 @@ extension GetItInjectableX on _i174.GetIt {
     await _i305.AttendancePackageModule().init(gh);
     await _i516.DropBoardingPackageModule().init(gh);
     await _i398.ExpensesPackageModule().init(gh);
+    await _i25.FacilityManagementPackageModule().init(gh);
     await _i973.GatepassPackageModule().init(gh);
     await _i668.LogbookPackageModule().init(gh);
     await _i363.ReportsPackageModule().init(gh);

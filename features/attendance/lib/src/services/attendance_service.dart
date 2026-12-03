@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
+import 'package:attendance/src/models/class_attendance.dart';
 import 'package:attendance/src/models/create_attendance.dart';
 import 'package:attendance/src/models/create_attendance_response.dart';
 import 'package:flutter/foundation.dart';
@@ -98,6 +99,53 @@ class AttendanceService {
         message: 'Unexpected server response',
       );
     });
+  }
+
+  Future<AttendancePage<ClassAttendanceStat>> getClassAttendanceStats({
+    required AttendanceReportPeriod period,
+    required int page,
+    int? classId,
+    String? section,
+  }) async {
+    final response = await _apiClient.post<dynamic>(
+      '/v2.0/getClassAttendanceStats',
+      data: <String, dynamic>{
+        ...period.toJson(),
+        'PageNumber': page,
+        'PageSize': 10,
+        'ClassId': ?classId,
+        'Section': ?section,
+      },
+    );
+    return _apiClient.parse(
+      response,
+      (data) => AttendancePage.fromJson(data, ClassAttendanceStat.fromJson),
+    );
+  }
+
+  /// [status] is `''` for all students, `P` or `A`.
+  Future<AttendancePage<ClassAttendanceRecord>> getClassAttendance({
+    required AttendanceReportPeriod period,
+    required int classId,
+    required String section,
+    required String status,
+    required int page,
+  }) async {
+    final response = await _apiClient.post<dynamic>(
+      '/v2.0/getClassAttendance',
+      data: <String, dynamic>{
+        ...period.toJson(),
+        'ClassId': classId,
+        'Section': section,
+        'Status': status,
+        'PageNumber': page,
+        'PageSize': 10,
+      },
+    );
+    return _apiClient.parse(
+      response,
+      (data) => AttendancePage.fromJson(data, ClassAttendanceRecord.fromJson),
+    );
   }
 
   Uint8List _compressImageBytes(
