@@ -7,6 +7,7 @@ import 'package:auth/auth.dart';
 import 'package:drivers/drivers.dart';
 import 'package:drop_boarding/drop_boarding.dart';
 import 'package:expenses/expenses.dart';
+import 'package:facility_management/facility_management.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:gatepass/gatepass.dart';
 import 'package:go_router/go_router.dart';
@@ -67,6 +68,7 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
   late final RoutesProvider _routesProvider;
   late final AnnouncementsProvider _announcementsProvider;
   late final ExpenseProvider _expenseProvider;
+  late final FacilityProvider _facilityProvider;
   late final LogBookProvider _logBookProvider;
   late final ReportsProvider _reportsProvider;
   late final GatePassProvider _gatePassProvider;
@@ -93,6 +95,7 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
     _routesProvider = getIt<RoutesProvider>();
     _announcementsProvider = getIt<AnnouncementsProvider>();
     _expenseProvider = getIt<ExpenseProvider>();
+    _facilityProvider = getIt<FacilityProvider>();
     _logBookProvider = getIt<LogBookProvider>();
     _reportsProvider = getIt<ReportsProvider>();
     _gatePassProvider = getIt<GatePassProvider>();
@@ -217,6 +220,9 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
           value: _announcementsProvider,
         ),
         ChangeNotifierProvider<ExpenseProvider>.value(value: _expenseProvider),
+        ChangeNotifierProvider<FacilityProvider>.value(
+          value: _facilityProvider,
+        ),
         ChangeNotifierProvider<LogBookProvider>.value(value: _logBookProvider),
         ChangeNotifierProvider<ReportsProvider>.value(value: _reportsProvider),
         ChangeNotifierProvider<GatePassProvider>.value(

@@ -15,6 +15,14 @@ void main() {
     expect(settings.vehicle!.cleaningImageLimit, 1);
   });
 
+  test('facility photo limit falls back to three', () {
+    final facility = AppSettings.fromJson(const {
+      'FmsCnfg': {'IsBasicFacilityMgmt': true, 'MaxCleaningImages': 0},
+    }).facility!;
+    expect(facility.isBasic, isTrue);
+    expect(facility.maxCleaningImages, 3);
+  });
+
   test('missing mode allows everything', () {
     final attendance = AppSettings.fromJson(const {
       'AttendCnfg': <String, dynamic>{},
