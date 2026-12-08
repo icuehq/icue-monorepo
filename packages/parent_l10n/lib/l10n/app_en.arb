@@ -440,5 +440,136 @@
   "effectiveDateLabel": "Effective Date",
   "expiryDateLabel": "Expiry Date",
   "connectingToLiveGps": "Connecting to live GPS...",
-  "gpsSignalLost": "GPS signal lost"
+  "gpsSignalLost": "GPS signal lost",
+  "orderCheckout": "Order Checkout",
+  "paymentReceipt": "Payment Receipt",
+  "completePaymentTitle": "Complete Payment",
+  "reviewAndPay": "Review & Pay",
+  "receiptStep": "Receipt",
+  "paymentStep": "Payment",
+  "itemsCount": "{count, plural, =1{1 Item} other{{count} Items}}",
+  "@itemsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mealDaysCount": "{count, plural, =1{1 Meal Day} other{{count} Meal Days}}",
+  "@mealDaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mealVoucherPurchase": "Meal Voucher Purchase",
+  "hideLabel": "Hide",
+  "detailsLabel": "Details",
+  "itemBreakdown": "ITEM BREAKDOWN",
+  "selectedMealVouchers": "SELECTED MEAL VOUCHERS",
+  "daysTimesPrice": "{days, plural, =1{1 Day} other{{days} Days}} × {price}",
+  "@daysTimesPrice": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "baseVoucherAmount": "Base Voucher Amount",
+  "convenienceFeeForMethod": "Convenience Fee ({method})",
+  "@convenienceFeeForMethod": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "freeZero": "Free (₹0)",
+  "totalPayable": "Total Payable",
+  "selectPaymentMethod": "SELECT PAYMENT METHOD",
+  "securePercent": "100% Secure",
+  "recommendedBadge": "RECOMMENDED",
+  "paymentUpiTitle": "UPI",
+  "paymentUpiSubtitle": "Google Pay, PhonePe, Paytm, CRED & Any UPI App",
+  "paymentDebitTitle": "Debit Cards",
+  "paymentDebitSubtitle": "Visa, MasterCard, RuPay & Maestro Debit Cards",
+  "paymentCreditTitle": "Credit / Prepaid Cards",
+  "paymentCreditSubtitle": "Visa, MasterCard, RuPay & Corporate Credit Cards",
+  "paymentNetBankingTitle": "Net Banking (28+ Banks)",
+  "paymentNetBankingSubtitle": "HDFC, ICICI, Kotak, PNB, Canara, SBI & All Major Banks",
+  "convFeeChip": "+{fee} conv. fee",
+  "@convFeeChip": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "zeroExtraFee": "Zero Extra Fee",
+  "amountToPay": "Amount to Pay",
+  "connectingToGateway": "Connecting to secure payment gateway...",
+  "verifyingPayment": "Verifying payment with your bank...",
+  "unableToCreateOrder": "Unable to create payment order. Please check your connection and try again.",
+  "missingOrderDetails": "Missing order details to initiate payment.",
+  "couldNotConfirmPayment": "Could not confirm payment status from the server. Please check your transaction history.",
+  "paymentUnexpectedError": "An unexpected error occurred during the transaction. Please try again.",
+  "paymentCancelledSelectMethod": "The payment was cancelled. You can select your preferred payment mode and try again.",
+  "vouchersActivated": "Your meal vouchers have been activated.",
+  "paymentVerified": "Payment Verified",
+  "transactionDetails": "TRANSACTION DETAILS",
+  "transactionRef": "Transaction Ref",
+  "paymentDateLabel": "Payment Date",
+  "paymentMethodLabel": "Payment Method",
+  "studentNameLabel": "Student Name",
+  "admissionNoLabel": "Admission No",
+  "statusLabel": "Status",
+  "paidStatus": "PAID",
+  "viewMyMealPasses": "View My Meal Passes",
+  "backToHome": "Back to Home",
+  "paymentNotCompleted": "Payment Not Completed",
+  "refundGuaranteeNotice": "If money was debited from your account, your bank will automatically refund it within 2-4 working days.",
+  "retryPayment": "Retry Payment",
+  "changePaymentMethod": "Change Payment Method",
+  "cancelAndReturn": "Cancel & Return",
+  "orderIdCopiedToClipboard": "Order ID copied to clipboard",
+  "feeLoadFailed": "Could not load the convenience fee.",
+  "tryAgain": "Try Again",
+  "checkPaymentStatus": "Check Payment Status",
+  "paymentPendingTitle": "Payment Pending",
+  "paymentAwaitingConfirmation": "Your payment is not confirmed yet. If money was debited from your account, do not pay again. Check the status in a few minutes.",
+  "earlierPaymentTitle": "Earlier Payment Found",
+  "earlierPaymentPaid": "Order {orderId} was paid successfully. Check your vouchers before paying again.",
+  "@earlierPaymentPaid": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "earlierPaymentUnfinished": "Order {orderId} is not confirmed as paid. If money was debited from your account, do not pay again.",
+  "@earlierPaymentUnfinished": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  },
+  "startNewPayment": "Start New Payment",
+  "rechargeWallet": "Recharge Wallet",
+  "rechargeAmount": "Amount",
+  "totalRechargeAmount": "Total Recharge Amount",
+  "noStudentsFound": "No students found.",
+  "walletRecharged": "Your wallet has been recharged.",
+  "earlierTopUpPaid": "Order {orderId} was paid successfully. Check the wallet before paying again.",
+  "@earlierTopUpPaid": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  }
 }

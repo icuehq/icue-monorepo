@@ -875,4 +875,265 @@ class ParentLocalizationsEn extends ParentLocalizations {
 
   @override
   String get gpsSignalLost => 'GPS signal lost';
+
+  @override
+  String get orderCheckout => 'Order Checkout';
+
+  @override
+  String get paymentReceipt => 'Payment Receipt';
+
+  @override
+  String get completePaymentTitle => 'Complete Payment';
+
+  @override
+  String get reviewAndPay => 'Review & Pay';
+
+  @override
+  String get receiptStep => 'Receipt';
+
+  @override
+  String get paymentStep => 'Payment';
+
+  @override
+  String itemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Items',
+      one: '1 Item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mealDaysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Meal Days',
+      one: '1 Meal Day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mealVoucherPurchase => 'Meal Voucher Purchase';
+
+  @override
+  String get hideLabel => 'Hide';
+
+  @override
+  String get detailsLabel => 'Details';
+
+  @override
+  String get itemBreakdown => 'ITEM BREAKDOWN';
+
+  @override
+  String get selectedMealVouchers => 'SELECTED MEAL VOUCHERS';
+
+  @override
+  String daysTimesPrice(int days, String price) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days Days',
+      one: '1 Day',
+    );
+    return '$_temp0 × $price';
+  }
+
+  @override
+  String get baseVoucherAmount => 'Base Voucher Amount';
+
+  @override
+  String convenienceFeeForMethod(String method) {
+    return 'Convenience Fee ($method)';
+  }
+
+  @override
+  String get freeZero => 'Free (₹0)';
+
+  @override
+  String get totalPayable => 'Total Payable';
+
+  @override
+  String get selectPaymentMethod => 'SELECT PAYMENT METHOD';
+
+  @override
+  String get securePercent => '100% Secure';
+
+  @override
+  String get recommendedBadge => 'RECOMMENDED';
+
+  @override
+  String get paymentUpiTitle => 'UPI';
+
+  @override
+  String get paymentUpiSubtitle =>
+      'Google Pay, PhonePe, Paytm, CRED & Any UPI App';
+
+  @override
+  String get paymentDebitTitle => 'Debit Cards';
+
+  @override
+  String get paymentDebitSubtitle =>
+      'Visa, MasterCard, RuPay & Maestro Debit Cards';
+
+  @override
+  String get paymentCreditTitle => 'Credit / Prepaid Cards';
+
+  @override
+  String get paymentCreditSubtitle =>
+      'Visa, MasterCard, RuPay & Corporate Credit Cards';
+
+  @override
+  String get paymentNetBankingTitle => 'Net Banking (28+ Banks)';
+
+  @override
+  String get paymentNetBankingSubtitle =>
+      'HDFC, ICICI, Kotak, PNB, Canara, SBI & All Major Banks';
+
+  @override
+  String convFeeChip(String fee) {
+    return '+$fee conv. fee';
+  }
+
+  @override
+  String get zeroExtraFee => 'Zero Extra Fee';
+
+  @override
+  String get amountToPay => 'Amount to Pay';
+
+  @override
+  String get connectingToGateway => 'Connecting to secure payment gateway...';
+
+  @override
+  String get verifyingPayment => 'Verifying payment with your bank...';
+
+  @override
+  String get unableToCreateOrder =>
+      'Unable to create payment order. Please check your connection and try again.';
+
+  @override
+  String get missingOrderDetails =>
+      'Missing order details to initiate payment.';
+
+  @override
+  String get couldNotConfirmPayment =>
+      'Could not confirm payment status from the server. Please check your transaction history.';
+
+  @override
+  String get paymentUnexpectedError =>
+      'An unexpected error occurred during the transaction. Please try again.';
+
+  @override
+  String get paymentCancelledSelectMethod =>
+      'The payment was cancelled. You can select your preferred payment mode and try again.';
+
+  @override
+  String get vouchersActivated => 'Your meal vouchers have been activated.';
+
+  @override
+  String get paymentVerified => 'Payment Verified';
+
+  @override
+  String get transactionDetails => 'TRANSACTION DETAILS';
+
+  @override
+  String get transactionRef => 'Transaction Ref';
+
+  @override
+  String get paymentDateLabel => 'Payment Date';
+
+  @override
+  String get paymentMethodLabel => 'Payment Method';
+
+  @override
+  String get studentNameLabel => 'Student Name';
+
+  @override
+  String get admissionNoLabel => 'Admission No';
+
+  @override
+  String get statusLabel => 'Status';
+
+  @override
+  String get paidStatus => 'PAID';
+
+  @override
+  String get viewMyMealPasses => 'View My Meal Passes';
+
+  @override
+  String get backToHome => 'Back to Home';
+
+  @override
+  String get paymentNotCompleted => 'Payment Not Completed';
+
+  @override
+  String get refundGuaranteeNotice =>
+      'If money was debited from your account, your bank will automatically refund it within 2-4 working days.';
+
+  @override
+  String get retryPayment => 'Retry Payment';
+
+  @override
+  String get changePaymentMethod => 'Change Payment Method';
+
+  @override
+  String get cancelAndReturn => 'Cancel & Return';
+
+  @override
+  String get orderIdCopiedToClipboard => 'Order ID copied to clipboard';
+
+  @override
+  String get feeLoadFailed => 'Could not load the convenience fee.';
+
+  @override
+  String get tryAgain => 'Try Again';
+
+  @override
+  String get checkPaymentStatus => 'Check Payment Status';
+
+  @override
+  String get paymentPendingTitle => 'Payment Pending';
+
+  @override
+  String get paymentAwaitingConfirmation =>
+      'Your payment is not confirmed yet. If money was debited from your account, do not pay again. Check the status in a few minutes.';
+
+  @override
+  String get earlierPaymentTitle => 'Earlier Payment Found';
+
+  @override
+  String earlierPaymentPaid(String orderId) {
+    return 'Order $orderId was paid successfully. Check your vouchers before paying again.';
+  }
+
+  @override
+  String earlierPaymentUnfinished(String orderId) {
+    return 'Order $orderId is not confirmed as paid. If money was debited from your account, do not pay again.';
+  }
+
+  @override
+  String get startNewPayment => 'Start New Payment';
+
+  @override
+  String get rechargeWallet => 'Recharge Wallet';
+
+  @override
+  String get rechargeAmount => 'Amount';
+
+  @override
+  String get totalRechargeAmount => 'Total Recharge Amount';
+
+  @override
+  String get noStudentsFound => 'No students found.';
+
+  @override
+  String get walletRecharged => 'Your wallet has been recharged.';
+
+  @override
+  String earlierTopUpPaid(String orderId) {
+    return 'Order $orderId was paid successfully. Check the wallet before paying again.';
+  }
 }

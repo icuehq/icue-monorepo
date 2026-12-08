@@ -1,10 +1,12 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
+import 'package:icue_payments/icue_payments.dart';
 import 'package:injectable/injectable.dart';
 import 'package:intl/intl.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
 import 'package:mess_meals/src/models/voucher_purchase.dart';
+import 'package:mess_meals/src/models/wallet.dart';
 
 /// Page of past purchases with whether the server may have more.
 class VoucherPurchasePage {
@@ -38,7 +40,9 @@ class MessMealsService {
   }) async {
     final response = await _apiClient.post<dynamic>(path, data: data);
     return _apiClient.parse(response, (body) {
-      if (response.statusCode == 200 && body is Map<String, dynamic>) {
+      if (response.statusCode == 200 &&
+          body is Map<String, dynamic> &&
+          body['err'] != true) {
         return body;
       }
       if (!quietRefusal) {
@@ -85,12 +89,12 @@ class MessMealsService {
         .toList();
   }
 
-  Future<MealCharges?> calculateCharges(ParentStudent s, num amount) async {
+  Future<PaymentCharges?> calculateCharges(ParentStudent s, num amount) async {
     final body = await _post('/v2.0/calcMealVoucherCharges', <String, dynamic>{
       ..._scope(s),
       'Amount': amount,
     });
-    return body == null ? null : MealCharges.fromJson(body);
+    return body == null ? null : PaymentCharges.fromJson(body);
   }
 
   /// Creates the order and the gateway session. [charges] is null when the
@@ -100,27 +104,38 @@ class MessMealsService {
     required MealOrder order,
     required num amount,
     required bool convenienceFeeEnabled,
-    required MealCharges? charges,
+    required PaymentCharges? charges,
+    PaymentMethodCharge? selectedCharge,
+    Map<String, dynamic>? paymentMethodsFilters,
+    String? paymentMethod,
   }) async {
+    final effectiveCharge = selectedCharge ?? charges?.asMethodCharge();
+    final resolvedMethod =
+        paymentMethod ??
+        (effectiveCharge != null && effectiveCharge.paymentMethod.isNotEmpty
+            ? effectiveCharge.paymentMethod
+            : 'ALL');
     final body = await _post('/v2.0/messPaymentCheckOut', <String, dynamic>{
       ..._scope(student),
       'FeeType': 'Mess Voucher',
       'AdmissionNumber': student.admissionNumber,
       'EnabledConvenienceFee': convenienceFeeEnabled,
-      if (charges != null)
-        ...charges.toCheckoutJson()
+      'PymntMethod': resolvedMethod,
+      if (effectiveCharge != null)
+        ...effectiveCharge.toCheckoutJson()
       else ...<String, dynamic>{
         'Amount': amount,
         'IsShowConvCharges': false,
         'VndrAmount': 0,
         'ConvenienceFee': 0,
       },
-      'OrderAmount': charges?.total ?? amount,
+      'OrderAmount': effectiveCharge?.total ?? amount,
       'PaymentMode': 'Online',
       'DaysEligible': order.daysEligible.map((e) => e.toJson()).toList(),
       'DatesAppl': order.datesApplied,
       'SubDomain': 'phoenix-purchases.itraxpro.com',
       'StandardType': 'STUDENT',
+      'PaymentMethodsFilters': ?paymentMethodsFilters,
     });
     if (body == null) return null;
     return PaymentSession(
@@ -130,11 +145,14 @@ class MessMealsService {
   }
 
   /// Tells the server to refresh the order's payment status after the gateway
-  /// reported success.
-  Future<void> refreshOrderStatus(ParentStudent s, String orderId) => _post(
-    '/v2.0/messOrderStatus',
-    <String, dynamic>{'StudentId': s.id, 'order_id': orderId},
-  );
+  /// reported success, returning the server `Status` string if available.
+  Future<String?> refreshOrderStatus(ParentStudent s, String orderId) async {
+    final body = await _post('/v2.0/messOrderStatus', <String, dynamic>{
+      'StudentId': s.id,
+      'order_id': orderId,
+    });
+    return body?['Status']?.toString();
+  }
 
   Future<VoucherPurchasePage?> getPurchases(
     ParentStudent s, {
@@ -165,5 +183,66 @@ class MessMealsService {
     return (body?['DatesAppl'] as List<dynamic>?)
         ?.map((e) => VoucherDay.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<List<WalletSibling>?> getSiblings(ParentStudent s) async {
+    final body = await _post('/v2.0/getSiblings', _scope(s));
+    return (body?['data'] as List<dynamic>?)
+        ?.map((e) => WalletSibling.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<PaymentCharges?> calculateTopUpCharges(
+    ParentStudent s,
+    num amount,
+  ) async {
+    final body = await _post('/v2.0/calcChargesByAmt', <String, dynamic>{
+      ..._scope(s),
+      'Amount': amount,
+      'ConvType': 'WALLET_TOPUP',
+    });
+    // Only the per-method figures come back, so the amount is filled in.
+    return body == null
+        ? null
+        : PaymentCharges.fromJson(<String, dynamic>{
+            'Amount': amount,
+            'TotalAmt': amount,
+            ...body,
+          });
+  }
+
+  Future<PaymentSession?> walletTopUp({
+    required ParentStudent student,
+    required WalletTopUp topUp,
+    required PaymentMethodCharge charge,
+    required String paymentMethod,
+    Map<String, dynamic>? paymentMethodsFilters,
+  }) async {
+    final body = await _post('/v2.0/walletTopUp', <String, dynamic>{
+      ..._scope(student),
+      'EnabledConvenienceFee': true,
+      'PymntMethod': paymentMethod,
+      ...charge.toCheckoutJson(),
+      'OrderAmount': charge.total,
+      'Students': [
+        for (final entry in topUp.amounts.entries)
+          <String, dynamic>{...entry.key.toJson(), 'Amount': entry.value},
+      ],
+      'PaymentMethodsFilters': ?paymentMethodsFilters,
+    });
+    if (body == null) return null;
+    final orderId = body['OrderId'] ?? body['order_id'];
+    final sessionId = body['paymentSessionId'];
+    // Without the order id the payment could neither start nor be confirmed.
+    if (orderId == null || sessionId == null) return null;
+    return PaymentSession(orderId: '$orderId', sessionId: '$sessionId');
+  }
+
+  Future<String?> refreshTopUpStatus(ParentStudent s, String orderId) async {
+    final body = await _post('/v2.0/walletTopUpStatus', <String, dynamic>{
+      ..._scope(s),
+      'order_id': orderId,
+    });
+    return body?['Status']?.toString();
   }
 }
