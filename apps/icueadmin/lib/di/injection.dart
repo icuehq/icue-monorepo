@@ -5,6 +5,7 @@ import 'package:auth/auth.dart';
 import 'package:drivers/drivers.dart';
 import 'package:drop_boarding/drop_boarding.dart';
 import 'package:expenses/expenses.dart';
+import 'package:facility_management/facility_management.dart';
 import 'package:gatepass/gatepass.dart';
 import 'package:get_it/get_it.dart';
 import 'package:icueadmin/di/injection.config.dart';
@@ -32,6 +33,7 @@ final getIt = GetIt.instance;
     ExternalModule(AttendancePackageModule),
     ExternalModule(DropBoardingPackageModule),
     ExternalModule(ExpensesPackageModule),
+    ExternalModule(FacilityManagementPackageModule),
     ExternalModule(GatepassPackageModule),
     ExternalModule(LogbookPackageModule),
     ExternalModule(ReportsPackageModule),

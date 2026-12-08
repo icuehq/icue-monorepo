@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
+import 'package:facility_management/facility_management.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icueadmin/dialogs/logout_dialog.dart';
@@ -26,7 +27,11 @@ const Map<String, String> _iconsMap = {
   'layout.logbook': 'assets/dashboard/log-book.png',
   'layout.dropboarding': 'assets/dashboard/student-drop.png',
   'layout.gatepass': 'assets/dashboard/gate-pass.png',
+  'layout.fm_mycleaningtasks': 'assets/dashboard/log-book.png',
   'layout.attendance': 'assets/dashboard/attendance.png',
+  'layout.classattendance': 'packages/icue_ui/assets/dashboard/reports.png',
+  'layout.classattendancestats':
+      'packages/icue_ui/assets/dashboard/reports.png',
   'layout.inventory': 'packages/inventory/assets/dashboard/inventory.png',
   'layout.Library': 'packages/school_library/assets/dashboard/library.png',
   'layout.request_items':
@@ -48,7 +53,10 @@ const Map<String, String> dashboardRoutePaths = {
   'layout.logbook': AppRoutes.logBook,
   'layout.dropboarding': AppRoutes.dropBoarding,
   'layout.gatepass': AppRoutes.gatePass,
+  'layout.fm_mycleaningtasks': FacilityRoutes.myTasks,
   'layout.attendance': AppRoutes.attendance,
+  'layout.classattendance': AppRoutes.classAttendanceStats,
+  'layout.classattendancestats': AppRoutes.classAttendanceStats,
   'layout.inventory': InventoryRoutes.inventory,
   'layout.Library': LibraryRoutes.library,
   'layout.request_items': AppRoutes.requestItem,
@@ -96,6 +104,12 @@ class _DashboardPageState extends State<DashboardPage> {
     final auth = context.watch<AuthProvider>();
     final userInfo = auth.user;
     final actions = auth.roleActions;
+    final isBasicCleaner =
+        (auth.appSettings?.facility?.isBasic ?? false) &&
+        (userInfo?.roles.any(
+              (role) => role.name.trim().toLowerCase() == 'fms_cleaner',
+            ) ??
+            false);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.secondary,
@@ -153,7 +167,9 @@ class _DashboardPageState extends State<DashboardPage> {
             topRight: Radius.circular(32),
           ),
         ),
-        child: actions.isEmpty && auth.isLoading
+        child: isBasicCleaner
+            ? const FacilityCleanerHome()
+            : actions.isEmpty && auth.isLoading
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
                 onRefresh: () => context.read<AuthProvider>().getRoleActions(),

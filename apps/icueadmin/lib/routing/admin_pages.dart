@@ -2,6 +2,8 @@ export 'package:icueadmin/features/announcements/announcements_page.dart';
 export 'package:icueadmin/features/announcements/post_announcements_page.dart';
 export 'package:icueadmin/features/attendance/attendance_confirmation_page.dart';
 export 'package:icueadmin/features/attendance/attendance_page.dart';
+export 'package:icueadmin/features/attendance/class_attendance_details_page.dart';
+export 'package:icueadmin/features/attendance/class_attendance_stats_page.dart';
 export 'package:icueadmin/features/attendance/create_attendance_page.dart';
 export 'package:icueadmin/features/attendance/sdk_attendance_page.dart';
 export 'package:icueadmin/features/attendance/sections_page.dart';

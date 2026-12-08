@@ -4,6 +4,7 @@ import 'package:attendance/attendance.dart';
 import 'package:auth/auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icueadmin/features/attendance/widgets/attendance_ongoing_card.dart';
+import 'package:icueadmin/features/attendance/widgets/attendance_stats_banner.dart';
 import 'package:icueadmin/features/attendance/widgets/resume_attendance_dialog.dart';
 import 'package:icueadmin/routing/app_routes.dart';
 import 'package:material_ui/material_ui.dart';
@@ -124,6 +125,7 @@ class _AttendancePageState extends State<AttendancePage> {
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
+                const AttendanceStatsBanner(),
                 if (ongoing != null)
                   AttendanceOngoingCard(
                     ongoing: ongoing,
