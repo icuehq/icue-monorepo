@@ -13,9 +13,7 @@ class HomeWelcomeBanner extends StatelessWidget {
     final deepShade =
         Color.lerp(primaryContainer, Colors.black, 0.28) ?? scheme.primary;
 
-    final displayName = user?.name.isNotEmpty == true
-        ? user!.name
-        : 'Branch Administrator';
+    final displayName = user?.name.isNotEmpty == true ? user!.name : 'User';
     final schoolName = user?.schoolName;
 
     return Container(

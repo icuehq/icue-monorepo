@@ -17,7 +17,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
-  String? _roleError;
 
   @override
   void dispose() {
@@ -30,28 +29,17 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     final authProvider = context.read<AuthProvider>();
-    setState(() => _roleError = null);
-    final success = await authProvider.loginWithPassword(
+    await authProvider.loginWithPassword(
       username: _usernameController.text.trim(),
       password: _passwordController.text.trim(),
       source: 'web',
     );
-    if (!success) return;
-    final isBranchAdmin = authProvider.user?.isBranchAdmin ?? false;
-    if (!isBranchAdmin) {
-      await authProvider.logout();
-      if (mounted) {
-        setState(
-          () => _roleError = 'This portal is for branch administrators only.',
-        );
-      }
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
-    final error = _roleError ?? authProvider.errorMessage;
+    final error = authProvider.errorMessage;
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(

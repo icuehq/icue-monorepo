@@ -155,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 120),
                   child: Text(
-                    user?.name ?? 'Admin',
+                    user?.name ?? 'User',
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12.5,
