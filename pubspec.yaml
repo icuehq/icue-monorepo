@@ -18,6 +18,9 @@ workspace:
   - packages/icue_webview
   - packages/bus_tracking_core
   - features/auth
+  - features/exams
+  - features/home_assignments
+  - features/leaves
   - features/drivers
   - features/vehicles
   - features/routes

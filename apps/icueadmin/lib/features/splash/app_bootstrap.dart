@@ -55,6 +55,9 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
     // Forward unexpected API failures to Crashlytics as non-fatals.
     getIt<ApiClient>().onLogCrash = reportApiError;
+    getIt<ApiClient>(instanceName: 'hrms')
+      ..isOnline = (() => connectivity.isOnline)
+      ..onLogCrash = reportApiError;
 
     getIt<AuthProvider>();
 

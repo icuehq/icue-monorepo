@@ -2,8 +2,10 @@ import 'package:api_client/api_client.dart';
 import 'package:attendance/attendance.dart';
 import 'package:auth/auth.dart';
 import 'package:drivers/drivers.dart';
+import 'package:exams/exams.dart';
 import 'package:expenses/expenses.dart';
 import 'package:go_router/go_router.dart';
+import 'package:home_assignments/home_assignments.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/features/auth/login_page.dart';
@@ -13,6 +15,7 @@ import 'package:icueadmin/features/expenses/expense_args.dart';
 import 'package:icueadmin/routing/admin_pages.dart' deferred as pages;
 import 'package:icueadmin/routing/app_routes.dart';
 import 'package:inventory/inventory.dart';
+import 'package:leaves/leaves.dart';
 import 'package:logbook/logbook.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:routes/routes.dart';
@@ -114,6 +117,9 @@ GoRouter createRouter({
         name: AppRoutes.requestItemName,
         builder: (context, state) => _adminPage((_) => pages.RequestItemPage()),
       ),
+      ...examRoutes(),
+      ...homeAssignmentRoutes(),
+      ...leaveRoutes(),
       ...inventoryRoutes(),
       ...libraryRoutes(),
       GoRoute(

@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
+import 'package:exams/exams.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
+import 'package:home_assignments/home_assignments.dart';
 import 'package:icueadmin/dialogs/logout_dialog.dart';
 import 'package:icueadmin/features/dashboard/widgets/branch_selector_bar.dart';
 import 'package:icueadmin/routing/app_routes.dart';
 import 'package:icueadmin/widgets/option_card_tile.dart';
 import 'package:inventory/inventory.dart';
+import 'package:leaves/leaves.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_library/school_library.dart';
@@ -52,6 +55,15 @@ const Map<String, String> dashboardRoutePaths = {
   'layout.inventory': InventoryRoutes.inventory,
   'layout.Library': LibraryRoutes.library,
   'layout.request_items': AppRoutes.requestItem,
+  'layout.exams': ExamRoutes.exams,
+  'layout.marksentry': ExamRoutes.marksEntry,
+  'layout.exam_results': ExamRoutes.results,
+  'layout.markscorrectionrequests': ExamRoutes.marksCorrections,
+  'layout.leaves': LeaveRoutes.leaves,
+  'layout.leavebalance': LeaveRoutes.balance,
+  'layout.leaverequest': LeaveRoutes.request,
+  'layout.leavesapplied': LeaveRoutes.applied,
+  'layout.homeassignments': HomeAssignmentRoutes.list,
 };
 
 /// Resolves a backend `routeState` to an app route path case-insensitively.
