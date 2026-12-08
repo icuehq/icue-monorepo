@@ -3,6 +3,7 @@ import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:gatepass/gatepass.dart';
 import 'package:get_it/get_it.dart';
+import 'package:icue_payments/icue_payments.dart';
 import 'package:impl/di/injection.config.dart';
 import 'package:injectable/injectable.dart';
 import 'package:local_storage/local_storage.dart';
@@ -18,6 +19,7 @@ final getIt = GetIt.instance;
   externalPackageModulesBefore: [
     ExternalModule(ApiClientPackageModule),
     ExternalModule(LocalStoragePackageModule),
+    ExternalModule(IcuePaymentsPackageModule),
     ExternalModule(AuthPackageModule),
     ExternalModule(StudentsPackageModule),
     ExternalModule(AnnouncementsPackageModule),

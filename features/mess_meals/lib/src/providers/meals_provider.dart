@@ -1,15 +1,15 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:icue_payments/icue_payments.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
-import 'package:mess_meals/src/models/payment_outcome.dart';
 import 'package:mess_meals/src/models/voucher_date_rules.dart';
 import 'package:mess_meals/src/models/voucher_purchase.dart';
 import 'package:mess_meals/src/models/wallet.dart';
+import 'package:mess_meals/src/services/mess_checkouts.dart';
 import 'package:mess_meals/src/services/mess_meals_service.dart';
-import 'package:mess_meals/src/services/pending_order_store.dart';
 
 /// State of the voucher purchase flow of the selected student.
 @lazySingleton
@@ -27,10 +27,6 @@ class MealsProvider extends ChangeNotifier {
   StudentMessConfig? studentConfig;
   DateTime? effectiveDate;
   List<PurchasedVoucher> purchased = <PurchasedVoucher>[];
-  MealCharges? charges;
-  bool chargesFailed = false;
-  int _chargesRequest = 0;
-  bool _chargesAreForWallet = false;
   bool loading = false;
 
   List<VoucherPurchase> history = <VoucherPurchase>[];
@@ -62,9 +58,6 @@ class MealsProvider extends ChangeNotifier {
     studentConfig = null;
     effectiveDate = null;
     purchased = <PurchasedVoucher>[];
-    charges = null;
-    chargesFailed = false;
-    _chargesRequest++;
     loading = false;
     history = <VoucherPurchase>[];
     historyHasMore = true;
@@ -88,7 +81,22 @@ class MealsProvider extends ChangeNotifier {
     loading = true;
     notifyListeners();
     // First, so a payment left unfinished earlier shows in the purchased days.
-    await unsettledOrder();
+    final s = student;
+    if (s != null) {
+      final key = 'meal-${s.id}';
+      final orderId = await _pendingOrders.read(key);
+      if (orderId != null) {
+        final status = await _guard(
+          (st) => _service.refreshOrderStatus(st, orderId),
+        );
+        final outcome = PaymentOutcome.fromStatus(status);
+        if ((outcome == PaymentOutcome.paid ||
+                outcome == PaymentOutcome.failed) &&
+            await _pendingOrders.read(key) == orderId) {
+          await _pendingOrders.clear(key);
+        }
+      }
+    }
     final results = await Future.wait([
       _guard(_service.getMealsConfig),
       _guard(_service.getEffectiveDate),
@@ -117,47 +125,6 @@ class MealsProvider extends ChangeNotifier {
     );
   }
 
-  /// The price breakdown, only if it is for this [amount] and kind of payment.
-  MealCharges? chargesFor(num amount, {bool wallet = false}) =>
-      charges?.amount == amount && _chargesAreForWallet == wallet
-      ? charges
-      : null;
-
-  /// Whether the payable total of [amount] is known, so it can be paid.
-  bool chargesReady(num amount, {bool wallet = false}) {
-    if (wallet) return chargesFor(amount, wallet: true) != null;
-    final c = config;
-    if (c == null || amount <= 0) return false;
-    return !c.convenienceFeeEnabled || chargesFor(amount) != null;
-  }
-
-  /// Asks the server for the price breakdown of [amount]; the fee is skipped
-  /// when the school does not charge one. Only the latest request counts.
-  Future<void> calculateCharges(num amount, {bool wallet = false}) async {
-    final request = ++_chargesRequest;
-    chargesFailed = false;
-    if (amount <= 0 || (!wallet && config?.convenienceFeeEnabled == false)) {
-      charges = null;
-      loading = false;
-      notifyListeners();
-      return;
-    }
-    if (chargesFor(amount, wallet: wallet) == null) charges = null;
-    loading = true;
-    notifyListeners();
-    final result = await _guard(
-      (s) => wallet
-          ? _service.calculateTopUpCharges(s, amount)
-          : _service.calculateCharges(s, amount),
-    );
-    if (request != _chargesRequest) return;
-    charges = result;
-    _chargesAreForWallet = wallet;
-    chargesFailed = chargesFor(amount, wallet: wallet) == null;
-    loading = false;
-    notifyListeners();
-  }
-
   /// The order for [selection] with validity ends worked out from the school's calendar.
   MealOrder? buildOrder(MealSelection selection) {
     final c = config;
@@ -178,133 +145,28 @@ class MealsProvider extends ChangeNotifier {
 
   static DateTime _only(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  /// Creates the order and remembers it until settled; null when the server
-  /// refused or the payable total is not known yet.
-  Future<PaymentSession?> checkOut(
-    MealSelection selection,
-    num amount, {
-    PaymentMethodCharge? selectedCharge,
-    Map<String, dynamic>? paymentMethodsFilters,
-    String? paymentMethod,
-  }) async {
-    final order = buildOrder(selection);
+  MealVoucherCheckout? voucherCheckout(MealSelection selection) {
+    final s = student;
     final c = config;
-    if (order == null || c == null || !chargesReady(amount)) return null;
-    loading = true;
-    notifyListeners();
-    final session = await _guard((s) async {
-      final session = await _service.checkOut(
-        student: s,
-        order: order,
-        amount: amount,
-        convenienceFeeEnabled: c.convenienceFeeEnabled,
-        charges: chargesFor(amount),
-        selectedCharge: selectedCharge,
-        paymentMethodsFilters: paymentMethodsFilters,
-        paymentMethod: paymentMethod,
-      );
-      if (session != null) await _pendingOrders.save(s.id, session.orderId);
-      return session;
-    });
-    loading = false;
-    notifyListeners();
-    return session;
+    final order = buildOrder(selection);
+    if (s == null || c == null || order == null) return null;
+    return MealVoucherCheckout(
+      _service,
+      s,
+      order: order,
+      amount: selection.totalFor(c.messConfig.vouchers),
+      hasFees: c.convenienceFeeEnabled,
+    );
+  }
+
+  WalletTopUpCheckout? walletCheckout(WalletTopUp topUp) {
+    final s = student;
+    if (s == null) return null;
+    return WalletTopUpCheckout(_service, s, topUp: topUp);
   }
 
   Future<List<WalletSibling>> getSiblings() async =>
       await _guard(_service.getSiblings) ?? <WalletSibling>[];
-
-  /// [checkOut] for a wallet top-up.
-  Future<PaymentSession?> walletTopUp(
-    WalletTopUp topUp, {
-    required String paymentMethod,
-    Map<String, dynamic>? paymentMethodsFilters,
-  }) async {
-    final charges = chargesFor(topUp.total, wallet: true);
-    if (charges == null) return null;
-    loading = true;
-    notifyListeners();
-    final session = await _guard((s) async {
-      final session = await _service.walletTopUp(
-        student: s,
-        topUp: topUp,
-        charge:
-            charges.chargeForMethod(paymentMethod) ?? charges.asMethodCharge(),
-        paymentMethod: paymentMethod,
-        paymentMethodsFilters: paymentMethodsFilters,
-      );
-      if (session != null) {
-        await _pendingOrders.save(_orderKey(s, true), session.orderId);
-      }
-      return session;
-    });
-    loading = false;
-    notifyListeners();
-    return session;
-  }
-
-  /// Top-ups are remembered apart from voucher orders, under the negated id.
-  // ponytail: kept per selected child; key by parent if switching children
-  // before a top-up settles turns out to matter.
-  static int _orderKey(ParentStudent s, bool wallet) => wallet ? -s.id : s.id;
-
-  /// Asks the server where [orderId] stands, asking again after each of
-  /// [retryAfter] while it is unsettled. A settled order is forgotten.
-  Future<PaymentOutcome> verifyOrder(
-    String orderId,
-    ParentStudent student, {
-    List<Duration> retryAfter = const <Duration>[],
-    bool wallet = false,
-  }) async {
-    var outcome = await _orderOutcome(orderId, student, wallet);
-    for (final delay in retryAfter) {
-      if (_isSettled(outcome)) break;
-      await Future<void>.delayed(delay);
-      outcome = await _orderOutcome(orderId, student, wallet);
-    }
-    final key = _orderKey(student, wallet);
-    if (_isSettled(outcome) && await _pendingOrders.read(key) == orderId) {
-      await _pendingOrders.clear(key);
-    }
-    return outcome;
-  }
-
-  /// The selected student's remembered order, freshly verified; null if none.
-  Future<({String orderId, PaymentOutcome outcome})?> unsettledOrder({
-    bool wallet = false,
-  }) async {
-    final s = student;
-    if (s == null) return null;
-    final orderId = await _pendingOrders.read(_orderKey(s, wallet));
-    if (orderId == null) return null;
-    return (
-      orderId: orderId,
-      outcome: await verifyOrder(orderId, s, wallet: wallet),
-    );
-  }
-
-  /// Drops the remembered order of [student]: its gateway never opened.
-  Future<void> forgetOrder(ParentStudent student, {bool wallet = false}) =>
-      _pendingOrders.clear(_orderKey(student, wallet));
-
-  static bool _isSettled(PaymentOutcome outcome) =>
-      outcome == PaymentOutcome.paid || outcome == PaymentOutcome.failed;
-
-  Future<PaymentOutcome> _orderOutcome(
-    String orderId,
-    ParentStudent student,
-    bool wallet,
-  ) async {
-    try {
-      return PaymentOutcome.fromStatus(
-        wallet
-            ? await _service.refreshTopUpStatus(student, orderId)
-            : await _service.refreshOrderStatus(student, orderId),
-      );
-    } on ApiException {
-      return PaymentOutcome.pending; // ApiClient showed the message.
-    }
-  }
 
   Future<void> loadHistory() async {
     history = <VoucherPurchase>[];

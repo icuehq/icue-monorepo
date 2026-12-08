@@ -1,5 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
+import 'package:icue_payments/icue_payments.dart';
 import 'package:injectable/injectable.dart';
 import 'package:intl/intl.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
@@ -88,12 +89,12 @@ class MessMealsService {
         .toList();
   }
 
-  Future<MealCharges?> calculateCharges(ParentStudent s, num amount) async {
+  Future<PaymentCharges?> calculateCharges(ParentStudent s, num amount) async {
     final body = await _post('/v2.0/calcMealVoucherCharges', <String, dynamic>{
       ..._scope(s),
       'Amount': amount,
     });
-    return body == null ? null : MealCharges.fromJson(body);
+    return body == null ? null : PaymentCharges.fromJson(body);
   }
 
   /// Creates the order and the gateway session. [charges] is null when the
@@ -103,7 +104,7 @@ class MessMealsService {
     required MealOrder order,
     required num amount,
     required bool convenienceFeeEnabled,
-    required MealCharges? charges,
+    required PaymentCharges? charges,
     PaymentMethodCharge? selectedCharge,
     Map<String, dynamic>? paymentMethodsFilters,
     String? paymentMethod,
@@ -191,7 +192,7 @@ class MessMealsService {
         .toList();
   }
 
-  Future<MealCharges?> calculateTopUpCharges(
+  Future<PaymentCharges?> calculateTopUpCharges(
     ParentStudent s,
     num amount,
   ) async {
@@ -203,7 +204,7 @@ class MessMealsService {
     // Only the per-method figures come back, so the amount is filled in.
     return body == null
         ? null
-        : MealCharges.fromJson(<String, dynamic>{
+        : PaymentCharges.fromJson(<String, dynamic>{
             'Amount': amount,
             'TotalAmt': amount,
             ...body,

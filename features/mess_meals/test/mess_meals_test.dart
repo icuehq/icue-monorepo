@@ -1,10 +1,10 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icue_payments/icue_payments.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
 import 'package:mess_meals/src/models/voucher_date_rules.dart';
-import 'package:mess_meals/src/models/voucher_purchase.dart';
 import 'package:mess_meals/src/models/wallet.dart';
 import 'package:mess_meals/src/services/mess_meals_service.dart';
 
@@ -257,7 +257,7 @@ void main() {
           order: const MealOrder(daysEligible: [], datesApplied: []),
           amount: 100,
           convenienceFeeEnabled: true,
-          charges: const MealCharges(
+          charges: const PaymentCharges(
             amount: 100,
             convenienceFee: 3,
             showConvenienceFee: true,
@@ -396,7 +396,7 @@ void main() {
   });
 
   test('MealCharges parses PymntMethods and resolves chargeForMethod', () {
-    final charges = MealCharges.fromJson(const <String, dynamic>{
+    final charges = PaymentCharges.fromJson(const <String, dynamic>{
       'err': false,
       'message': 'Charges Details',
       'Amount': 450,
