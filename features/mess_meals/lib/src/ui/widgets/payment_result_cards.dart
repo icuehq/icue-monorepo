@@ -112,6 +112,7 @@ class PaymentSuccessCard extends StatelessWidget {
     required this.student,
     required this.onViewVouchers,
     required this.onClose,
+    this.message,
     super.key,
   });
 
@@ -120,7 +121,12 @@ class PaymentSuccessCard extends StatelessWidget {
   final PaymentOption paymentOption;
   final DateTime timestamp;
   final ParentStudent? student;
-  final VoidCallback onViewVouchers;
+
+  /// Replaces the vouchers text for other kinds of payment.
+  final String? message;
+
+  /// Null hides the button.
+  final VoidCallback? onViewVouchers;
   final VoidCallback onClose;
 
   @override
@@ -175,7 +181,7 @@ class PaymentSuccessCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                l10n.vouchersActivated,
+                message ?? l10n.vouchersActivated,
                 textAlign: TextAlign.center,
                 style: textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -389,26 +395,27 @@ class PaymentSuccessCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 28),
-        FilledButton.icon(
-          onPressed: onViewVouchers,
-          style: FilledButton.styleFrom(
-            minimumSize: Size.fromHeight(isCompact ? 46 : 50),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+        if (onViewVouchers != null)
+          FilledButton.icon(
+            onPressed: onViewVouchers,
+            style: FilledButton.styleFrom(
+              minimumSize: Size.fromHeight(isCompact ? 46 : 50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
-          ),
-          icon: const Icon(Icons.restaurant_menu_rounded),
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              l10n.viewMyMealPasses,
-              style: TextStyle(
-                fontSize: isCompact ? 14 : 16,
-                fontWeight: FontWeight.bold,
+            icon: const Icon(Icons.restaurant_menu_rounded),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                l10n.viewMyMealPasses,
+                style: TextStyle(
+                  fontSize: isCompact ? 14 : 16,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
-        ),
         const SizedBox(height: 12),
         OutlinedButton(
           onPressed: onClose,

@@ -39,6 +39,14 @@ class _Service extends Fake implements MessMealsService {
   @override
   Future<MealCharges?> calculateCharges(ParentStudent s, num amount) =>
       charges[amount]!;
+
+  @override
+  Future<MealCharges?> calculateTopUpCharges(ParentStudent s, num amount) =>
+      charges[amount]!;
+
+  @override
+  Future<String?> refreshTopUpStatus(ParentStudent s, String orderId) async =>
+      statuses[statusCalls++];
 }
 
 const _config = MealsConfig(
@@ -141,5 +149,23 @@ void main() {
     await provider.calculateCharges(100);
     expect(provider.chargesFailed, isTrue);
     expect(provider.chargesReady(100), isFalse);
+  });
+
+  test('voucher fees are never used for a top-up', () async {
+    provider.config = _config;
+    service.charges[100] = Future.value(_charges(100));
+    await provider.calculateCharges(100);
+    expect(provider.chargesReady(100, wallet: true), isFalse);
+    await provider.calculateCharges(100, wallet: true);
+    expect(provider.chargesReady(100, wallet: true), isTrue);
+    expect(provider.chargesFor(100), isNull);
+  });
+
+  test('a top-up order is remembered apart from voucher orders', () async {
+    store.orders[-4] = 'w1';
+    service.statuses.add('PAID');
+    final earlier = await provider.unsettledOrder(wallet: true);
+    expect(earlier?.orderId, 'w1');
+    expect(store.orders, {4: 'o1'});
   });
 }

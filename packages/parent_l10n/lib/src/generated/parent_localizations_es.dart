@@ -1125,4 +1125,24 @@ class ParentLocalizationsEs extends ParentLocalizations {
 
   @override
   String get startNewPayment => 'Iniciar nuevo pago';
+
+  @override
+  String get rechargeWallet => 'Recargar monedero';
+
+  @override
+  String get rechargeAmount => 'Importe';
+
+  @override
+  String get totalRechargeAmount => 'Importe total de recarga';
+
+  @override
+  String get noStudentsFound => 'No se encontraron estudiantes.';
+
+  @override
+  String get walletRecharged => 'Su monedero se ha recargado.';
+
+  @override
+  String earlierTopUpPaid(String orderId) {
+    return 'El pedido $orderId se pagó correctamente. Revise el monedero antes de volver a pagar.';
+  }
 }

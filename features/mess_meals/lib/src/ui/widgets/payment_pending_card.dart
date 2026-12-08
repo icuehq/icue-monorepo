@@ -14,7 +14,9 @@ class PaymentPendingCard extends StatelessWidget {
 
   final String? orderId;
   final VoidCallback onCheckStatus;
-  final VoidCallback onViewHistory;
+
+  /// Null when there is no history to show.
+  final VoidCallback? onViewHistory;
   final VoidCallback onClose;
 
   @override
@@ -51,10 +53,11 @@ class PaymentPendingCard extends StatelessWidget {
           label: Text(l10n.checkPaymentStatus),
         ),
         const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: onViewHistory,
-          child: Text(l10n.vouchersHistory),
-        ),
+        if (onViewHistory != null)
+          OutlinedButton(
+            onPressed: onViewHistory,
+            child: Text(l10n.vouchersHistory),
+          ),
         const SizedBox(height: 8),
         TextButton(onPressed: onClose, child: Text(l10n.cancelAndReturn)),
       ],

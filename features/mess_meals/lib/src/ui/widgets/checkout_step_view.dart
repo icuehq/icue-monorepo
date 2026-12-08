@@ -2,9 +2,11 @@ import 'package:auth/auth.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/voucher_purchase.dart';
+import 'package:mess_meals/src/models/wallet.dart';
 import 'package:mess_meals/src/ui/widgets/checkout_summary_card.dart';
 import 'package:mess_meals/src/ui/widgets/payment_method_selector.dart';
 import 'package:mess_meals/src/ui/widgets/payment_step_indicator.dart';
+import 'package:mess_meals/src/ui/widgets/wallet_summary_card.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 
 /// Step 1 of checkout: step indicator, expandable summary, payment methods,
@@ -22,10 +24,14 @@ class CheckoutStepView extends StatelessWidget {
     required this.student,
     required this.onSelectOption,
     required this.onProceed,
+    this.topUp,
     super.key,
   });
 
   final num baseAmount;
+
+  /// Set for a wallet top-up, which has no vouchers to list.
+  final WalletTopUp? topUp;
   final MealOrder? order;
   final Map<String, List<DateTime>>? selectedVouchers;
   final PaymentOption selectedOption;
@@ -75,19 +81,26 @@ class CheckoutStepView extends StatelessWidget {
                 labels: [l10n.reviewAndPay, l10n.receiptStep],
               ),
               SizedBox(height: isCompact ? 12 : 16),
-              CheckoutSummaryCard(
-                baseVoucherAmount: baseVoucherAmount,
-                convenienceFee: convFee,
-                showConvenienceFee: showConvFee,
-                feeKnown: chargesReady,
-                effectivePayableAmount: effectivePayable,
-                selectedOptionTitle: selectedOption.localizedTitle(l10n),
-                daysEligible: order?.daysEligible ?? const <DaysEligible>[],
-                datesApplied:
-                    order?.datesApplied ?? const <Map<String, dynamic>>[],
-                selectedVouchers: selectedVouchers,
-                student: student,
-              ),
+              if (topUp case final topUp?)
+                WalletSummaryCard(
+                  topUp: topUp,
+                  convenienceFee: showConvFee ? convFee : 0,
+                  total: effectivePayable,
+                )
+              else
+                CheckoutSummaryCard(
+                  baseVoucherAmount: baseVoucherAmount,
+                  convenienceFee: convFee,
+                  showConvenienceFee: showConvFee,
+                  feeKnown: chargesReady,
+                  effectivePayableAmount: effectivePayable,
+                  selectedOptionTitle: selectedOption.localizedTitle(l10n),
+                  daysEligible: order?.daysEligible ?? const <DaysEligible>[],
+                  datesApplied:
+                      order?.datesApplied ?? const <Map<String, dynamic>>[],
+                  selectedVouchers: selectedVouchers,
+                  student: student,
+                ),
               SizedBox(height: isCompact ? 16 : 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -1116,4 +1116,24 @@ class ParentLocalizationsEn extends ParentLocalizations {
 
   @override
   String get startNewPayment => 'Start New Payment';
+
+  @override
+  String get rechargeWallet => 'Recharge Wallet';
+
+  @override
+  String get rechargeAmount => 'Amount';
+
+  @override
+  String get totalRechargeAmount => 'Total Recharge Amount';
+
+  @override
+  String get noStudentsFound => 'No students found.';
+
+  @override
+  String get walletRecharged => 'Your wallet has been recharged.';
+
+  @override
+  String earlierTopUpPaid(String orderId) {
+    return 'Order $orderId was paid successfully. Check the wallet before paying again.';
+  }
 }

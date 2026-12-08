@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
 import 'package:mess_meals/src/models/voucher_purchase.dart';
+import 'package:mess_meals/src/models/wallet.dart';
 
 /// Page of past purchases with whether the server may have more.
 class VoucherPurchasePage {
@@ -181,5 +182,66 @@ class MessMealsService {
     return (body?['DatesAppl'] as List<dynamic>?)
         ?.map((e) => VoucherDay.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<List<WalletSibling>?> getSiblings(ParentStudent s) async {
+    final body = await _post('/v2.0/getSiblings', _scope(s));
+    return (body?['data'] as List<dynamic>?)
+        ?.map((e) => WalletSibling.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<MealCharges?> calculateTopUpCharges(
+    ParentStudent s,
+    num amount,
+  ) async {
+    final body = await _post('/v2.0/calcChargesByAmt', <String, dynamic>{
+      ..._scope(s),
+      'Amount': amount,
+      'ConvType': 'WALLET_TOPUP',
+    });
+    // Only the per-method figures come back, so the amount is filled in.
+    return body == null
+        ? null
+        : MealCharges.fromJson(<String, dynamic>{
+            'Amount': amount,
+            'TotalAmt': amount,
+            ...body,
+          });
+  }
+
+  Future<PaymentSession?> walletTopUp({
+    required ParentStudent student,
+    required WalletTopUp topUp,
+    required PaymentMethodCharge charge,
+    required String paymentMethod,
+    Map<String, dynamic>? paymentMethodsFilters,
+  }) async {
+    final body = await _post('/v2.0/walletTopUp', <String, dynamic>{
+      ..._scope(student),
+      'EnabledConvenienceFee': true,
+      'PymntMethod': paymentMethod,
+      ...charge.toCheckoutJson(),
+      'OrderAmount': charge.total,
+      'Students': [
+        for (final entry in topUp.amounts.entries)
+          <String, dynamic>{...entry.key.toJson(), 'Amount': entry.value},
+      ],
+      'PaymentMethodsFilters': ?paymentMethodsFilters,
+    });
+    if (body == null) return null;
+    final orderId = body['OrderId'] ?? body['order_id'];
+    final sessionId = body['paymentSessionId'];
+    // Without the order id the payment could neither start nor be confirmed.
+    if (orderId == null || sessionId == null) return null;
+    return PaymentSession(orderId: '$orderId', sessionId: '$sessionId');
+  }
+
+  Future<String?> refreshTopUpStatus(ParentStudent s, String orderId) async {
+    final body = await _post('/v2.0/walletTopUpStatus', <String, dynamic>{
+      ..._scope(s),
+      'order_id': orderId,
+    });
+    return body?['Status']?.toString();
   }
 }

@@ -558,5 +558,18 @@
       }
     }
   },
-  "startNewPayment": "Start New Payment"
+  "startNewPayment": "Start New Payment",
+  "rechargeWallet": "Recharge Wallet",
+  "rechargeAmount": "Amount",
+  "totalRechargeAmount": "Total Recharge Amount",
+  "noStudentsFound": "No students found.",
+  "walletRecharged": "Your wallet has been recharged.",
+  "earlierTopUpPaid": "Order {orderId} was paid successfully. Check the wallet before paying again.",
+  "@earlierTopUpPaid": {
+    "placeholders": {
+      "orderId": {
+        "type": "String"
+      }
+    }
+  }
 }

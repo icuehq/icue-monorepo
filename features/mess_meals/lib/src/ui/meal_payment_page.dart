@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/payment_outcome.dart';
 import 'package:mess_meals/src/models/voucher_purchase.dart';
+import 'package:mess_meals/src/models/wallet.dart';
 import 'package:mess_meals/src/providers/meals_provider.dart';
 import 'package:mess_meals/src/ui/routing/mess_meals_router.dart';
 import 'package:mess_meals/src/ui/widgets/checkout_step_view.dart';
@@ -25,20 +26,22 @@ import 'package:mess_meals/src/ui/widgets/earlier_payment_dialog.dart';
 import 'package:mess_meals/src/ui/widgets/payment_method_selector.dart';
 import 'package:mess_meals/src/ui/widgets/payment_pending_card.dart';
 import 'package:mess_meals/src/ui/widgets/payment_result_cards.dart';
+import 'package:mess_meals/src/ui/widgets/payment_status_switcher.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:provider/provider.dart';
 
 enum _PaymentStatus { selectOption, loading, success, failure, pending }
 
-/// 2-step mess voucher checkout: select payment method, launch Cashfree, verify
+/// 2-step checkout of meal vouchers or a wallet top-up: select payment method, launch Cashfree, verify
 /// status on the server, and show the receipt, pending state or recovery
 /// options. The server decides the outcome, never the gateway callback.
 class MealPaymentPage extends StatefulWidget {
-  const MealPaymentPage({this.selection, this.session, super.key})
-    : assert(selection != null || session != null);
+  const MealPaymentPage({this.selection, this.session, this.topUp, super.key})
+    : assert(selection != null || session != null || topUp != null);
 
   final MealSelection? selection;
   final PaymentSession? session;
+  final WalletTopUp? topUp;
 
   @override
   State<MealPaymentPage> createState() => _MealPaymentPageState();
@@ -74,6 +77,8 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
   MealOrder? _order;
   num _baseAmount = 0;
 
+  bool get _wallet => widget.topUp != null;
+
   @override
   void initState() {
     super.initState();
@@ -93,8 +98,12 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
           _baseAmount = selection.totalFor(vouchers);
         });
       }
-      if (_baseAmount > 0 &&
-          (meals.charges == null || meals.charges!.amount != _baseAmount)) {
+      final topUp = widget.topUp;
+      if (topUp != null) {
+        setState(() => _baseAmount = topUp.total);
+        // Fees are never reused here: the same total can be for new students.
+        meals.calculateCharges(_baseAmount, wallet: true);
+      } else if (_baseAmount > 0 && meals.chargesFor(_baseAmount) == null) {
         meals.calculateCharges(_baseAmount);
       }
     });
@@ -162,6 +171,7 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
       orderId,
       student,
       retryAfter: _gatewaySucceeded ? _settleDelays : const <Duration>[],
+      wallet: _wallet,
     );
     if (!mounted) return;
     switch (outcome) {
@@ -223,6 +233,7 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
       final outcome = await _meals.verifyOrder(
         retried,
         _orderStudent ?? student,
+        wallet: _wallet,
       );
       if (!mounted) return;
       switch (outcome) {
@@ -245,21 +256,28 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
 
     if (_activeOrderId == null || _activeSessionId == null) {
       final selection = widget.selection;
-      if (selection == null || _baseAmount <= 0) {
+      final topUp = widget.topUp;
+      if ((selection == null && topUp == null) || _baseAmount <= 0) {
         _showFailure(l10n.missingOrderDetails);
         return;
       }
       if (!await _mayStartNewOrder()) return;
       if (!mounted) return;
-      final session = await _meals.checkOut(
-        selection,
-        _baseAmount,
-        paymentMethodsFilters: _selectedOption.paymentMethodsFilters,
-        selectedCharge: _meals
-            .chargesFor(_baseAmount)
-            ?.chargeForMethod(_selectedOption.code),
-        paymentMethod: _selectedOption.code,
-      );
+      final session = topUp != null
+          ? await _meals.walletTopUp(
+              topUp,
+              paymentMethodsFilters: _selectedOption.paymentMethodsFilters,
+              paymentMethod: _selectedOption.code,
+            )
+          : await _meals.checkOut(
+              selection!,
+              _baseAmount,
+              paymentMethodsFilters: _selectedOption.paymentMethodsFilters,
+              selectedCharge: _meals
+                  .chargesFor(_baseAmount)
+                  ?.chargeForMethod(_selectedOption.code),
+              paymentMethod: _selectedOption.code,
+            );
       if (!mounted) return;
       if (session == null) {
         _showFailure(l10n.unableToCreateOrder);
@@ -275,7 +293,7 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
   /// Guards against paying twice when an earlier order is not known to be
   /// dead. False when this payment must not go on.
   Future<bool> _mayStartNewOrder() async {
-    final earlier = await _meals.unsettledOrder();
+    final earlier = await _meals.unsettledOrder(wallet: _wallet);
     if (!mounted) return false;
     if (earlier == null || earlier.outcome == PaymentOutcome.failed) {
       return true;
@@ -293,6 +311,7 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
       context,
       orderId: earlier.orderId,
       wasPaid: earlier.outcome == PaymentOutcome.paid,
+      wallet: _wallet,
     );
     if (!confirmed && mounted) {
       setState(() => _status = _PaymentStatus.selectOption);
@@ -343,7 +362,9 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
   /// The gateway never opened, so nothing can have been paid on this order.
   void _abandonOrder(String message) {
     final student = _orderStudent;
-    if (student != null) unawaited(_meals.forgetOrder(student));
+    if (student != null) {
+      unawaited(_meals.forgetOrder(student, wallet: _wallet));
+    }
     _activeOrderId = null;
     _activeSessionId = null;
     _showFailure(message);
@@ -352,13 +373,13 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
   /// Leaving an order behind is safe: the provider remembers it and warns
   /// before another one is created.
   void _dropOrder() {
-    if (widget.selection == null) return;
+    if (widget.session != null) return;
     _activeOrderId = null;
     _activeSessionId = null;
   }
 
   num _effectiveAmount(MealsProvider meals) {
-    final charges = meals.chargesFor(_baseAmount);
+    final charges = meals.chargesFor(_baseAmount, wallet: _wallet);
     final selectedCharge = charges?.chargeForMethod(_selectedOption.code);
     return selectedCharge?.total ?? charges?.total ?? _baseAmount;
   }
@@ -377,10 +398,12 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
         order: _order,
         selectedVouchers: widget.selection?.datesByVoucher,
         selectedOption: _selectedOption,
-        charges: meals.chargesFor(_baseAmount),
-        chargesReady: meals.chargesReady(_baseAmount),
+        topUp: widget.topUp,
+        charges: meals.chargesFor(_baseAmount, wallet: _wallet),
+        chargesReady: meals.chargesReady(_baseAmount, wallet: _wallet),
         chargesFailed: meals.chargesFailed,
-        onRetryCharges: () => meals.calculateCharges(_baseAmount),
+        onRetryCharges: () =>
+            meals.calculateCharges(_baseAmount, wallet: _wallet),
         student: student,
         onSelectOption: (option) {
           HapticFeedback.selectionClick();
@@ -409,7 +432,9 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
         key: const ValueKey('pending'),
         orderId: _displayOrderId,
         onCheckStatus: () => _resolve(_displayOrderId!),
-        onViewHistory: () => context.go(MessMealsRoutes.historyPath),
+        onViewHistory: _wallet
+            ? null
+            : () => context.go(MessMealsRoutes.historyPath),
         onClose: () => context.pop(false),
       ),
       _PaymentStatus.success => Stack(
@@ -421,8 +446,12 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
             amount: _effectiveAmount(meals),
             paymentOption: _selectedOption,
             timestamp: _paymentSuccessTimestamp ?? DateTime.now(),
-            student: student,
-            onViewVouchers: () => context.go(MessMealsRoutes.hubPath),
+            // A top-up can cover several children, so none is named.
+            student: _wallet ? null : student,
+            message: _wallet ? l10n.walletRecharged : null,
+            onViewVouchers: _wallet
+                ? null
+                : () => context.go(MessMealsRoutes.hubPath),
             onClose: () => context.go('/'),
           ),
           ConfettiWidget(
@@ -463,24 +492,7 @@ class _MealPaymentPageState extends State<MealPaymentPage> {
           automaticallyImplyLeading: isSelectStep,
           bottom: IcueContextBar(label: student?.name),
         ),
-        body: IcueSheetBody(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 320),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.04),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            ),
-            child: body,
-          ),
-        ),
+        body: IcueSheetBody(child: PaymentStatusSwitcher(child: body)),
       ),
     );
   }

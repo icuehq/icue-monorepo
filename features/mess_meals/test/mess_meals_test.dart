@@ -5,6 +5,7 @@ import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
 import 'package:mess_meals/src/models/voucher_date_rules.dart';
 import 'package:mess_meals/src/models/voucher_purchase.dart';
+import 'package:mess_meals/src/models/wallet.dart';
 import 'package:mess_meals/src/services/mess_meals_service.dart';
 
 MessConfig _config({
@@ -471,5 +472,98 @@ void main() {
     expect(upi!.convenienceFee, 0);
     expect(upi.total, 450);
     expect(upi.showConvenienceFee, isFalse);
+  });
+
+  group('wallet top-up', () {
+    const sibling = WalletSibling(
+      id: 4,
+      uid: 'u',
+      name: 'Asha',
+      standard: 'class 1',
+      section: 'A',
+      academicYear: '2025-2026',
+      primaryContact: 9876543210,
+      secondaryContact: 9876543211,
+      admissionNumber: 'A1',
+    );
+    const charge = PaymentMethodCharge(
+      amount: 200,
+      showConvenienceFee: true,
+      vendorAmount: 200,
+      convenienceFee: 15,
+      total: 215,
+      paymentMethod: 'UPI',
+    );
+
+    Future<PaymentSession?> topUp(_FakeApiClient api) =>
+        MessMealsService(api).walletTopUp(
+          student: _student(),
+          topUp: const WalletTopUp({sibling: 200}),
+          charge: charge,
+          paymentMethod: 'UPI',
+        );
+
+    test('parses siblings from /v2.0/getSiblings', () async {
+      final api = _FakeApiClient()
+        ..body = {
+          'err': false,
+          'message': 'Siblings Data Found',
+          'data': [
+            {
+              'Id': 39240,
+              'UID': 'stu_d8as4d2mklgeqn1xe',
+              'Name': 'Bhuvana R3',
+              'Standard': 'class 1',
+              'Section': 'A',
+              'AcademicYear': '2023-2024',
+              'PrimaryContact': 9876543210,
+              'SecondaryContact': 9876543211,
+              'AdmissionNumber': '13SADAS',
+            },
+          ],
+        };
+      final siblings = await MessMealsService(api).getSiblings(_student());
+      expect(api.lastPath, '/v2.0/getSiblings');
+      expect(siblings, hasLength(1));
+      final s = siblings!.single;
+      expect(s.id, 39240);
+      expect(s.uid, 'stu_d8as4d2mklgeqn1xe');
+      expect(s.name, 'Bhuvana R3');
+      expect(s.standard, 'class 1');
+      expect(s.section, 'A');
+      expect(s.classSection, 'class 1 - A');
+      expect(s.academicYear, '2023-2024');
+      expect(s.primaryContact, 9876543210);
+      expect(s.secondaryContact, 9876543211);
+      expect(s.admissionNumber, '13SADAS');
+    });
+
+    test('sends the siblings back with their amounts', () async {
+      final api = _FakeApiClient()
+        ..body = {'OrderId': 'o1', 'paymentSessionId': 's1'};
+      expect((await topUp(api))!.orderId, 'o1');
+      expect(api.lastPath, '/v2.0/walletTopUp');
+      expect(api.lastData, containsPair('OrderAmount', 215));
+      expect(api.lastData, containsPair('ConvenienceFee', 15));
+      expect(api.lastData!['Students'], [
+        {
+          'Id': 4,
+          'UID': 'u',
+          'Name': 'Asha',
+          'Standard': 'class 1',
+          'Section': 'A',
+          'AcademicYear': '2025-2026',
+          'PrimaryContact': 9876543210,
+          'SecondaryContact': 9876543211,
+          'AdmissionNumber': 'A1',
+          'Amount': 200,
+        },
+      ]);
+    });
+
+    test('does not start a payment without an order id', () async {
+      final api = _FakeApiClient()..body = {'paymentSessionId': 's1'};
+      expect(await topUp(api), isNull);
+    });
   });
 }

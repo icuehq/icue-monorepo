@@ -1,11 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/voucher_purchase.dart';
+import 'package:mess_meals/src/models/wallet.dart';
 import 'package:mess_meals/src/ui/meal_menu_page.dart';
 import 'package:mess_meals/src/ui/meal_payment_page.dart';
 import 'package:mess_meals/src/ui/meal_purchase_summary_page.dart';
 import 'package:mess_meals/src/ui/meal_vouchers_history_page.dart';
 import 'package:mess_meals/src/ui/purchase_options_page.dart';
+import 'package:mess_meals/src/ui/recharge_wallet_page.dart';
 import 'package:mess_meals/src/ui/select_meal_vouchers_page.dart';
 import 'package:mess_meals/src/ui/student_mess_details_page.dart';
 
@@ -19,6 +21,8 @@ class MessMealsRoutes {
   /// Children of [hub].
   static const String mealMenu = 'layout.mealmenu';
   static const String instantPurchase = 'layout.instantmealpurchase';
+  static const String rechargeWallet = 'layout.rechargewallet';
+  static const String rechargeWalletPath = '$hubPath/$rechargeWallet';
   static const String _purchase =
       '/layout.messmeals/layout.instantmealpurchase';
 
@@ -44,6 +48,11 @@ List<RouteBase> messMealsHubRoutes() => [
     name: 'meal-menu-page',
     path: MessMealsRoutes.mealMenu,
     builder: (_, _) => const MealMenuPage(),
+  ),
+  GoRoute(
+    name: 'recharge-wallet-page',
+    path: MessMealsRoutes.rechargeWallet,
+    builder: (_, _) => const RechargeWalletPage(),
   ),
   GoRoute(
     name: 'instant-meal-purchase-page',
@@ -75,9 +84,13 @@ List<RouteBase> messMealsHubRoutes() => [
           GoRoute(
             name: 'Meal Payment',
             path: MessMealsRoutes.payment,
-            builder: (_, state) => state.extra is MealSelection
-                ? MealPaymentPage(selection: state.extra! as MealSelection)
-                : MealPaymentPage(session: state.extra! as PaymentSession),
+            builder: (_, state) => switch (state.extra) {
+              final MealSelection selection => MealPaymentPage(
+                selection: selection,
+              ),
+              final WalletTopUp topUp => MealPaymentPage(topUp: topUp),
+              final extra => MealPaymentPage(session: extra! as PaymentSession),
+            },
           ),
         ],
       ),

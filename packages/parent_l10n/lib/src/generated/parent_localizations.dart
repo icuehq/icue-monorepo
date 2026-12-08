@@ -2041,6 +2041,42 @@ abstract class ParentLocalizations {
   /// In en, this message translates to:
   /// **'Start New Payment'**
   String get startNewPayment;
+
+  /// No description provided for @rechargeWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharge Wallet'**
+  String get rechargeWallet;
+
+  /// No description provided for @rechargeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get rechargeAmount;
+
+  /// No description provided for @totalRechargeAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Recharge Amount'**
+  String get totalRechargeAmount;
+
+  /// No description provided for @noStudentsFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No students found.'**
+  String get noStudentsFound;
+
+  /// No description provided for @walletRecharged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your wallet has been recharged.'**
+  String get walletRecharged;
+
+  /// No description provided for @earlierTopUpPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Order {orderId} was paid successfully. Check the wallet before paying again.'**
+  String earlierTopUpPaid(String orderId);
 }
 
 class _ParentLocalizationsDelegate

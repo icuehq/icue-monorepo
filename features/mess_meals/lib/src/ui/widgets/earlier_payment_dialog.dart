@@ -7,6 +7,7 @@ Future<bool> confirmNewPayment(
   BuildContext context, {
   required String orderId,
   required bool wasPaid,
+  bool wallet = false,
 }) async {
   final l10n = ParentLocalizations.of(context);
   void close(bool result) =>
@@ -15,7 +16,9 @@ Future<bool> confirmNewPayment(
     context,
     title: l10n.earlierPaymentTitle,
     description: wasPaid
-        ? l10n.earlierPaymentPaid(orderId)
+        ? wallet
+              ? l10n.earlierTopUpPaid(orderId)
+              : l10n.earlierPaymentPaid(orderId)
         : l10n.earlierPaymentUnfinished(orderId),
     size: IcueDialogSize.small,
     dismissible: false,
