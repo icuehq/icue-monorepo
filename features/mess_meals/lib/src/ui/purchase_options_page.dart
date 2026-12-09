@@ -43,7 +43,7 @@ class PurchaseOptionsPage extends StatelessWidget {
             _OptionCard(
               icon: Icons.account_balance_wallet_outlined,
               label: l10n.rechargeWallet,
-              onTap: () => context.push(MessMealsRoutes.rechargeWalletPath),
+              onTap: () => context.push(MessMealsRoutes.walletPath),
             ),
             const SizedBox(height: 24),
             Text(

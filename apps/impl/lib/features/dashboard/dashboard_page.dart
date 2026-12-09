@@ -1,5 +1,4 @@
 import 'package:app_settings/app_settings.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -8,23 +7,10 @@ import 'package:icue_ui/icue_ui.dart';
 import 'package:impl/features/dashboard/role_action_grid.dart';
 import 'package:impl/routing/app_routes.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mess_meals/mess_meals.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:parent_transport/parent_transport.dart';
 import 'package:provider/provider.dart';
 import 'package:students/students.dart';
-
-/// Test entry to wallet recharge, debug builds only, until the server sends a
-/// wallet action.
-const _testWalletAction = ParentRoleAction(
-  id: -1,
-  name: 'Recharge Wallet',
-  routeState: '${MessMealsRoutes.hub}/${MessMealsRoutes.rechargeWallet}',
-  icon: '',
-  tabOrder: 999,
-  displayName: 'Recharge Wallet',
-  colors: ['0xFFE0F2F1'],
-);
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -72,10 +58,7 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   Widget build(BuildContext context) {
     final students = context.watch<ParentStudentsProvider>();
-    final items = [
-      ...students.roleActions.where((e) => e.isVisible),
-      if (kDebugMode) _testWalletAction,
-    ];
+    final items = students.roleActions.where((e) => e.isVisible).toList();
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.primary,
       appBar: AppBar(
@@ -98,12 +81,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 child: Column(
                   children: [
                     const StudentHomeCard(),
-                    RoleActionGrid(
-                      items: items,
-                      iconAssetFor: (item) => item.id == _testWalletAction.id
-                          ? 'packages/mess_meals/assets/meal-purchase.svg'
-                          : null,
-                    ),
+                    RoleActionGrid(items: items),
                   ],
                 ),
               ),

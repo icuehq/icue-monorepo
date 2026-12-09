@@ -60,6 +60,7 @@ GoRouter createRouter({
         ...parentTransportRoutes(),
         ...safeHandsRoutes(),
         ...complaintRoutes(),
+        ...messMealsWalletRoutes(),
         GoRoute(
           name: 'school-connect-page',
           path: SchoolConnectRoutes.hub,

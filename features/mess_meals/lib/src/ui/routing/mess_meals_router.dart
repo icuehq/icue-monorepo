@@ -22,11 +22,13 @@ class MessMealsRoutes {
   static const String hub = 'layout.messmeals';
   static const String hubPath = '/layout.messmeals';
 
+  /// Wallet recharge: a menu of its own on the home screen (child of `/`).
+  static const String wallet = 'layout.wallet';
+  static const String walletPath = '/layout.wallet';
+
   /// Children of [hub].
   static const String mealMenu = 'layout.mealmenu';
   static const String instantPurchase = 'layout.instantmealpurchase';
-  static const String rechargeWallet = 'layout.rechargewallet';
-  static const String rechargeWalletPath = '$hubPath/$rechargeWallet';
   static const String _purchase =
       '/layout.messmeals/layout.instantmealpurchase';
 
@@ -43,6 +45,15 @@ class MessMealsRoutes {
   static const String paymentPath = '$optionsPath/$payment';
 }
 
+/// Mount as a child of `/`, next to the home menu actions.
+List<RouteBase> messMealsWalletRoutes() => [
+  GoRoute(
+    name: 'recharge-wallet-page',
+    path: MessMealsRoutes.wallet,
+    builder: (_, _) => const RechargeWalletPage(),
+  ),
+];
+
 /// Mount as children of the Mess & Meals hub route. [MealSelection] or
 /// [WalletTopUp] goes to payment.
 List<RouteBase> messMealsHubRoutes() => [
@@ -50,11 +61,6 @@ List<RouteBase> messMealsHubRoutes() => [
     name: 'meal-menu-page',
     path: MessMealsRoutes.mealMenu,
     builder: (_, _) => const MealMenuPage(),
-  ),
-  GoRoute(
-    name: 'recharge-wallet-page',
-    path: MessMealsRoutes.rechargeWallet,
-    builder: (_, _) => const RechargeWalletPage(),
   ),
   GoRoute(
     name: 'instant-meal-purchase-page',
