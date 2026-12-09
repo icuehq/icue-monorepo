@@ -1,12 +1,10 @@
 import 'dart:async';
 
-import 'package:confetti/confetti.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cashfree_pg_sdk/api/cferrorresponse/cferrorresponse.dart';
 import 'package:get_it/get_it.dart';
 import 'package:icue_firebase/icue_firebase.dart';
-import 'package:icue_payments/src/models/payment_charges.dart';
 import 'package:icue_payments/src/models/payment_checkout.dart';
 import 'package:icue_payments/src/models/payment_option.dart';
 import 'package:icue_payments/src/models/payment_outcome.dart';
@@ -14,11 +12,9 @@ import 'package:icue_payments/src/providers/payment_controller.dart';
 import 'package:icue_payments/src/services/cashfree_gateway.dart';
 import 'package:icue_payments/src/services/pending_order_store.dart';
 import 'package:icue_payments/src/ui/widgets/checkout_step_view.dart';
-import 'package:icue_payments/src/ui/widgets/earlier_payment_dialog.dart';
 import 'package:icue_payments/src/ui/widgets/payment_failure_card.dart';
 import 'package:icue_payments/src/ui/widgets/payment_loading_card.dart';
 import 'package:icue_payments/src/ui/widgets/payment_pending_card.dart';
-import 'package:icue_payments/src/ui/widgets/payment_status_switcher.dart';
 import 'package:icue_payments/src/ui/widgets/payment_success_card.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,18 +36,12 @@ class PaymentPage extends StatefulWidget {
     this.onSuccessAction,
     this.onHistoryAction,
     this.onCloseSuccess,
-    this.earlierPaidMessage,
     this.pendingOrders,
     super.key,
   });
 
   final PaymentCheckout checkout;
-  final Widget Function(
-    PaymentCharges? charges,
-    PaymentOption selectedOption,
-    bool chargesReady,
-  )
-  summaryBuilder;
+  final PaymentSummaryBuilder summaryBuilder;
   final String? contextLabel;
   final List<(String, String)> receiptRows;
   final String? successMessage;
@@ -59,7 +49,6 @@ class PaymentPage extends StatefulWidget {
   final VoidCallback? onSuccessAction;
   final VoidCallback? onHistoryAction;
   final VoidCallback? onCloseSuccess;
-  final String Function(String orderId)? earlierPaidMessage;
   final PendingOrderStore? pendingOrders;
 
   @override
@@ -73,11 +62,18 @@ class _PaymentPageState extends State<PaymentPage> {
     Duration(seconds: 5),
   ];
 
+  /// How long the gateway gets before "Check payment status" is offered.
+  static const _statusCheckDelay = Duration(seconds: 10);
+
+  /// After returning from the gateway, how long its own callback gets before
+  /// the server is asked.
+  static const _resumeGrace = Duration(seconds: 3);
+
   final _gateway = CashfreeGateway();
+  late final AppLifecycleListener _lifecycle;
+  Timer? _statusTimer;
+  bool _statusCheckVisible = false;
   late final PaymentController _controller;
-  late final ConfettiController _confetti = ConfettiController(
-    duration: const Duration(seconds: 2),
-  );
 
   _PaymentStatus _status = _PaymentStatus.selectOption;
   PaymentOption _selectedOption = PaymentOption.upi;
@@ -88,7 +84,7 @@ class _PaymentPageState extends State<PaymentPage> {
   bool _gatewaySucceeded = false;
   String? _displayOrderId;
   String? _errorMessage;
-  String? _loadingMessage;
+  PaymentLoadingPhase _loadingPhase = PaymentLoadingPhase.connecting;
   DateTime? _paymentSuccessTimestamp;
 
   @override
@@ -100,6 +96,7 @@ class _PaymentPageState extends State<PaymentPage> {
     );
     // errors:ok Cashfree SDK callback, logged inside _onError.
     _gateway.setCallbacks(onSuccess: _onSuccess, onError: _onError);
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
 
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -111,8 +108,9 @@ class _PaymentPageState extends State<PaymentPage> {
 
   @override
   void dispose() {
+    _statusTimer?.cancel();
+    _lifecycle.dispose();
     _controller.dispose();
-    _confetti.dispose();
     super.dispose();
   }
 
@@ -128,6 +126,18 @@ class _PaymentPageState extends State<PaymentPage> {
       return l10n.paymentCancelledSelectMethod;
     }
     return l10n.paymentCouldNotBeProcessed(sdkMessage);
+  }
+
+  /// The SDK sometimes never calls back when the parent comes back from a UPI
+  /// app. Offer the manual check, and make it themselves if nothing arrives.
+  void _onResume() {
+    if (!mounted || !_awaitingGateway) return;
+    setState(() => _statusCheckVisible = true);
+    _statusTimer?.cancel();
+    _statusTimer = Timer(_resumeGrace, () {
+      final orderId = _activeOrderId;
+      if (mounted && _awaitingGateway && orderId != null) _resolve(orderId);
+    });
   }
 
   Future<void> _onSuccess(String orderId) async {
@@ -160,7 +170,7 @@ class _PaymentPageState extends State<PaymentPage> {
       setState(() {
         _status = _PaymentStatus.loading;
         _awaitingGateway = false;
-        _loadingMessage = ParentLocalizations.of(context).verifyingPayment;
+        _loadingPhase = PaymentLoadingPhase.verifying;
         _displayOrderId = orderId;
       });
     }
@@ -192,7 +202,6 @@ class _PaymentPageState extends State<PaymentPage> {
       _paymentSuccessTimestamp = DateTime.now();
     });
     unawaited(HapticFeedback.heavyImpact());
-    _confetti.play();
   }
 
   void _showFailure(String? message) {
@@ -218,7 +227,7 @@ class _PaymentPageState extends State<PaymentPage> {
     setState(() {
       _status = _PaymentStatus.loading;
       _awaitingGateway = false;
-      _loadingMessage = l10n.connectingToGateway;
+      _loadingPhase = PaymentLoadingPhase.connecting;
       _errorMessage = null;
     });
 
@@ -250,7 +259,7 @@ class _PaymentPageState extends State<PaymentPage> {
         _showFailure(l10n.missingOrderDetails);
         return;
       }
-      if (!await _mayStartNewOrder()) return;
+      if (await _blockedByPendingOrder()) return;
       if (!mounted) return;
       final session = await _controller.createOrder(_selectedOption);
       if (!mounted) return;
@@ -264,33 +273,20 @@ class _PaymentPageState extends State<PaymentPage> {
     _launchGateway(_activeOrderId!, _activeSessionId!);
   }
 
-  /// Guards against paying twice when an earlier order is not known to be
-  /// dead. False when this payment must not go on.
-  Future<bool> _mayStartNewOrder() async {
+  /// An earlier order the server cannot settle yet may still have taken the
+  /// money, so its pending screen is shown instead of starting another order.
+  /// Settled or open earlier orders never block a new payment.
+  Future<bool> _blockedByPendingOrder() async {
     final earlier = await _controller.unsettledOrder();
-    if (!mounted) return false;
-    if (earlier == null || earlier.outcome == PaymentOutcome.failed) {
-      return true;
-    }
-    if (earlier.outcome == PaymentOutcome.pending) {
-      setState(() {
-        _status = _PaymentStatus.pending;
-        _activeOrderId = earlier.orderId;
-        _activeSessionId = null;
-        _displayOrderId = earlier.orderId;
-      });
-      return false;
-    }
-    final confirmed = await confirmNewPayment(
-      context,
-      orderId: earlier.orderId,
-      wasPaid: earlier.outcome == PaymentOutcome.paid,
-      paidDescription: widget.earlierPaidMessage?.call(earlier.orderId),
-    );
-    if (!confirmed && mounted) {
-      setState(() => _status = _PaymentStatus.selectOption);
-    }
-    return confirmed;
+    if (!mounted) return true;
+    if (earlier?.outcome != PaymentOutcome.pending) return false;
+    setState(() {
+      _status = _PaymentStatus.pending;
+      _activeOrderId = earlier!.orderId;
+      _activeSessionId = null;
+      _displayOrderId = earlier.orderId;
+    });
+    return true;
   }
 
   void _launchGateway(String orderId, String sessionId) {
@@ -299,6 +295,13 @@ class _PaymentPageState extends State<PaymentPage> {
     setState(() {
       _gatewaySucceeded = false;
       _awaitingGateway = true;
+      _statusCheckVisible = false;
+    });
+    _statusTimer?.cancel();
+    _statusTimer = Timer(_statusCheckDelay, () {
+      if (mounted && _awaitingGateway) {
+        setState(() => _statusCheckVisible = true);
+      }
     });
     final error = _gateway.startPayment(
       orderId: orderId,
@@ -326,11 +329,8 @@ class _PaymentPageState extends State<PaymentPage> {
     _activeSessionId = null;
   }
 
-  num get _effectiveAmount {
-    final charges = _controller.currentCharges;
-    final selectedCharge = charges?.chargeForMethod(_selectedOption.code);
-    return selectedCharge?.total ?? charges?.total ?? widget.checkout.amount;
-  }
+  num get _effectiveAmount =>
+      _controller.chargeFor(_selectedOption)?.total ?? widget.checkout.amount;
 
   @override
   Widget build(BuildContext context) {
@@ -359,19 +359,13 @@ class _PaymentPageState extends State<PaymentPage> {
             },
             onProceed: _startPayment,
           ),
-          _PaymentStatus.loading => Column(
+          _PaymentStatus.loading => PaymentLoadingCard(
             key: const ValueKey('loading'),
-            children: [
-              Expanded(child: PaymentLoadingCard(message: _loadingMessage)),
-              if (_awaitingGateway)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: TextButton(
-                    onPressed: () => _resolve(_activeOrderId!),
-                    child: Text(l10n.checkPaymentStatus),
-                  ),
-                ),
-            ],
+            phase: _loadingPhase,
+            amount: _effectiveAmount,
+            onCheckStatus: _awaitingGateway && _statusCheckVisible
+                ? () => _resolve(_activeOrderId!)
+                : null,
           ),
           _PaymentStatus.pending => PaymentPendingCard(
             key: const ValueKey('pending'),
@@ -380,30 +374,18 @@ class _PaymentPageState extends State<PaymentPage> {
             onViewHistory: widget.onHistoryAction,
             onClose: () => Navigator.of(context).pop(false),
           ),
-          _PaymentStatus.success => Stack(
+          _PaymentStatus.success => PaymentSuccessCard(
             key: const ValueKey('success'),
-            alignment: Alignment.topCenter,
-            children: [
-              PaymentSuccessCard(
-                orderId: _displayOrderId,
-                amount: _effectiveAmount,
-                paymentOption: _selectedOption,
-                timestamp: _paymentSuccessTimestamp ?? DateTime.now(),
-                receiptRows: widget.receiptRows,
-                message: widget.successMessage,
-                actionLabel: widget.successActionLabel,
-                onAction: widget.onSuccessAction,
-                onClose:
-                    widget.onCloseSuccess ??
-                    () => Navigator.of(context).pop(true),
-              ),
-              ConfettiWidget(
-                confettiController: _confetti,
-                blastDirectionality: BlastDirectionality.explosive,
-                numberOfParticles: 35,
-                gravity: 0.15,
-              ),
-            ],
+            orderId: _displayOrderId,
+            amount: _effectiveAmount,
+            paymentOption: _selectedOption,
+            timestamp: _paymentSuccessTimestamp ?? DateTime.now(),
+            receiptRows: widget.receiptRows,
+            message: widget.successMessage,
+            actionLabel: widget.successActionLabel,
+            onAction: widget.onSuccessAction,
+            onClose:
+                widget.onCloseSuccess ?? () => Navigator.of(context).pop(true),
           ),
           _PaymentStatus.failure => PaymentFailureCard(
             key: const ValueKey('failure'),
@@ -435,7 +417,24 @@ class _PaymentPageState extends State<PaymentPage> {
               automaticallyImplyLeading: isSelectStep,
               bottom: IcueContextBar(label: widget.contextLabel),
             ),
-            body: IcueSheetBody(child: PaymentStatusSwitcher(child: body)),
+            body: IcueSheetBody(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 320),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.04),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: body,
+              ),
+            ),
           ),
         );
       },

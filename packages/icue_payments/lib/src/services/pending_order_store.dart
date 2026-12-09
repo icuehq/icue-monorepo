@@ -1,3 +1,4 @@
+import 'package:icue_payments/src/models/payment_outcome.dart';
 import 'package:injectable/injectable.dart';
 import 'package:local_storage/local_storage.dart';
 
@@ -39,5 +40,20 @@ class PendingOrderStore {
   Future<void> clear(String orderKey) async {
     final box = await _storage.openBox<String>(_box);
     await box.delete(orderKey);
+  }
+}
+
+/// Kept outside the class so test fakes of the store get it too.
+extension SettledOrders on PendingOrderStore {
+  /// Forgets [orderId] once [outcome] is settled, unless a newer order for
+  /// [orderKey] has replaced it.
+  Future<void> forgetIfSettled(
+    String orderKey,
+    String orderId,
+    PaymentOutcome outcome,
+  ) async {
+    if (outcome.isSettled && await read(orderKey) == orderId) {
+      await clear(orderKey);
+    }
   }
 }

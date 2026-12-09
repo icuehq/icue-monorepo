@@ -80,22 +80,17 @@ class MealsProvider extends ChangeNotifier {
     reset();
     loading = true;
     notifyListeners();
-    // First, so a payment left unfinished earlier shows in the purchased days.
+    // First, so a payment left unfinished earlier (even by an app killed
+    // mid-payment) reaches the server and shows in the purchased days.
     final s = student;
     if (s != null) {
-      final key = 'meal-${s.id}';
-      final orderId = await _pendingOrders.read(key);
-      if (orderId != null) {
-        final status = await _guard(
-          (st) => _service.refreshOrderStatus(st, orderId),
-        );
-        final outcome = PaymentOutcome.fromStatus(status);
-        if ((outcome == PaymentOutcome.paid ||
-                outcome == PaymentOutcome.failed) &&
-            await _pendingOrders.read(key) == orderId) {
-          await _pendingOrders.clear(key);
-        }
-      }
+      await Future.wait([
+        _settle(
+          MealVoucherCheckout.orderKeyFor(s),
+          _service.voucherOrderStatus,
+        ),
+        _settle(WalletTopUpCheckout.orderKeyFor(s), _service.topUpOrderStatus),
+      ]);
     }
     final results = await Future.wait([
       _guard(_service.getMealsConfig),
@@ -109,6 +104,22 @@ class MealsProvider extends ChangeNotifier {
     studentConfig = results[3] as StudentMessConfig?;
     loading = false;
     notifyListeners();
+  }
+
+  /// Asks the server about the order remembered under [orderKey], which
+  /// makes it record the payment, and forgets the order once settled.
+  Future<void> _settle(
+    String orderKey,
+    Future<String?> Function(ParentStudent s, String orderId) statusOf,
+  ) async {
+    final orderId = await _pendingOrders.read(orderKey);
+    if (orderId == null) return;
+    final status = await _guard((s) => statusOf(s, orderId));
+    await _pendingOrders.forgetIfSettled(
+      orderKey,
+      orderId,
+      PaymentOutcome.fromStatus(status),
+    );
   }
 
   /// Date rules for [voucher]; null before the config is loaded.

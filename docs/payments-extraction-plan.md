@@ -41,7 +41,7 @@ The package must not depend on any feature, including `auth`. It never sees a
 
 Allowed dependencies: `api_client` (environment, `ApiException`),
 `local_storage`, `icue_ui`, `icue_firebase` (Crashlytics), `parent_l10n`,
-`flutter_cashfree_pg_sdk`, `confetti`, `injectable`.
+`flutter_cashfree_pg_sdk`, `injectable`.
 
 ## 3. Design
 
@@ -143,7 +143,6 @@ packages/icue_payments/
 | `ui/widgets/payment_method_selector.dart` | moves as is |
 | `ui/widgets/payment_result_cards.dart` (650 lines) | moves; split into loading, success, failure |
 | `ui/widgets/payment_pending_card.dart`, `payment_step_indicator.dart`, `payment_status_switcher.dart` | move |
-| `ui/widgets/earlier_payment_dialog.dart` | moves; replace `wallet` switch with generic copy |
 | `ui/widgets/checkout_summary_card.dart`, `wallet_summary_card.dart` | stay |
 
 Delete on the way:
@@ -198,7 +197,7 @@ melos run errors:check
 
 ### Phase 3: cleanup
 
-- [ ] Remove `flutter_cashfree_pg_sdk` and `confetti` from `mess_meals` if unused.
+- [ ] Remove `flutter_cashfree_pg_sdk` from `mess_meals` if unused.
 - [ ] Add the package to `AGENTS.md`, with the rule that only `icue_payments`
       depends on Cashfree.
 - [ ] Add a short `README.md` to the package: how to add a payment type, and the

@@ -14,7 +14,6 @@ class PaymentController extends ChangeNotifier {
   final PendingOrderStore _pendingOrders;
 
   PaymentCharges? charges;
-  bool loading = false;
   bool chargesFailed = false;
   int _chargesRequest = 0;
   bool _disposed = false;
@@ -36,33 +35,30 @@ class PaymentController extends ChangeNotifier {
     chargesFailed = false;
     if (checkout.amount <= 0 || !checkout.hasFees) {
       charges = null;
-      loading = false;
       _notify();
       return;
     }
     if (currentCharges == null) charges = null;
-    loading = true;
     _notify();
     final result = await checkout.fetchCharges();
     if (request != _chargesRequest) return;
     charges = result;
     chargesFailed = currentCharges == null;
-    loading = false;
     _notify();
   }
+
+  /// What paying with [option] costs; null when unknown or there are no fees.
+  PaymentMethodCharge? chargeFor(PaymentOption option) =>
+      currentCharges?.forOption(option);
 
   /// Creates the order and remembers it until settled; null when the server
   /// refuses or the payable total is not known yet.
   Future<PaymentSession?> createOrder(PaymentOption option) async {
     if (!chargesReady) return null;
-    loading = true;
-    _notify();
-    final session = await checkout.createOrder(option, currentCharges);
+    final session = await checkout.createOrder(option, chargeFor(option));
     if (session != null) {
       await _pendingOrders.save(checkout.orderKey, session.orderId);
     }
-    loading = false;
-    _notify();
     return session;
   }
 
@@ -75,14 +71,11 @@ class PaymentController extends ChangeNotifier {
   }) async {
     var outcome = await _orderOutcome(orderId);
     for (final delay in retryAfter) {
-      if (_isSettled(outcome)) break;
+      if (outcome.isSettled) break;
       await Future<void>.delayed(delay);
       outcome = await _orderOutcome(orderId);
     }
-    if (_isSettled(outcome) &&
-        await _pendingOrders.read(checkout.orderKey) == orderId) {
-      await _pendingOrders.clear(checkout.orderKey);
-    }
+    await _pendingOrders.forgetIfSettled(checkout.orderKey, orderId, outcome);
     return outcome;
   }
 
@@ -95,9 +88,6 @@ class PaymentController extends ChangeNotifier {
 
   /// Drops the remembered order: its gateway never opened.
   Future<void> forgetOrder() => _pendingOrders.clear(checkout.orderKey);
-
-  static bool _isSettled(PaymentOutcome outcome) =>
-      outcome == PaymentOutcome.paid || outcome == PaymentOutcome.failed;
 
   Future<PaymentOutcome> _orderOutcome(String orderId) async {
     try {

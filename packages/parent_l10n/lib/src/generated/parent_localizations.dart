@@ -2015,32 +2015,8 @@ abstract class ParentLocalizations {
   /// No description provided for @paymentAwaitingConfirmation.
   ///
   /// In en, this message translates to:
-  /// **'Your payment is not confirmed yet. If money was debited from your account, do not pay again. Check the status in a few minutes.'**
+  /// **'Your payment is not confirmed yet. If money was debited from your account, it will be confirmed shortly or refunded by your bank. Check the status in a few minutes.'**
   String get paymentAwaitingConfirmation;
-
-  /// No description provided for @earlierPaymentTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Earlier Payment Found'**
-  String get earlierPaymentTitle;
-
-  /// No description provided for @earlierPaymentPaid.
-  ///
-  /// In en, this message translates to:
-  /// **'Order {orderId} was paid successfully. Check your vouchers before paying again.'**
-  String earlierPaymentPaid(String orderId);
-
-  /// No description provided for @earlierPaymentUnfinished.
-  ///
-  /// In en, this message translates to:
-  /// **'Order {orderId} is not confirmed as paid. If money was debited from your account, do not pay again.'**
-  String earlierPaymentUnfinished(String orderId);
-
-  /// No description provided for @startNewPayment.
-  ///
-  /// In en, this message translates to:
-  /// **'Start New Payment'**
-  String get startNewPayment;
 
   /// No description provided for @rechargeWallet.
   ///
@@ -2072,11 +2048,29 @@ abstract class ParentLocalizations {
   /// **'Your wallet has been recharged.'**
   String get walletRecharged;
 
-  /// No description provided for @earlierTopUpPaid.
+  /// No description provided for @paymentStepOrder.
   ///
   /// In en, this message translates to:
-  /// **'Order {orderId} was paid successfully. Check the wallet before paying again.'**
-  String earlierTopUpPaid(String orderId);
+  /// **'Order created'**
+  String get paymentStepOrder;
+
+  /// No description provided for @paymentStepGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure gateway'**
+  String get paymentStepGateway;
+
+  /// No description provided for @paymentStepConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming payment'**
+  String get paymentStepConfirm;
+
+  /// No description provided for @takingLonger.
+  ///
+  /// In en, this message translates to:
+  /// **'Taking longer than usual?'**
+  String get takingLonger;
 }
 
 class _ParentLocalizationsDelegate

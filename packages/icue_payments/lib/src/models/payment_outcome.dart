@@ -12,6 +12,9 @@ enum PaymentOutcome {
   /// Unknown or still processing: money may have been debited.
   pending;
 
+  /// Paid or dead: asking the server again will not change it.
+  bool get isSettled => this == paid || this == failed;
+
   static PaymentOutcome fromStatus(String? status) => switch (status
       ?.toUpperCase()) {
     'PAID' || 'SUCCESS' || 'COMPLETED' => paid,

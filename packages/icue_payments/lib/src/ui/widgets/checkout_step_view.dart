@@ -1,9 +1,18 @@
 import 'package:icue_payments/src/models/payment_charges.dart';
 import 'package:icue_payments/src/models/payment_option.dart';
-import 'package:icue_payments/src/ui/widgets/payment_method_selector.dart';
+import 'package:icue_payments/src/ui/widgets/payment_option_tile.dart';
+import 'package:icue_payments/src/ui/widgets/payment_pay_bar.dart';
 import 'package:icue_payments/src/ui/widgets/payment_step_indicator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
+
+/// Builds the order summary from what [selectedOption] costs ([charge] is null
+/// while unknown or when there are no fees).
+typedef PaymentSummaryBuilder = Widget Function(
+  PaymentMethodCharge? charge,
+  PaymentOption selectedOption,
+  bool chargesReady,
+);
 
 /// Step 1 of checkout: step indicator, expandable summary, payment methods,
 /// and sticky pay bar.
@@ -22,12 +31,7 @@ class CheckoutStepView extends StatelessWidget {
   });
 
   final num baseAmount;
-  final Widget Function(
-    PaymentCharges? charges,
-    PaymentOption selectedOption,
-    bool chargesReady,
-  )
-  summaryBuilder;
+  final PaymentSummaryBuilder summaryBuilder;
   final PaymentOption selectedOption;
   final PaymentCharges? charges;
 
@@ -46,9 +50,7 @@ class CheckoutStepView extends StatelessWidget {
     final primary = theme.colorScheme.primary;
     final isCompact = MediaQuery.sizeOf(context).width < 360;
 
-    final selectedMethodCharge = charges?.chargeForMethod(selectedOption.code);
-    final effectivePayable =
-        selectedMethodCharge?.total ?? charges?.total ?? baseAmount;
+    final selectedCharge = charges?.forOption(selectedOption);
 
     return Column(
       children: [
@@ -66,7 +68,7 @@ class CheckoutStepView extends StatelessWidget {
                 labels: [l10n.reviewAndPay, l10n.receiptStep],
               ),
               SizedBox(height: isCompact ? 12 : 16),
-              summaryBuilder(charges, selectedOption, chargesReady),
+              summaryBuilder(selectedCharge, selectedOption, chargesReady),
               SizedBox(height: isCompact ? 16 : 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -121,7 +123,7 @@ class CheckoutStepView extends StatelessWidget {
                       PaymentOptionTile(
                         option: option,
                         baseAmount: baseAmount,
-                        methodCharge: charges?.chargeForMethod(option.code),
+                        methodCharge: charges?.forOption(option),
                         feeKnown: chargesReady,
                         isSelected: option == selectedOption,
                         onTap: () => onSelectOption(option),
@@ -152,7 +154,7 @@ class CheckoutStepView extends StatelessWidget {
               : const SizedBox.shrink(),
         ),
         PaymentStickyBottomBar(
-          payableAmount: effectivePayable,
+          payableAmount: selectedCharge?.total ?? baseAmount,
           onProceed: chargesReady ? onProceed : null,
         ),
       ],

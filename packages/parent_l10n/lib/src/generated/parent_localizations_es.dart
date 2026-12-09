@@ -1108,23 +1108,7 @@ class ParentLocalizationsEs extends ParentLocalizations {
 
   @override
   String get paymentAwaitingConfirmation =>
-      'Su pago aún no está confirmado. Si se debitó dinero de su cuenta, no vuelva a pagar. Compruebe el estado en unos minutos.';
-
-  @override
-  String get earlierPaymentTitle => 'Hay un pago anterior';
-
-  @override
-  String earlierPaymentPaid(String orderId) {
-    return 'El pedido $orderId se pagó correctamente. Revise sus vales antes de volver a pagar.';
-  }
-
-  @override
-  String earlierPaymentUnfinished(String orderId) {
-    return 'El pedido $orderId no está confirmado como pagado. Si se debitó dinero de su cuenta, no vuelva a pagar.';
-  }
-
-  @override
-  String get startNewPayment => 'Iniciar nuevo pago';
+      'Su pago aún no está confirmado. Si se debitó dinero de su cuenta, se confirmará en breve o su banco lo reembolsará. Compruebe el estado en unos minutos.';
 
   @override
   String get rechargeWallet => 'Recargar monedero';
@@ -1142,7 +1126,14 @@ class ParentLocalizationsEs extends ParentLocalizations {
   String get walletRecharged => 'Su monedero se ha recargado.';
 
   @override
-  String earlierTopUpPaid(String orderId) {
-    return 'El pedido $orderId se pagó correctamente. Revise el monedero antes de volver a pagar.';
-  }
+  String get paymentStepOrder => 'Pedido creado';
+
+  @override
+  String get paymentStepGateway => 'Pasarela segura';
+
+  @override
+  String get paymentStepConfirm => 'Confirmando pago';
+
+  @override
+  String get takingLonger => '¿Tarda más de lo normal?';
 }

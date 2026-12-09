@@ -35,7 +35,7 @@ class _Checkout extends PaymentCheckout {
   @override
   Future<PaymentSession?> createOrder(
     PaymentOption option,
-    PaymentCharges? charges,
+    PaymentMethodCharge? charge,
   ) async => const PaymentSession(orderId: 'o-new', sessionId: 's-new');
 
   @override

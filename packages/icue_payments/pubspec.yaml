@@ -8,7 +8,6 @@ environment:
 
 dependencies:
   api_client:
-  confetti: ^0.8.0
   flutter:
     sdk: flutter
   flutter_cashfree_pg_sdk: ^2.4.0+52

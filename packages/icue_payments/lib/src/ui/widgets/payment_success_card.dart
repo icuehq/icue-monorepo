@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:icue_payments/src/models/payment_option.dart';
 import 'package:icue_payments/src/ui/widgets/payment_step_indicator.dart';
+import 'package:icue_payments/src/ui/widgets/payment_success_badge.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
@@ -58,27 +59,7 @@ class PaymentSuccessCard extends StatelessWidget {
         Center(
           child: Column(
             children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0.6, end: 1.0),
-                duration: const Duration(milliseconds: 420),
-                curve: Curves.easeOutBack,
-                builder: (context, scale, child) =>
-                    Transform.scale(scale: scale, child: child),
-                child: Container(
-                  width: isCompact ? 60 : 72,
-                  height: isCompact ? 60 : 72,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.green.shade50,
-                    border: Border.all(color: Colors.green.shade200, width: 2),
-                  ),
-                  child: Icon(
-                    Icons.check_circle_rounded,
-                    size: isCompact ? 38 : 48,
-                    color: Colors.green.shade600,
-                  ),
-                ),
-              ),
+              PaymentSuccessBadge(size: isCompact ? 60 : 72),
               const SizedBox(height: 14),
               FittedBox(
                 fit: BoxFit.scaleDown,

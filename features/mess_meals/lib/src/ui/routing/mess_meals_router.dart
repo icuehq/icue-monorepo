@@ -108,27 +108,17 @@ Widget _buildPaymentPage(BuildContext context, Object? extra) {
       onSuccessAction: () => context.go(MessMealsRoutes.hubPath),
       onHistoryAction: () => context.go(MessMealsRoutes.historyPath),
       onCloseSuccess: () => context.go('/'),
-      summaryBuilder: (charges, selectedOption, chargesReady) {
+      summaryBuilder: (charge, selectedOption, chargesReady) {
         final order = meals.buildOrder(selection);
-        final selectedCharge = charges?.chargeForMethod(selectedOption.code);
         final baseAmount =
-            selectedCharge?.amount ??
-            charges?.amount ??
+            charge?.amount ??
             selection.totalFor(meals.config?.messConfig.vouchers ?? const []);
-        final convFee =
-            selectedCharge?.convenienceFee ?? charges?.convenienceFee ?? 0;
-        final showConvFee =
-            selectedCharge?.showConvenienceFee ??
-            charges?.showConvenienceFee ??
-            false;
-        final effectivePayable =
-            selectedCharge?.total ?? charges?.total ?? baseAmount;
         return CheckoutSummaryCard(
           baseVoucherAmount: baseAmount,
-          convenienceFee: convFee,
-          showConvenienceFee: showConvFee,
+          convenienceFee: charge?.convenienceFee ?? 0,
+          showConvenienceFee: charge?.showConvenienceFee ?? false,
           feeKnown: chargesReady,
-          effectivePayableAmount: effectivePayable,
+          effectivePayableAmount: charge?.total ?? baseAmount,
           selectedOptionTitle: selectedOption.localizedTitle(l10n),
           daysEligible: order?.daysEligible ?? const <DaysEligible>[],
           datesApplied: order?.datesApplied ?? const <Map<String, dynamic>>[],
@@ -141,24 +131,14 @@ Widget _buildPaymentPage(BuildContext context, Object? extra) {
       checkout: meals.walletCheckout(topUp)!,
       contextLabel: student?.name,
       successMessage: l10n.walletRecharged,
-      earlierPaidMessage: l10n.earlierTopUpPaid,
       onCloseSuccess: () => context.go('/'),
-      summaryBuilder: (charges, selectedOption, _) {
-        final selectedCharge = charges?.chargeForMethod(selectedOption.code);
-        final convFee =
-            selectedCharge?.convenienceFee ?? charges?.convenienceFee ?? 0;
-        final showConvFee =
-            selectedCharge?.showConvenienceFee ??
-            charges?.showConvenienceFee ??
-            false;
-        final effectivePayable =
-            selectedCharge?.total ?? charges?.total ?? topUp.total;
-        return WalletSummaryCard(
-          topUp: topUp,
-          convenienceFee: showConvFee ? convFee : 0,
-          total: effectivePayable,
-        );
-      },
+      summaryBuilder: (charge, _, _) => WalletSummaryCard(
+        topUp: topUp,
+        convenienceFee: (charge?.showConvenienceFee ?? false)
+            ? charge!.convenienceFee
+            : 0,
+        total: charge?.total ?? topUp.total,
+      ),
     ),
     _ => throw ArgumentError.value(
       extra,

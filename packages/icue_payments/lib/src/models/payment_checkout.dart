@@ -14,10 +14,11 @@ abstract class PaymentCheckout {
 
   Future<PaymentCharges?> fetchCharges();
 
+  /// [charge] is what [option] costs; null when [hasFees] is false.
   /// Null when the server refuses or sends no order id.
   Future<PaymentSession?> createOrder(
     PaymentOption option,
-    PaymentCharges? charges,
+    PaymentMethodCharge? charge,
   );
 
   /// The server's raw status of the order.

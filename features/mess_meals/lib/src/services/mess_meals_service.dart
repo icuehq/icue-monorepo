@@ -37,25 +37,7 @@ class MessMealsService {
     String path,
     Map<String, dynamic> data, {
     bool quietRefusal = false,
-  }) async {
-    final response = await _apiClient.post<dynamic>(path, data: data);
-    return _apiClient.parse(response, (body) {
-      if (response.statusCode == 200 &&
-          body is Map<String, dynamic> &&
-          body['err'] != true) {
-        return body;
-      }
-      if (!quietRefusal) {
-        final message = body is Map<String, dynamic>
-            ? body['message'] as String?
-            : null;
-        _apiClient.onShowErrorMessage?.call(
-          message ?? 'Something went wrong. Please try again later.',
-        );
-      }
-      return null;
-    });
-  }
+  }) => _apiClient.postChecked(path, data, quietRefusal: quietRefusal);
 
   Future<StudentMessConfig?> getStudentMessConfig(ParentStudent s) async {
     // "Mess config details not found" just means the student has none yet.
@@ -89,7 +71,10 @@ class MessMealsService {
         .toList();
   }
 
-  Future<PaymentCharges?> calculateCharges(ParentStudent s, num amount) async {
+  Future<PaymentCharges?> fetchVoucherCharges(
+    ParentStudent s,
+    num amount,
+  ) async {
     final body = await _post('/v2.0/calcMealVoucherCharges', <String, dynamic>{
       ..._scope(s),
       'Amount': amount,
@@ -97,39 +82,32 @@ class MessMealsService {
     return body == null ? null : PaymentCharges.fromJson(body);
   }
 
-  /// Creates the order and the gateway session. [charges] is null when the
+  /// Creates the order and the gateway session. [charge] is null when the
   /// school charges no convenience fee.
-  Future<PaymentSession?> checkOut({
+  Future<PaymentSession?> createVoucherOrder({
     required ParentStudent student,
     required MealOrder order,
     required num amount,
     required bool convenienceFeeEnabled,
-    required PaymentCharges? charges,
-    PaymentMethodCharge? selectedCharge,
+    required PaymentMethodCharge? charge,
+    required String paymentMethod,
     Map<String, dynamic>? paymentMethodsFilters,
-    String? paymentMethod,
   }) async {
-    final effectiveCharge = selectedCharge ?? charges?.asMethodCharge();
-    final resolvedMethod =
-        paymentMethod ??
-        (effectiveCharge != null && effectiveCharge.paymentMethod.isNotEmpty
-            ? effectiveCharge.paymentMethod
-            : 'ALL');
     final body = await _post('/v2.0/messPaymentCheckOut', <String, dynamic>{
       ..._scope(student),
       'FeeType': 'Mess Voucher',
       'AdmissionNumber': student.admissionNumber,
       'EnabledConvenienceFee': convenienceFeeEnabled,
-      'PymntMethod': resolvedMethod,
-      if (effectiveCharge != null)
-        ...effectiveCharge.toCheckoutJson()
+      'PymntMethod': paymentMethod,
+      if (charge != null)
+        ...charge.toCheckoutJson()
       else ...<String, dynamic>{
         'Amount': amount,
         'IsShowConvCharges': false,
         'VndrAmount': 0,
         'ConvenienceFee': 0,
       },
-      'OrderAmount': effectiveCharge?.total ?? amount,
+      'OrderAmount': charge?.total ?? amount,
       'PaymentMode': 'Online',
       'DaysEligible': order.daysEligible.map((e) => e.toJson()).toList(),
       'DatesAppl': order.datesApplied,
@@ -137,21 +115,17 @@ class MessMealsService {
       'StandardType': 'STUDENT',
       'PaymentMethodsFilters': ?paymentMethodsFilters,
     });
-    if (body == null) return null;
-    return PaymentSession(
-      orderId: '${body['OrderId']}',
-      sessionId: '${body['paymentSessionId']}',
-    );
+    return PaymentSession.tryParse(body);
   }
 
   /// Tells the server to refresh the order's payment status after the gateway
   /// reported success, returning the server `Status` string if available.
-  Future<String?> refreshOrderStatus(ParentStudent s, String orderId) async {
+  Future<String?> voucherOrderStatus(ParentStudent s, String orderId) async {
     final body = await _post('/v2.0/messOrderStatus', <String, dynamic>{
       'StudentId': s.id,
       'order_id': orderId,
     });
-    return body?['Status']?.toString();
+    return paymentStatusOf(body);
   }
 
   Future<VoucherPurchasePage?> getPurchases(
@@ -192,10 +166,7 @@ class MessMealsService {
         .toList();
   }
 
-  Future<PaymentCharges?> calculateTopUpCharges(
-    ParentStudent s,
-    num amount,
-  ) async {
+  Future<PaymentCharges?> fetchTopUpCharges(ParentStudent s, num amount) async {
     final body = await _post('/v2.0/calcChargesByAmt', <String, dynamic>{
       ..._scope(s),
       'Amount': amount,
@@ -211,7 +182,7 @@ class MessMealsService {
           });
   }
 
-  Future<PaymentSession?> walletTopUp({
+  Future<PaymentSession?> createTopUpOrder({
     required ParentStudent student,
     required WalletTopUp topUp,
     required PaymentMethodCharge charge,
@@ -230,19 +201,14 @@ class MessMealsService {
       ],
       'PaymentMethodsFilters': ?paymentMethodsFilters,
     });
-    if (body == null) return null;
-    final orderId = body['OrderId'] ?? body['order_id'];
-    final sessionId = body['paymentSessionId'];
-    // Without the order id the payment could neither start nor be confirmed.
-    if (orderId == null || sessionId == null) return null;
-    return PaymentSession(orderId: '$orderId', sessionId: '$sessionId');
+    return PaymentSession.tryParse(body);
   }
 
-  Future<String?> refreshTopUpStatus(ParentStudent s, String orderId) async {
+  Future<String?> topUpOrderStatus(ParentStudent s, String orderId) async {
     final body = await _post('/v2.0/walletTopUpStatus', <String, dynamic>{
       ..._scope(s),
       'order_id': orderId,
     });
-    return body?['Status']?.toString();
+    return paymentStatusOf(body);
   }
 }

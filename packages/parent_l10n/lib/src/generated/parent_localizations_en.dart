@@ -1099,23 +1099,7 @@ class ParentLocalizationsEn extends ParentLocalizations {
 
   @override
   String get paymentAwaitingConfirmation =>
-      'Your payment is not confirmed yet. If money was debited from your account, do not pay again. Check the status in a few minutes.';
-
-  @override
-  String get earlierPaymentTitle => 'Earlier Payment Found';
-
-  @override
-  String earlierPaymentPaid(String orderId) {
-    return 'Order $orderId was paid successfully. Check your vouchers before paying again.';
-  }
-
-  @override
-  String earlierPaymentUnfinished(String orderId) {
-    return 'Order $orderId is not confirmed as paid. If money was debited from your account, do not pay again.';
-  }
-
-  @override
-  String get startNewPayment => 'Start New Payment';
+      'Your payment is not confirmed yet. If money was debited from your account, it will be confirmed shortly or refunded by your bank. Check the status in a few minutes.';
 
   @override
   String get rechargeWallet => 'Recharge Wallet';
@@ -1133,7 +1117,14 @@ class ParentLocalizationsEn extends ParentLocalizations {
   String get walletRecharged => 'Your wallet has been recharged.';
 
   @override
-  String earlierTopUpPaid(String orderId) {
-    return 'Order $orderId was paid successfully. Check the wallet before paying again.';
-  }
+  String get paymentStepOrder => 'Order created';
+
+  @override
+  String get paymentStepGateway => 'Secure gateway';
+
+  @override
+  String get paymentStepConfirm => 'Confirming payment';
+
+  @override
+  String get takingLonger => 'Taking longer than usual?';
 }

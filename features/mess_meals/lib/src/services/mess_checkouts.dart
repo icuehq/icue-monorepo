@@ -24,31 +24,33 @@ class MealVoucherCheckout extends PaymentCheckout {
   @override
   final bool hasFees;
 
+  /// Where the student's unfinished voucher order is remembered.
+  static String orderKeyFor(ParentStudent student) => 'meal-${student.id}';
+
   @override
-  String get orderKey => 'meal-${student.id}';
+  String get orderKey => orderKeyFor(student);
 
   @override
   Future<PaymentCharges?> fetchCharges() =>
-      _service.calculateCharges(student, amount);
+      _service.fetchVoucherCharges(student, amount);
 
   @override
   Future<PaymentSession?> createOrder(
     PaymentOption option,
-    PaymentCharges? charges,
-  ) => _service.checkOut(
+    PaymentMethodCharge? charge,
+  ) => _service.createVoucherOrder(
     student: student,
     order: order,
     amount: amount,
     convenienceFeeEnabled: hasFees,
-    charges: charges,
-    selectedCharge: charges?.chargeForMethod(option.code),
+    charge: charge,
     paymentMethodsFilters: option.paymentMethodsFilters,
     paymentMethod: option.code,
   );
 
   @override
   Future<String?> orderStatus(String orderId) =>
-      _service.refreshOrderStatus(student, orderId);
+      _service.voucherOrderStatus(student, orderId);
 }
 
 /// Checkout implementation for a mess wallet top-up.
@@ -59,8 +61,11 @@ class WalletTopUpCheckout extends PaymentCheckout {
   final ParentStudent student;
   final WalletTopUp topUp;
 
+  /// Where the student's unfinished top-up order is remembered.
+  static String orderKeyFor(ParentStudent student) => 'wallet-${student.id}';
+
   @override
-  String get orderKey => 'wallet-${student.id}';
+  String get orderKey => orderKeyFor(student);
 
   @override
   num get amount => topUp.total;
@@ -70,18 +75,18 @@ class WalletTopUpCheckout extends PaymentCheckout {
 
   @override
   Future<PaymentCharges?> fetchCharges() =>
-      _service.calculateTopUpCharges(student, topUp.total);
+      _service.fetchTopUpCharges(student, topUp.total);
 
   @override
   Future<PaymentSession?> createOrder(
     PaymentOption option,
-    PaymentCharges? charges,
+    PaymentMethodCharge? charge,
   ) async {
-    if (charges == null) return null;
-    return _service.walletTopUp(
+    if (charge == null) return null;
+    return _service.createTopUpOrder(
       student: student,
       topUp: topUp,
-      charge: charges.chargeForMethod(option.code) ?? charges.asMethodCharge(),
+      charge: charge,
       paymentMethod: option.code,
       paymentMethodsFilters: option.paymentMethodsFilters,
     );
@@ -89,5 +94,5 @@ class WalletTopUpCheckout extends PaymentCheckout {
 
   @override
   Future<String?> orderStatus(String orderId) =>
-      _service.refreshTopUpStatus(student, orderId);
+      _service.topUpOrderStatus(student, orderId);
 }
