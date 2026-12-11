@@ -254,6 +254,12 @@ class _BookImportPageState extends State<BookImportPage> {
     _replan();
   }
 
+  /// Merges look-alike books and, in the same step, keeps apart the ones the user left out.
+  void _merge(List<(int, String, String)> cells, List<String> keptApart) {
+    _choices = _choices.withCells(cells).withKeptApart(keptApart);
+    _replan();
+  }
+
   void _keepApart(List<String> keys) {
     _choices = _choices.withKeptApart(keys);
     _replan();
@@ -509,7 +515,7 @@ class _BookImportPageState extends State<BookImportPage> {
                     changedCount:
                         _choices.cells.length + _choices.keptApart.length,
                     onUndo: _undoFixes,
-                    onMerge: _fixCells,
+                    onMerge: _merge,
                     onKeepApart: _keepApart,
                     onColumn: _chooseColumn,
                     onValue: _chooseValue,

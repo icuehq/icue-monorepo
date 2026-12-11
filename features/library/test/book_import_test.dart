@@ -247,6 +247,29 @@ void main() {
   );
 
   group('fixing on the page', () {
+    test('one category for a book fixes its first copy too', () async {
+      final rows = _sheet([
+        ['Madhapur', 'Wings of Fire', 'Kalam', 'U', 'Biography', 'good'],
+        ['Madhapur', 'Wings of Fire', 'Kalam', 'U', 'Fiction', 'good'],
+        ['Madhapur', 'Wings of Fire', 'Kalam', 'U', 'Fiction', 'good'],
+      ]);
+      final first = await planBookImport(rows, _lookups);
+      final conflicts = first.problemGroups.single.byFirstCopy;
+      expect(conflicts.keys, [2]);
+      expect([for (final row in conflicts[2]!) row.line], [3, 4]);
+
+      final fixed = await planBookImport(
+        rows,
+        _lookups,
+        choices: const BookImportChoices().withCells([
+          for (final line in [2, 3, 4]) (line, 'category', 'Fiction'),
+        ]),
+      );
+      expect(fixed.issues, isEmpty);
+      expect(fixed.books.single.categoryId, 'category-2');
+      expect(fixed.books.single.copies, hasLength(3));
+    });
+
     final rows = [
       ['Title', 'Authors', 'Category', 'Year'],
       ['Wings of Fire', 'Kalam', 'Biography', '1999'],

@@ -259,6 +259,7 @@ class BookImportError {
     this.note,
     this.suggestion,
     this.options,
+    this.firstCopyLine,
   });
 
   final String problem;
@@ -276,6 +277,9 @@ class BookImportError {
 
   /// The values the cell may take, when it is a choice (category names).
   final List<String>? options;
+
+  /// For a copy whose category differs from its book's, the row of the book's first copy.
+  final int? firstCopyLine;
 }
 
 /// A row that cannot be imported, with why.
@@ -304,6 +308,19 @@ class BookImportProblemGroup {
 
   /// Every row has a suggested fix.
   bool get hasSuggestions => rows.every((row) => row.suggestion != null);
+
+  /// Copies that disagree with their book's first copy, by the first copy's row, in sheet order.
+  /// Empty unless every row is such a copy.
+  Map<int, List<BookImportProblemRow>> get byFirstCopy =>
+      rows.any((row) => row.firstCopyLine == null)
+      ? const {}
+      : {
+          for (final row in rows)
+            row.firstCopyLine!: [
+              for (final other in rows)
+                if (other.firstCopyLine == row.firstCopyLine) other,
+            ],
+        };
 }
 
 /// One row of a [BookImportProblemGroup].
@@ -313,6 +330,7 @@ typedef BookImportProblemRow = ({
   String? value,
   String? note,
   String? suggestion,
+  int? firstCopyLine,
 });
 
 /// What the library already holds for a sheet, looked up before import.
@@ -468,6 +486,7 @@ class BookImportPlan {
               value: error.value,
               note: error.note,
               suggestion: error.suggestion,
+              firstCopyLine: error.firstCopyLine,
             ));
       }
     }
@@ -864,12 +883,13 @@ Future<BookImportPlan> planBookImport(
       errors.add(
         BookImportError(
           problem: 'Copies of the same book have different categories',
-          fix: 'All copies of a book need the same category. Use the category of its first copy.',
+          fix: 'All copies of a book need the same category. Pick the right one for each book.',
           column: 'category',
           value: value('category'),
           note: 'row ${existing.firstLine} has "${existing.categoryLabel}"',
           suggestion: existing.categoryLabel,
           options: categoryNames,
+          firstCopyLine: existing.firstLine,
         ),
       );
     }

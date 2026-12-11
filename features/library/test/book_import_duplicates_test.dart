@@ -76,13 +76,48 @@ void main() {
       _sheet(titles),
       _lookups,
       choices: const BookImportChoices().withCells(
-        mergeCells(duplicate, duplicate.books.first),
+        mergeCells(duplicate.books, duplicate.books.first),
       ),
     );
     expect(merged.duplicates, isEmpty);
     expect(merged.books.single.title, "LET'S MEASURE THINGS");
     expect(merged.books.single.copies.map((copy) => copy.line), [2, 3]);
     expect(merged.isReady, isTrue);
+  });
+
+  test('merges some of a group and keeps the rest apart', () async {
+    const sheet = [
+      ['Title', 'Authors', 'Category', 'Publisher', 'Year'],
+      ['VALLEY OF THE GIANT SKELETON', 'Albert', 'Maths', 'ETL', '2010'],
+      ['VALLY OF THE GIANT SKELETONS', 'Albert', 'Maths', 'ETL', '2010'],
+      ['VALLEY OF THE GIANT SKELETON', 'Albert', 'Maths', 'ETL', '2006'],
+    ];
+    final first = await planBookImport(sheet, _lookups);
+    final books = first.duplicates.single.books;
+    expect(books, hasLength(3));
+    final keep = books.firstWhere((book) => book.firstLine == 2);
+    final typo = books.firstWhere((book) => book.firstLine == 3);
+    final other = books.firstWhere((book) => book.firstLine == 4);
+    final merged = await planBookImport(
+      sheet,
+      _lookups,
+      choices: const BookImportChoices()
+          .withCells(mergeCells([keep, typo], keep))
+          .withKeptApart([
+            BookImportDuplicate([keep, other]).key,
+          ]),
+    );
+    expect(merged.duplicates, isEmpty);
+    expect(
+      [
+        for (final book in merged.books)
+          [for (final copy in book.copies) copy.line],
+      ],
+      unorderedEquals([
+        [2, 3],
+        [4],
+      ]),
+    );
   });
 
   test('a group kept apart is not asked about again', () async {

@@ -155,10 +155,10 @@ Future<List<BookImportDuplicate>> findLikelyDuplicates(
   );
 }
 
-/// The cells that make every copy of [duplicate]'s other books a copy of [keep]: its title,
-/// first author, edition, publisher and year.
+/// The cells that make every copy of the other [books] a copy of [keep]: its title, first
+/// author, edition, publisher and year.
 List<(int, String, String)> mergeCells(
-  BookImportDuplicate duplicate,
+  Iterable<BookImportBook> books,
   BookImportBook keep,
 ) {
   final book = keep.book;
@@ -170,7 +170,7 @@ List<(int, String, String)> mergeCells(
     'year': '${book['year'] ?? ''}',
   };
   return [
-    for (final other in duplicate.books)
+    for (final other in books)
       if (!identical(other, keep))
         for (final copy in other.copies)
           for (final MapEntry(key: column, value: value) in values.entries)

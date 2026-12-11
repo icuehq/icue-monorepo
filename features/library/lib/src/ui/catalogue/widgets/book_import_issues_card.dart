@@ -61,8 +61,9 @@ class BookImportIssuesCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: scheme.errorContainer.withValues(alpha: 0.25),
-            borderRadius: BorderRadius.circular(12),
+            color: scheme.error.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: scheme.error.withValues(alpha: 0.25)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -70,8 +71,19 @@ class BookImportIssuesCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.build_circle_outlined, color: scheme.error),
-                  const SizedBox(width: 10),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.error.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.build_circle_outlined,
+                      color: scheme.error,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(child: heading),
                   if (context.isWide) ...[const SizedBox(width: 12), download],
                 ],
@@ -83,11 +95,10 @@ class BookImportIssuesCard extends StatelessWidget {
             ],
           ),
         ),
-        for (final (index, group) in groups.indexed) ...[
-          const SizedBox(height: 12),
+        for (final group in groups) ...[
+          const SizedBox(height: 14),
           BookImportProblemSection(
             key: ValueKey(group.problem),
-            number: index + 1,
             group: group,
             onFix: onFix,
           ),

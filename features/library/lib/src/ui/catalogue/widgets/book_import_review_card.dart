@@ -44,7 +44,8 @@ class BookImportReviewCard extends StatelessWidget {
   /// Values changed and look-alike groups kept apart on this page.
   final int changedCount;
   final VoidCallback onUndo;
-  final void Function(List<(int, String, String)> cells) onMerge;
+  final void Function(List<(int, String, String)> cells, List<String> keptApart)
+  onMerge;
   final void Function(List<String> keys) onKeepApart;
   final void Function(String header, String key) onColumn;
   final void Function(String column, String sheetValue, String option) onValue;
