@@ -31,7 +31,14 @@ export class CallableContext {
     readonly branchPath: string,
     readonly uid: string,
     readonly access: UserAccess,
+    /** Node roles from the caller's token (`roleIds` claim). */
+    readonly roleIds: number[] = [],
   ) {}
+
+  /** A librarian (Node role 43) who is not a branch admin (role 4): works only in their assigned libraries, as `assignedOnly()` in `firestore.rules`. */
+  get assignedLibrariesOnly(): boolean {
+    return this.roleIds.includes(43) && !this.roleIds.includes(4);
+  }
 
   /** `<branch>/<path>` */
   doc(path: string): DocumentReference {
@@ -93,14 +100,15 @@ export interface CallableDef<S extends z.ZodType, R> {
 export type Auth = { uid: string; token: TokenClaims } | undefined;
 
 /** The signed-in, non-parent caller and the branch path their token was issued for; throws otherwise. */
-function signedInStaff(auth: Auth): { uid: string; branchPath: string } {
+export function signedInStaff(auth: Auth): { uid: string; branchPath: string; roleIds: number[] } {
   if (!auth) throw new HttpsError('unauthenticated', 'Please sign in to continue.');
   if (auth.token.personType === 'parent')
     throw new HttpsError(
       'permission-denied',
       'Your account can view information but cannot make changes.',
     );
-  return { uid: auth.uid, branchPath: branchPath(claimsBranch(auth.token)) };
+  const roleIds = Array.isArray(auth.token.roleIds) ? auth.token.roleIds.map(Number) : [];
+  return { uid: auth.uid, branchPath: branchPath(claimsBranch(auth.token)), roleIds };
 }
 
 /** Any callable definition, for lists of differently-typed callables. */
@@ -127,7 +135,7 @@ async function runCallableUnlogged<S extends z.ZodType, R>(
   auth: Auth,
   data: unknown,
 ): Promise<R> {
-  const { uid, branchPath: branch } = signedInStaff(auth);
+  const { uid, branchPath: branch, roleIds } = signedInStaff(auth);
 
   const raw = (data ?? {}) as Record<string, unknown>;
   const requestId = requestIdSchema.safeParse(raw.requestId);
@@ -163,7 +171,7 @@ async function runCallableUnlogged<S extends z.ZodType, R>(
       );
     const access = accessSnap.data() as UserAccess;
 
-    const context = new CallableContext(transaction, branch, uid, access);
+    const context = new CallableContext(transaction, branch, uid, access, roleIds);
 
     const result = await def.handler(context, input);
     context.set(reqRef, {

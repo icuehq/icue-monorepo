@@ -3,6 +3,7 @@ library;
 export 'src/di/school_library_micro_module.module.dart';
 export 'src/models/library_copies.dart';
 export 'src/models/library_fines.dart';
+export 'src/models/library_imports.dart';
 export 'src/models/library_incidents.dart';
 export 'src/models/library_insights.dart';
 export 'src/models/library_loans.dart';

@@ -1,7 +1,13 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyItemChange, projectBalance } from '../src/inventory/search';
-import { prefixText, projectCatalogue, projectFine, projectIncident, projectMember } from '../src/library/search';
+import {
+  prefixText,
+  projectCatalogue,
+  projectFine,
+  projectIncident,
+  projectMember,
+} from '../src/library/search';
 import { searchDb } from '../src/shared/searchMirror';
 import { clearFirestore } from './setup';
 
@@ -52,7 +58,14 @@ describe('balance search projection', () => {
   it('keeps the identity and filter fields with the item name', () => {
     expect(
       projectBalance(
-        { storeId: 's1', itemId: 'i1', batchNumber: 'B-7', isBelowReorderLevel: true, quantityAvailable: 4, value: 80 },
+        {
+          storeId: 's1',
+          itemId: 'i1',
+          batchNumber: 'B-7',
+          isBelowReorderLevel: true,
+          quantityAvailable: 4,
+          value: 80,
+        },
         'Blue Pen',
       ),
     ).toEqual({
@@ -92,7 +105,9 @@ describe('incident search projection', () => {
       createdAt,
       prefixText: 'win wing fir ash',
     });
-    expect(projectIncident({ status: 'open', type: 'damaged' }).memberName).toBeNull();
+    expect(projectIncident({ status: 'open', type: 'damaged' })).toMatchObject({
+      memberName: null,
+    });
   });
 });
 

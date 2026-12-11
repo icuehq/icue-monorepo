@@ -1,128 +1,125 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
-import { CopyStatus } from '../shared/contracts';
-import { dayTimestamp, isoDate, todayIST } from '../shared/dates';
-import { serverTimestamp } from '../shared/firestore';
-import { nextSequence } from '../shared/keys';
-import { defineCallable, failed, id, optionalText, usable } from '../shared/masters';
+import { Collections, CopyStatus, LibraryImportStatus } from '../shared/contracts';
+import { uniqueKeyId } from '../shared/keys';
+import { defineCallable, failed, id } from '../shared/masters';
 
-const text = z.string().trim().min(1).max(120);
-const CONDITIONS = ['good', 'fair', 'poor'] as const;
-
-/** Most copies one call creates: 200 copy writes plus the record, counter and audit stay under Firestore's 500 writes per transaction. */
-const MAX_COPIES = 200;
-
-/** Barcodes the system issues; scanned ones may not use this shape, so they never take a future number. */
-const GENERATED = /^LB\d{6,}$/i;
+/** Most copies plus acquisition records one delete removes, under Firestore's 500 writes per transaction. */
+const MAX_DELETED = 450;
 
 export const copies = {
   /**
-   * Records books entering a library (FRS 11.6) and creates one copy per unit.
-   * The scanned barcode is the copy's document ID, so it cannot repeat.
+   * Deletes a title that was added by mistake, with its copies, acquisition records and title key.
+   * Only while nothing has happened to it: no copy was ever issued and it has no fines or incidents;
+   * otherwise the librarian marks it inactive. A librarian may delete only a title whose copies are all
+   * in their libraries (one with no copies: only if they added it). The copy and catalogue triggers
+   * update the analytics summary and the search mirror; the audit entry is written here, since a
+   * deleted document carries no `lastWrite`.
    */
-  createBook: defineCallable({
-    name: 'library.book.create',
-    input: z.object({
-      catalogueId: id,
-      libraryId: id,
-      quantity: z.number().int().min(1).max(MAX_COPIES),
-      date: isoDate.optional(),
-      price: z.number().min(0).max(10_000_000).default(0),
-      reference: text.nullish(),
-      remarks: optionalText,
-      shelf: text.nullish(),
-      condition: z.enum(CONDITIONS).default('good'),
-      /** Scanned barcode of each copy, in order; it becomes the copy's document ID. Omitted: the system issues `LB000123` codes. */
-      barcodes: z
-        .array(
-          z
-            .string()
-            .trim()
-            .min(1)
-            .max(64)
-            .regex(/^[^/]+$/, 'Barcode cannot contain /')
-            .refine((code) => !GENERATED.test(code), 'LB barcodes are issued by the system'),
-        )
-        .min(1)
-        .max(MAX_COPIES)
-        .optional(),
-      /** Per-copy shelf, condition, price and acquisition date, in copy order; a missing value takes the one above. Lets one call carry a whole title's copies (bulk import). */
-      details: z
-        .array(
-          z.object({
-            shelf: text.nullish(),
-            condition: z.enum(CONDITIONS).optional(),
-            price: z.number().min(0).max(10_000_000).optional(),
-            date: isoDate.optional(),
-          }),
-        )
-        .max(MAX_COPIES)
-        .optional(),
-    }),
+  deleteBook: defineCallable({
+    name: 'library.book.delete',
+    input: z.object({ catalogueId: id }),
     handler: async (context, i) => {
-      if (i.barcodes && i.barcodes.length !== i.quantity)
-        throw failed('Enter one barcode per copy');
-      if (i.barcodes && new Set(i.barcodes.map((code) => code.toLowerCase())).size !== i.quantity)
-        throw failed('Barcodes must be different for every copy');
-      if (i.details && i.details.length !== i.quantity)
-        throw failed('Enter the details of every copy');
-      const [librarySnapshot, titleSnapshot] = await context.transaction.getAll(
-        context.doc(`libraries/${i.libraryId}`),
-        context.doc(`libraryCatalogue/${i.catalogueId}`),
+      const titleRef = context.doc(`libraryCatalogue/${i.catalogueId}`);
+      const has = (collection: string) =>
+        context.transaction
+          .get(context.coll(collection).where('catalogueId', '==', i.catalogueId).limit(1))
+          .then((snapshot) => !snapshot.empty);
+      const [titleSnapshot, copySnapshots, bookSnapshots, loaned, incidents, fines] =
+        await Promise.all([
+          context.transaction.get(titleRef),
+          context.transaction.get(
+            context.coll('libraryCopies').where('catalogueId', '==', i.catalogueId),
+          ),
+          context.transaction.get(
+            context.coll('libraryBooks').where('catalogueId', '==', i.catalogueId),
+          ),
+          has('libraryLoans'),
+          has('libraryIncidents'),
+          has('libraryFines'),
+        ]);
+      if (!titleSnapshot.exists)
+        throw new HttpsError('not-found', 'This book is no longer in the catalogue.');
+      const title = titleSnapshot.data()!;
+      const copiesOut = copySnapshots.docs.some(
+        (copy) => copy.data().status === CopyStatus.issued || copy.data().activeLoanId,
       );
-      usable(librarySnapshot, 'Library', false);
-      usable(titleSnapshot, 'Title', false);
-
-      const date = dayTimestamp(i.date ?? todayIST());
-      const book = context.newDoc('libraryBooks');
-      const ids =
-        i.barcodes ??
-        (await nextSequence(context, 'libraryCopy', i.quantity)).map(
-          (sequence) => `LB${String(sequence).padStart(6, '0')}`,
+      if (loaned || incidents || fines || copiesOut)
+        throw failed(
+          'This book has borrowing history, so it cannot be deleted. Mark it inactive instead.',
         );
-      // One batched read instead of a round trip per copy; the counter is read last so its lock is held briefly.
-      const refs = ids.map((barcode) => context.doc(`libraryCopies/${barcode}`));
-      const existing = (await context.transaction.getAll(...refs)).find(
-        (snapshot) => snapshot.exists,
-      );
-      if (existing)
-        throw new HttpsError('already-exists', `Barcode "${existing.id}" already exists`);
-      let totalPrice = 0;
-      ids.forEach((barcode, index) => {
-        const detail = i.details?.[index];
-        const price = detail?.price ?? i.price;
-        totalPrice += price;
-        context.set(refs[index], {
-          catalogueId: i.catalogueId,
-          libraryId: i.libraryId,
-          shelf: detail?.shelf ?? i.shelf ?? null,
-          barcode,
-          bookId: book.id,
-          acquiredDate: detail?.date ? dayTimestamp(detail.date) : date,
-          price,
-          condition: detail?.condition ?? i.condition,
-          status: CopyStatus.available,
-          remarks: i.remarks ?? null,
-          activeLoanId: null,
-          createdAt: serverTimestamp(),
-          createdBy: context.uid,
-          updatedAt: serverTimestamp(),
-        });
+      // An unfinished import's titles and copies are not in the figures yet, so their delete triggers would take
+      // off what was never added.
+      const importIds = [
+        ...new Set(
+          [title, ...copySnapshots.docs.map((copy) => copy.data())]
+            .map((document) => document.importId as string | undefined)
+            .filter((importId): importId is string => !!importId),
+        ),
+      ];
+      const imports = importIds.length
+        ? await context.transaction.getAll(
+            ...importIds.map((importId) =>
+              context.doc(`${Collections.libraryImports}/${importId}`),
+            ),
+          )
+        : [];
+      if (imports.some((record) => record.data()?.status === LibraryImportStatus.running))
+        throw failed(
+          'This book is part of an import that has not finished. Finish the import on the Import books page, then delete it.',
+        );
+      if (copySnapshots.size + bookSnapshots.size > MAX_DELETED)
+        throw failed(
+          'This book has too many copies and purchase records to delete at once. Mark it inactive instead.',
+        );
+
+      if (context.assignedLibrariesOnly) {
+        const libraryIds = [
+          ...new Set(copySnapshots.docs.map((copy) => String(copy.data().libraryId))),
+        ];
+        const libraries = libraryIds.length
+          ? await context.transaction.getAll(
+              ...libraryIds.map((libraryId) => context.doc(`libraries/${libraryId}`)),
+            )
+          : [];
+        if (libraries.some((library) => library.data()?.librarianId !== context.uid))
+          throw new HttpsError(
+            'permission-denied',
+            'This book has copies in a library you do not manage. Ask an administrator to delete it.',
+          );
+        if (!libraryIds.length && title.createdBy !== context.uid)
+          throw new HttpsError(
+            'permission-denied',
+            'Only an administrator or the librarian who added this book can delete it.',
+          );
+      }
+
+      const keyRef =
+        typeof title.identityKey === 'string'
+          ? context.doc(`uniqueKeys/${uniqueKeyId('libraryTitle', title.identityKey)}`)
+          : undefined;
+      const key = keyRef ? await context.transaction.get(keyRef) : undefined;
+      if (
+        key?.exists &&
+        String(key.data()!.documentPath).endsWith(`libraryCatalogue/${i.catalogueId}`)
+      )
+        context.delete(key.ref);
+
+      const barcodes = copySnapshots.docs.map((copy) => copy.id);
+      for (const document of [...copySnapshots.docs, ...bookSnapshots.docs])
+        context.delete(document.ref);
+      context.delete(titleRef);
+      context.audit({
+        action: 'libraryCatalogue.delete',
+        documentPath: titleRef.path,
+        before: {
+          title: title.title ?? null,
+          authors: title.authors ?? [],
+          identityKey: title.identityKey ?? null,
+          barcodes,
+        },
       });
-      const after = {
-        catalogueId: i.catalogueId,
-        libraryId: i.libraryId,
-        quantity: i.quantity,
-        date,
-        price: i.price,
-        totalPrice,
-        reference: i.reference ?? null,
-        remarks: i.remarks ?? null,
-        barcodes: ids,
-      };
-      context.set(book, { ...after, createdAt: serverTimestamp(), createdBy: context.uid });
-      context.audit({ action: 'libraryBook.create', documentPath: book.path, after });
-      return { id: book.id, barcodes: ids };
+      return { copiesDeleted: barcodes.length };
     },
   }),
 };

@@ -19,14 +19,11 @@ export async function noticeLoan({
   if (!loan) return;
   const to = memberTo(loan.memberType, loan.personErpId);
   if (!before) {
-    const title = (
-      await getFirestore().doc(`${branchPath}/libraryCatalogue/${loan.catalogueId}`).get()
-    ).data()?.title;
     await post(getFirestore(), branchPath, `library-issued__${docId}`, {
       to,
       category: 'library.loan',
       title: 'Book issued',
-      body: `${title ?? loan.barcode}: due back ${timestampDay(loan.dueDate)}.`,
+      body: `${loan.bookTitle ?? loan.barcode}: due back ${timestampDay(loan.dueDate)}.`,
       data: { loanId: docId },
     });
   } else if (before.status === 'active' && loan.status === 'returned') {

@@ -258,15 +258,62 @@ service cloud.firestore {
       allow create: if staff(orgId, zoneId, branchId) && key.matches('libraryTitle_.*') && request.resource.data.keyType == 'libraryTitle';
       allow delete: if staff(orgId, zoneId, branchId) && key.matches('libraryTitle_.*');
     }
+    // Bulk book imports: the client creates the record, then tags each title, copy and acquisition record it writes
+    // with `importId`; their triggers skip those writes and library.import.finish counts them once (functions/src/library/imports.ts).
+    match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/libraryImports/{id} {
+      allow read: if staff(orgId, zoneId, branchId);
+      allow create: if staff(orgId, zoneId, branchId) && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.keys().hasOnly(['fileName', 'libraryId', 'status', 'createdBy', 'createdAt'])
+        && request.resource.data.status == 'running' && request.resource.data.createdAt == request.time
+        && inLibrary(orgId, zoneId, branchId, request.resource.data.get('libraryId', ''))
+        && libraryOf(orgId, zoneId, branchId, request.resource.data.libraryId).status == 'active';
+    }
+    // `importId` skips the audit, so it is set only on create, in the caller's own running import (and its library, when
+    // the document has one). `importFinishedBy` belongs to library.import.finish alone.
+    function importTag(orgId, zoneId, branchId, libraryId) {
+      let data = request.resource.data;
+      return !('importFinishedBy' in data) && (!('importId' in data) || ownImport(orgId, zoneId, branchId, data.importId, libraryId));
+    }
+    function ownImport(orgId, zoneId, branchId, importId, libraryId) {
+      let record = get(/databases/$(db)/documents/orgs/$(orgId)/zones/$(zoneId)/branches/$(branchId)/libraryImports/$(importId)).data;
+      return record.createdBy == request.auth.uid && record.status == 'running' && (libraryId == null || record.libraryId == libraryId);
+    }
+    function keepsImportTags() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['importId', 'importFinishedBy']);
+    }
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/libraryCatalogue/{id} {
       allow create: if staff(orgId, zoneId, branchId) && stamped() && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.lastWrite.action == 'libraryCatalogue.create';
-      allow update: if staff(orgId, zoneId, branchId) && stamped()
+        && request.resource.data.lastWrite.action == 'libraryCatalogue.create' && importTag(orgId, zoneId, branchId, null);
+      allow update: if staff(orgId, zoneId, branchId) && stamped() && keepsImportTags()
         && request.resource.data.lastWrite.action in ['libraryCatalogue.update', 'libraryCatalogue.status'];
+    }
+    // Books entering a library (`LibraryWrites.addCopies`): one acquisition record names its new copies,
+    // and a copy is created only as one of them, in the same transaction. Existing copies are never overwritten.
+    match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/libraryBooks/{id} {
+      allow create: if staff(orgId, zoneId, branchId) && stamped() && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.lastWrite.action == 'libraryBook.create'
+        && inLibrary(orgId, zoneId, branchId, request.resource.data.get('libraryId', ''))
+        && libraryOf(orgId, zoneId, branchId, request.resource.data.libraryId).status == 'active'
+        && get(/databases/$(db)/documents/orgs/$(orgId)/zones/$(zoneId)/branches/$(branchId)/libraryCatalogue/$(request.resource.data.get('catalogueId', ''))).data.status == 'active'
+        && request.resource.data.quantity is int && request.resource.data.quantity >= 1 && request.resource.data.quantity <= 200
+        && request.resource.data.barcodes.size() == request.resource.data.quantity
+        && importTag(orgId, zoneId, branchId, request.resource.data.libraryId);
+    }
+    match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/libraryCopies/{barcode} {
+      allow create: if staff(orgId, zoneId, branchId) && newCopy(orgId, zoneId, branchId, barcode);
+    }
+    function newCopy(orgId, zoneId, branchId, barcode) {
+      let copy = request.resource.data;
+      let bookPath = /databases/$(db)/documents/orgs/$(orgId)/zones/$(zoneId)/branches/$(branchId)/libraryBooks/$(copy.get('bookId', ''));
+      let book = getAfter(bookPath).data;
+      return !exists(bookPath) && copy.createdBy == request.auth.uid && copy.barcode == barcode
+        && copy.get('importId', null) == book.get('importId', null) && importTag(orgId, zoneId, branchId, copy.libraryId)
+        && copy.status == 'available' && copy.activeLoanId == null
+        && copy.libraryId == book.libraryId && copy.catalogueId == book.catalogueId && barcode in book.barcodes;
     }
     // Copies: edit.
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/libraryCopies/{barcode} {
-      allow update: if staff(orgId, zoneId, branchId) && stamped() && inLibrary(orgId, zoneId, branchId, resource.data.get('libraryId', ''))
+      allow update: if staff(orgId, zoneId, branchId) && stamped() && inLibrary(orgId, zoneId, branchId, resource.data.get('libraryId', '')) && keepsImportTags()
         && request.resource.data.lastWrite.action in ['libraryCopy.update', 'libraryCopy.status']
         && (request.resource.data.lastWrite.action == 'libraryCopy.update'
           || request.resource.data.status in ['available', 'under_maintenance', 'damaged', 'withdrawn']);

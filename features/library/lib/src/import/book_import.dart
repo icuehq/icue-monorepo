@@ -1,5 +1,9 @@
 import 'package:icue_ui/icue_ui.dart';
+import 'package:school_library/src/import/book_import_duplicates.dart';
+import 'package:school_library/src/import/book_import_matching.dart';
+import 'package:school_library/src/import/import_pacer.dart';
 import 'package:school_library/src/import/spreadsheet.dart';
+import 'package:school_library/src/services/title_identity.dart';
 
 /// One column of the import sheet. A row is one physical copy.
 class BookImportColumn {
@@ -16,12 +20,6 @@ class BookImportColumn {
   final String help;
   final String example;
   final bool required;
-
-  /// Headers match ignoring case, spaces and punctuation, so `Title *` and `title` are the same.
-  static String normalize(String header) =>
-      header.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-
-  bool matches(String name) => normalize(name) == normalize(header);
 }
 
 const bookImportColumns = [
@@ -41,9 +39,8 @@ const bookImportColumns = [
   BookImportColumn(
     'authors',
     'Authors',
-    'One to 10 authors; separate several with a semicolon (;).',
+    'One to 10 authors; separate several with a semicolon (;). Empty means $unknownAuthor.',
     'A. P. J. Abdul Kalam; Arun Tiwari',
-    required: true,
   ),
   BookImportColumn(
     'category',
@@ -106,11 +103,46 @@ const bookImportColumns = [
   ),
 ];
 
-/// Most copies one `library-book-create` call takes.
-const bookImportCallLimit = 200;
+/// The author a row with none is saved with.
+const unknownAuthor = 'Unknown';
+
+/// Most copies one `LibraryWrites.addCopies` transaction takes.
+const bookImportBatchLimit = 200;
+
+/// Copies of [batchesPerBook] (each book's `addCopies` inputs) that wait for a system barcode.
+int awaitingBarcodes(List<List<Map<String, Object?>>> batchesPerBook) => [
+  for (final batches in batchesPerBook)
+    for (final batch in batches)
+      if (batch['barcodes'] == null) batch['quantity']! as int,
+].fold(0, (total, quantity) => total + quantity);
+
+/// [batchesPerBook] with [codes] (reserved for the whole import, in order) given to the copies that
+/// wait for a system barcode, as `reservedBarcodes`; batches with sheet barcodes are unchanged.
+List<List<Map<String, Object?>>> withReservedBarcodes(
+  List<List<Map<String, Object?>>> batchesPerBook,
+  List<String> codes,
+) {
+  var next = 0;
+  return [
+    for (final batches in batchesPerBook)
+      [
+        for (final batch in batches)
+          if (batch['barcodes'] != null)
+            batch
+          else
+            {
+              ...batch,
+              'reservedBarcodes': codes.sublist(
+                next,
+                next += batch['quantity']! as int,
+              ),
+            },
+      ],
+  ];
+}
 
 /// Most data rows (copies) one import takes.
-const bookImportMaxRows = 5000;
+const bookImportMaxRows = 50000;
 
 /// One checked copy row.
 class BookImportCopy {
@@ -146,31 +178,55 @@ class BookImportBook {
     required this.title,
     required this.book,
     required this.categoryId,
+    required this.categoryLabel,
+    required this.identity,
+    this.catalogueId,
   });
+
+  /// The catalogue title these copies go to, when the file check found it there; null: a new title.
+  final String? catalogueId;
+
+  /// What makes rows one book: title, first author, edition, publisher and year as [importKey]s.
+  final String identity;
 
   final int firstLine;
   final String title;
   final String categoryId;
 
+  /// The category's name as the import page offers it (`Parent > Child`).
+  final String categoryLabel;
+
   /// The fields `LibraryWrites.saveBook` takes.
   final Map<String, Object?> book;
   final copies = <BookImportCopy>[];
 
-  /// The `library-book-create` inputs (without `catalogueId`): one per library, at most
-  /// [bookImportCallLimit] copies each, with every copy's own shelf, condition, price and date.
+  /// This book with only [kept] of its copies, going to [catalogueId] when it is in the catalogue.
+  BookImportBook withCopies(List<BookImportCopy> kept, {String? catalogueId}) =>
+      BookImportBook(
+        firstLine: firstLine,
+        title: title,
+        book: book,
+        categoryId: categoryId,
+        categoryLabel: categoryLabel,
+        identity: identity,
+        catalogueId: catalogueId,
+      )..copies.addAll(kept);
+
+  /// The `LibraryWrites.addCopies` inputs (without `catalogueId`): one per library, at most
+  /// [bookImportBatchLimit] copies each, with every copy's own shelf, condition, price and date.
   List<Map<String, Object?>> get copyBatches {
     final byLibrary = <String, List<BookImportCopy>>{};
     for (final copy in copies) {
-      // Copies with a sheet barcode and copies awaiting a generated one go in separate calls.
+      // Copies with a sheet barcode and copies awaiting a generated one go in separate batches.
       byLibrary
           .putIfAbsent('${copy.libraryId}|${copy.barcode != null}', () => [])
           .add(copy);
     }
     return [
       for (final group in byLibrary.values)
-        for (var start = 0; start < group.length; start += bookImportCallLimit)
+        for (var start = 0; start < group.length; start += bookImportBatchLimit)
           () {
-            final part = group.skip(start).take(bookImportCallLimit).toList();
+            final part = group.skip(start).take(bookImportBatchLimit).toList();
             return <String, Object?>{
               'libraryId': part.first.libraryId,
               'quantity': part.length,
@@ -191,36 +247,249 @@ class BookImportBook {
   }
 }
 
+/// Why a row cannot be imported, in words a librarian can act on: the [problem] (the same text
+/// for every row with it, so rows group), how to [fix] it, and the [column] and sheet [value] at
+/// fault, which the import page lets the user change in place.
+class BookImportError {
+  const BookImportError({
+    required this.problem,
+    required this.fix,
+    required this.column,
+    this.value,
+    this.note,
+    this.suggestion,
+    this.options,
+  });
+
+  final String problem;
+  final String fix;
+
+  /// Template column key of the cell to change.
+  final String column;
+  final String? value;
+
+  /// More about [value], such as the other row it clashes with.
+  final String? note;
+
+  /// A value that fixes the row, offered as a one-click fix.
+  final String? suggestion;
+
+  /// The values the cell may take, when it is a choice (category names).
+  final List<String>? options;
+}
+
 /// A row that cannot be imported, with why.
 class BookImportIssue {
   const BookImportIssue(this.line, this.title, this.errors);
 
   final int line;
   final String title;
-  final List<String> errors;
+  final List<BookImportError> errors;
 }
 
-class BookImportPlan {
-  const BookImportPlan(this.books, this.issues);
+/// Every row with one problem, in sheet order.
+class BookImportProblemGroup {
+  BookImportProblemGroup(this.problem, this.fix, this.column, this.options);
 
+  final String problem;
+  final String fix;
+
+  /// Template column key the problem is in.
+  final String column;
+  final List<String>? options;
+  final rows = <BookImportProblemRow>[];
+
+  /// The column may be left empty, so every row can be fixed by clearing it.
+  bool get canClear => !const ['title', 'category'].contains(column);
+
+  /// Every row has a suggested fix.
+  bool get hasSuggestions => rows.every((row) => row.suggestion != null);
+}
+
+/// One row of a [BookImportProblemGroup].
+typedef BookImportProblemRow = ({
+  int line,
+  String title,
+  String? value,
+  String? note,
+  String? suggestion,
+});
+
+/// What the library already holds for a sheet, looked up before import.
+class BookImportExisting {
+  const BookImportExisting({this.titles = const {}, this.barcodes = const {}});
+
+  /// The catalogue title with each identity key (`titleIdentityKey`), with its copies in the
+  /// import's library.
+  final Map<String, ({String id, int held})> titles;
+
+  /// The title of each sheet barcode that already belongs to a copy.
+  final Map<String, String> barcodes;
+}
+
+/// A sheet row that is already in the library, so the import skips it.
+typedef BookImportSkippedRow = ({int line, String title});
+
+class BookImportPlan {
+  const BookImportPlan(
+    this.books,
+    this.issues, {
+    this.columns = const [],
+    this.columnProblems = const [],
+    this.values = const [],
+    this.unknownAuthorLines = const [],
+    this.duplicates = const [],
+    this.alreadyAvailable = const [],
+    this.catalogueBookCount = 0,
+  });
+
+  /// Only what is new: books not in the catalogue, and the copies the library does not have yet.
   final List<BookImportBook> books;
+
+  /// Rows already in the library ([withExisting]), left out of [books].
+  final List<BookImportSkippedRow> alreadyAvailable;
+
+  /// Books of [books] already in the catalogue, which only get new copies.
+  final int catalogueBookCount;
+
+  /// Books that look like one book typed differently; the user merges them or keeps them apart.
+  final List<BookImportDuplicate> duplicates;
+
+  /// Rows with no author, saved with [unknownAuthor].
+  final List<int> unknownAuthorLines;
   final List<BookImportIssue> issues;
 
-  /// This plan with an issue for every copy whose barcode is in [taken].
-  BookImportPlan withTakenBarcodes(Set<String> taken) => BookImportPlan(
-    books,
-    [
-      ...issues,
-      for (final book in books)
-        for (final copy in book.copies)
-          if (taken.contains(copy.barcode))
+  /// What every sheet column is taken as.
+  final List<BookImportColumnMatch> columns;
+
+  /// Why the columns cannot be read yet (a required column missing or taken twice); rows are
+  /// checked only once this is empty.
+  final List<String> columnProblems;
+
+  /// Sheet values the import does not know, each with the option it stands for.
+  final List<BookImportValueMatch> values;
+
+  /// Sheet values still waiting for the user's choice; their rows are not in [books] yet.
+  int get unmatchedCount =>
+      values.where((match) => match.chosen == null).length;
+
+  /// Nothing left for the user to fix or choose.
+  bool get isReady =>
+      columnProblems.isEmpty &&
+      issues.isEmpty &&
+      unmatchedCount == 0 &&
+      duplicates.isEmpty;
+
+  /// This plan with only what the library does not hold yet. A row whose barcode is already a
+  /// copy of the same title is skipped; a barcode on another title is an issue. The sheet lists
+  /// what the library should have, so a book in the catalogue gets only the rows without a
+  /// barcode beyond the copies it already has there (earliest rows count as the existing ones).
+  BookImportPlan withExisting(BookImportExisting existing) {
+    final kept = <BookImportBook>[];
+    final skipped = <BookImportSkippedRow>[];
+    final taken = <BookImportIssue>[];
+    var catalogueBooks = 0;
+    for (final book in books) {
+      final title = existing.titles[titleIdentityKey(book.book)];
+      final fresh = <BookImportCopy>[];
+      var present = 0;
+      for (final copy in book.copies) {
+        final owner = copy.barcode == null
+            ? null
+            : existing.barcodes[copy.barcode];
+        if (owner == null) {
+          fresh.add(copy);
+        } else if (owner == title?.id) {
+          skipped.add((line: copy.line, title: book.title));
+          present++;
+        } else {
+          taken.add(
             BookImportIssue(copy.line, book.title, [
-              'Barcode "${copy.barcode}" already exists in the system',
+              BookImportError(
+                problem: 'Barcode is already used by a copy of another book',
+                fix: 'Every copy needs its own barcode. Type a new one, or leave it empty and the system gives one.',
+                column: 'barcode',
+                value: copy.barcode,
+              ),
             ]),
-    ]..sort((first, second) => first.line.compareTo(second.line)),
-  );
+          );
+        }
+      }
+      var alreadyHeld = title == null ? 0 : title.held - present;
+      final added = <BookImportCopy>[];
+      for (final copy in fresh) {
+        if (copy.barcode == null && alreadyHeld > 0) {
+          alreadyHeld--;
+          skipped.add((line: copy.line, title: book.title));
+        } else {
+          added.add(copy);
+        }
+      }
+      if (added.isEmpty) continue;
+      if (title != null) catalogueBooks++;
+      kept.add(book.withCopies(added, catalogueId: title?.id));
+    }
+    return BookImportPlan(
+      kept,
+      [...issues, ...taken]
+        ..sort((first, second) => first.line.compareTo(second.line)),
+      columns: columns,
+      columnProblems: columnProblems,
+      values: values,
+      unknownAuthorLines: unknownAuthorLines,
+      duplicates: duplicates,
+      alreadyAvailable: skipped
+        ..sort((first, second) => first.line.compareTo(second.line)),
+      catalogueBookCount: catalogueBooks,
+    );
+  }
 
   int get copyCount => books.fold(0, (sum, book) => sum + book.copies.length);
+
+  /// [issues] grouped by problem, most rows first.
+  List<BookImportProblemGroup> get problemGroups {
+    final groups = <String, BookImportProblemGroup>{};
+    for (final issue in issues) {
+      for (final error in issue.errors) {
+        groups
+            .putIfAbsent(
+              error.problem,
+              () => BookImportProblemGroup(
+                error.problem,
+                error.fix,
+                error.column,
+                error.options,
+              ),
+            )
+            .rows
+            .add((
+              line: issue.line,
+              title: issue.title,
+              value: error.value,
+              note: error.note,
+              suggestion: error.suggestion,
+            ));
+      }
+    }
+    return groups.values.toList()..sort(
+      (first, second) => second.rows.length.compareTo(first.rows.length),
+    );
+  }
+
+  /// [problemGroups] as sheet rows (header first), for the user to work through in Excel.
+  List<List<String>> problemRows() => [
+    ['Row', 'Title', 'Column', 'Problem', 'Value in your sheet', 'How to fix'],
+    for (final issue in issues)
+      for (final error in issue.errors)
+        [
+          '${issue.line}',
+          issue.title,
+          _header(error.column),
+          error.problem,
+          [?error.value, if (error.note case final note?) '($note)'].join(' '),
+          error.fix,
+        ],
+  ];
 }
 
 /// The lists a sheet refers to by name. Every copy goes into [libraryId], chosen before the upload, and
@@ -230,6 +499,8 @@ class BookImportLookups {
     required this.libraryId,
     required this.categoryIds,
     required this.classIds,
+    this.categoryOptions = const [],
+    this.classOptions = const [],
   });
 
   final String libraryId;
@@ -238,18 +509,18 @@ class BookImportLookups {
   /// share the name.
   final Map<String, String?> categoryIds;
   final Map<String, int> classIds;
+
+  /// The library's active categories (ID, `Parent > Child` name), offered for unknown names.
+  final List<BookImportOption> categoryOptions;
+
+  /// ERP classes (ID as text, name), offered for unknown class names.
+  final List<BookImportOption> classOptions;
 }
 
 List<String> _list(String value) => [
   for (final part in value.split(';'))
     if (part.trim().isNotEmpty) part.trim(),
 ];
-
-String _words(String value) => value
-    .toLowerCase()
-    .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
-    .where((word) => word.isNotEmpty)
-    .join(' ');
 
 /// `yyyy-MM-dd` of a date typed as `31/03/2024`, `31-03-2024`, `2024-03-31` or an Excel day
 /// number; null when it is none of those or not a real day.
@@ -279,41 +550,56 @@ String? parseImportDate(String text) {
   return date?.toApiDate();
 }
 
-/// Reads [rows] (header first), one copy per row, and groups them into books. Throws
-/// [FormatException] when the sheet has no header, misses a required column or is too long.
-BookImportPlan planBookImport(
+/// Reads [rows] (header first), one copy per row, and groups them into books. Columns are taken
+/// by their template name, a known other name or the user's [choices]; condition, category and
+/// class values the import does not know are taken as the option the user chose (or the one
+/// suggested) and listed in [BookImportPlan.values]. Rows are checked in slices with breaks from
+/// [pacer], so a long sheet does not freeze the screen. Throws [FormatException] when the file
+/// is empty or too long.
+Future<BookImportPlan> planBookImport(
   List<List<String>> rows,
-  BookImportLookups lookups,
-) {
+  BookImportLookups lookups, {
+  BookImportChoices choices = const BookImportChoices(),
+  ImportPacer? pacer,
+}) async {
+  final slices = pacer ?? ImportPacer();
   if (rows.isEmpty) throw const FormatException('The file is empty');
-  int? columnOf(BookImportColumn column) {
-    for (var index = 0; index < rows.first.length; index++) {
-      if (column.matches(rows.first[index])) return index;
-    }
-    return null;
-  }
-
-  final indexes = {
-    for (final column in bookImportColumns) column.key: columnOf(column),
+  final templateHeaders = {
+    for (final column in bookImportColumns) column.key: column.header,
   };
-  final headers = [for (final header in rows.first) header.trim()];
-  final unknown = [
-    for (final header in headers)
-      if (header.isNotEmpty &&
-          !bookImportColumns.any((column) => column.matches(header)))
-        header,
-  ];
-  final missing = [
-    for (final column in bookImportColumns)
-      if (indexes[column.key] == null) column.header,
-  ];
-  if (missing.isNotEmpty || unknown.isNotEmpty) {
-    throw FormatException(
-      'This file does not follow the template. '
-      '${missing.isEmpty ? '' : 'Missing columns: ${missing.join(', ')}. '}'
-      '${unknown.isEmpty ? '' : 'Unknown columns: ${unknown.join(', ')}. '}'
-      'Download the template and enter the data in it.',
+  final columns = <BookImportColumnMatch>[];
+  for (var index = 0; index < rows.first.length; index++) {
+    final header = rows.first[index].trim();
+    if (header.isEmpty) continue;
+    final guess = guessColumn(header, templateHeaders);
+    final chosen = choices.columns[importKey(header)];
+    final key = chosen ?? guess?.key;
+    columns.add(
+      BookImportColumnMatch(
+        index: index,
+        header: header,
+        key: key == null || key.isEmpty ? null : key,
+        isExact: chosen == null && (guess?.exact ?? false),
+        isChosen: chosen != null,
+      ),
     );
+  }
+  final indexes = <String, int>{};
+  final columnProblems = <String>[];
+  for (final column in bookImportColumns) {
+    final taken = [
+      for (final match in columns)
+        if (match.key == column.key) match,
+    ];
+    if (taken.length > 1) {
+      columnProblems.add(
+        '${taken.map((match) => '"${match.header}"').join(' and ')} are both taken as ${column.header}; choose one',
+      );
+    } else if (taken.isNotEmpty) {
+      indexes[column.key] = taken.single.index;
+    } else if (column.required) {
+      columnProblems.add('Choose which column holds ${column.header}');
+    }
   }
   final dataRows = [
     for (var index = 1; index < rows.length; index++)
@@ -324,27 +610,100 @@ BookImportPlan planBookImport(
       'Import at most $bookImportMaxRows copies at a time',
     );
   }
+  if (columnProblems.isNotEmpty) {
+    return BookImportPlan(
+      const [],
+      const [],
+      columns: columns,
+      columnProblems: columnProblems,
+    );
+  }
+
+  final values = <String, BookImportValueMatch>{};
+
+  /// The option [text] in [column] stands for, recording it in [values] for the preview: `''`
+  /// for "leave empty", null while the user has not chosen one.
+  String? match(
+    String column,
+    String text,
+    List<BookImportOption> options,
+    int line, {
+    required bool canLeaveEmpty,
+  }) {
+    final key = valueChoiceKey(column, text);
+    final entry = values.putIfAbsent(key, () {
+      final chosen = choices.values[key];
+      final suggestion = chosen == null
+          ? suggestOption(column, text, options)
+          : null;
+      return BookImportValueMatch(
+        column: column,
+        sheetValue: text,
+        options: options,
+        canLeaveEmpty: canLeaveEmpty,
+        chosen: chosen ?? suggestion,
+        isSuggested: suggestion != null,
+      );
+    });
+    entry.lines.add(line);
+    return entry.chosen;
+  }
 
   final books = <String, BookImportBook>{};
   final barcodeLines = <String, int>{};
   final issues = <BookImportIssue>[];
+  final unknownAuthorLines = <int>[];
+  final categoryNames = [
+    for (final option in lookups.categoryOptions) option.label,
+  ];
   for (final index in dataRows) {
+    if (slices.isDue) await slices.pause();
     String value(String key) {
+      final typed = choices.cells[cellChoiceKey(index + 1, key)];
+      if (typed != null) return typed.trim();
       final column = indexes[key];
       return column == null || column >= rows[index].length
           ? ''
           : rows[index][column].trim();
     }
 
-    final errors = <String>[];
+    final errors = <BookImportError>[];
+    var isUnmatched = false;
     final line = index + 1;
     final title = value('title');
-    if (title.isEmpty || title.length > 200) {
-      errors.add('Title must be 1 to 200 characters');
+    if (title.isEmpty) {
+      errors.add(
+        const BookImportError(
+          problem: 'Title is empty',
+          fix: 'Type the book\'s title.',
+          column: 'title',
+        ),
+      );
+    } else if (title.length > 200) {
+      errors.add(
+        BookImportError(
+          problem: 'Title is longer than 200 characters',
+          fix: 'Shorten the title to 200 characters or fewer.',
+          column: 'title',
+          value: title,
+          suggestion: title.substring(0, 200).trim(),
+        ),
+      );
     }
-    final authors = _list(value('authors'));
-    if (authors.isEmpty || authors.length > 10) {
-      errors.add('Enter 1 to 10 authors');
+    var authors = _list(value('authors'));
+    final hasNoAuthor = authors.isEmpty;
+    if (hasNoAuthor) {
+      authors = const [unknownAuthor];
+    } else if (authors.length > 10) {
+      errors.add(
+        BookImportError(
+          problem: 'More than 10 authors',
+          fix: 'A book can have up to 10 authors. Keep the first 10.',
+          column: 'authors',
+          value: value('authors'),
+          suggestion: authors.take(10).join('; '),
+        ),
+      );
     }
 
     int? whole(String key, int min, int max) {
@@ -352,7 +711,14 @@ BookImportPlan planBookImport(
       if (text.isEmpty) return null;
       final parsed = int.tryParse(text);
       if (parsed == null || parsed < min || parsed > max) {
-        errors.add('${_header(key)} must be a number from $min to $max');
+        errors.add(
+          BookImportError(
+            problem: '${_header(key)} is not a valid number',
+            fix: 'Type a whole number from $min to $max, or leave it empty.',
+            column: key,
+            value: text,
+          ),
+        );
         return null;
       }
       return parsed;
@@ -363,88 +729,173 @@ BookImportPlan planBookImport(
 
     final classIds = <int>{};
     for (final name in _list(value('classes'))) {
-      final id = lookups.classIds[name.toLowerCase()];
+      var id = lookups.classIds[name.toLowerCase()];
       if (id == null) {
-        errors.add('Class "$name" not found');
-      } else {
-        classIds.add(id);
+        final chosen = match(
+          'classes',
+          name,
+          lookups.classOptions,
+          line,
+          canLeaveEmpty: true,
+        );
+        if (chosen == null) isUnmatched = true;
+        id = int.tryParse(chosen ?? '');
       }
+      if (id != null) classIds.add(id);
     }
 
     final barcode = value('barcode');
     if (barcode.isEmpty) {
       // Optional: the system issues a code on import.
     } else if (barcode.length > 64 || barcode.contains('/')) {
-      errors.add('Barcode must be up to 64 characters without /');
+      errors.add(
+        BookImportError(
+          problem: 'Barcode is too long or contains /',
+          fix: 'Use up to 64 characters without /, or leave it empty and the system gives one.',
+          column: 'barcode',
+          value: barcode,
+        ),
+      );
     } else if (RegExp(r'^LB\d{6,}$', caseSensitive: false).hasMatch(barcode)) {
-      errors.add('Barcode "$barcode" is reserved for system-issued codes');
+      errors.add(
+        BookImportError(
+          problem: 'Barcode looks like a system code (LB followed by numbers)',
+          fix: 'Use your own accession number, or leave it empty and the system gives one.',
+          column: 'barcode',
+          value: barcode,
+        ),
+      );
     } else {
       final earlier = barcodeLines[barcode.toLowerCase()];
       if (earlier != null) {
-        errors.add('Barcode "$barcode" is also on row $earlier');
-      }
-    }
-
-    final categoryName = value('category')
-        .toLowerCase()
-        .replaceAll(RegExp(r'\s*>\s*'), ' > ');
-    String? categoryId;
-    if (categoryName.isEmpty) {
-      errors.add('Category is required');
-    } else if (!lookups.categoryIds.containsKey(categoryName)) {
-      errors.add('Category "${value('category')}" not found in this library');
-    } else {
-      categoryId = lookups.categoryIds[categoryName];
-      if (categoryId == null) {
         errors.add(
-          'Category "${value('category')}" exists under more than one parent; write Parent > Child',
+          BookImportError(
+            problem: 'Same barcode on two rows',
+            fix: 'Every copy needs its own barcode. Type a new one, or leave it empty and the system gives one.',
+            column: 'barcode',
+            value: barcode,
+            note: 'also on row $earlier',
+          ),
         );
       }
     }
 
-    final condition = value('condition').isEmpty
-        ? 'good'
-        : value('condition').toLowerCase();
-    if (!const ['good', 'fair', 'poor'].contains(condition)) {
-      errors.add('Condition must be good, fair or poor');
+    final categoryText = value('category');
+    final categoryName = categoryText.toLowerCase().replaceAll(
+      RegExp(r'\s*>\s*'),
+      ' > ',
+    );
+    String? categoryId;
+    if (categoryName.isEmpty) {
+      errors.add(
+        BookImportError(
+          problem: 'Category is empty',
+          fix: 'Choose the book\'s category.',
+          column: 'category',
+          options: categoryNames,
+        ),
+      );
+    } else {
+      // A name not in the library, or one used under two parents, is the user's choice.
+      categoryId =
+          lookups.categoryIds[categoryName] ??
+          match(
+            'category',
+            categoryText,
+            lookups.categoryOptions,
+            line,
+            canLeaveEmpty: false,
+          );
+      if (categoryId == null) isUnmatched = true;
     }
-    final priceText = value('price').replaceAll(RegExp(r'[₹,\s]'), '');
+
+    final conditionText = value('condition');
+    final condition = conditionText.isEmpty
+        ? 'good'
+        : const ['good', 'fair', 'poor'].contains(conditionText.toLowerCase())
+        ? conditionText.toLowerCase()
+        : match(
+            'condition',
+            conditionText,
+            conditionOptions,
+            line,
+            canLeaveEmpty: false,
+          );
+    if (condition == null) isUnmatched = true;
+    final priceText = value('price').replaceAll(
+      RegExp(r'₹|\brs\b\.?|\binr\b|[,\s]', caseSensitive: false),
+      '',
+    );
     final price = priceText.isEmpty ? 0.0 : double.tryParse(priceText);
     if (price == null || price < 0 || price > 10000000) {
-      errors.add('Price must be a number from 0 to 10000000');
+      errors.add(
+        BookImportError(
+          problem: 'Price is not an amount in rupees',
+          fix: 'Type the price in rupees as a number, such as 250, or leave it empty. Convert other currencies (\$) to rupees.',
+          column: 'price',
+          value: value('price'),
+        ),
+      );
     }
     final dateText = value('acquiredDate');
     final date = dateText.isEmpty ? null : parseImportDate(dateText);
     if (dateText.isNotEmpty && date == null) {
-      errors.add('Purchase Date "$dateText" is not a date; use 31/03/2024');
+      errors.add(
+        BookImportError(
+          problem: 'Purchase Date is not a date',
+          fix: 'Type the date as 31/03/2024, or leave it empty for today.',
+          column: 'acquiredDate',
+          value: dateText,
+        ),
+      );
     }
 
     final identity = [
       title,
-      authors.firstOrNull ?? '',
+      authors.first,
       value('edition'),
       value('publisher'),
       '${year ?? ''}',
-    ].map(_words).join('|');
+    ].map(importKey).join('|');
     final existing = books[identity];
     if (existing != null &&
         categoryId != null &&
         existing.categoryId != categoryId) {
-      errors.add('Category differs from row ${existing.firstLine} (same book)');
+      errors.add(
+        BookImportError(
+          problem: 'Copies of the same book have different categories',
+          fix: 'All copies of a book need the same category. Use the category of its first copy.',
+          column: 'category',
+          value: value('category'),
+          note: 'row ${existing.firstLine} has "${existing.categoryLabel}"',
+          suggestion: existing.categoryLabel,
+          options: categoryNames,
+        ),
+      );
     }
 
     if (errors.isNotEmpty) {
       issues.add(BookImportIssue(line, title, errors));
       continue;
     }
+    // Waits for the user's choice in the preview; the plan is made again once they choose.
+    if (isUnmatched) continue;
+    if (hasNoAuthor) unknownAuthorLines.add(line);
     if (barcode.isNotEmpty) barcodeLines[barcode.toLowerCase()] = line;
     String? orNull(String key) => value(key).isEmpty ? null : value(key);
     final group = books.putIfAbsent(
       identity,
       () => BookImportBook(
+        identity: identity,
         firstLine: line,
         title: title,
         categoryId: categoryId!,
+        categoryLabel:
+            lookups.categoryOptions
+                .where((option) => option.value == categoryId)
+                .firstOrNull
+                ?.label ??
+            categoryText,
         book: {
           'title': title,
           'subtitle': orNull('subtitle'),
@@ -468,14 +919,25 @@ BookImportPlan planBookImport(
         barcode: barcode.isEmpty ? null : barcode,
         libraryId: lookups.libraryId,
         shelf: orNull('shelf'),
-        condition: condition,
+        condition: condition!,
         price: price!,
         date: date,
       ),
     );
   }
-  return BookImportPlan(books.values.toList(), issues);
+  final bookList = books.values.toList();
+  return BookImportPlan(
+    bookList,
+    issues,
+    columns: columns,
+    values: values.values.toList(),
+    unknownAuthorLines: unknownAuthorLines,
+    duplicates: await findLikelyDuplicates(bookList, choices.keptApart, slices),
+  );
 }
+
+/// The template's name for column [key], as the user sees it.
+String bookImportHeader(String key) => _header(key);
 
 String _header(String key) =>
     bookImportColumns.firstWhere((column) => column.key == key).header;
@@ -526,13 +988,16 @@ List<List<String>> bookImportInstructionRows() => [
     'One row per physical copy. Delete the example rows and keep the header row.',
   ],
   [
+    'Your own sheet works too: the import page asks which column is which, and which Condition, Category or Class each of your own values means.',
+  ],
+  [
     'Every copy goes into the library you choose on the import page, so there is no Library column. Category must be one of that library\'s categories.',
   ],
   [
     'Rows with the same Title, first Author, Edition, Publisher and Year are one book; its copies are grouped under it.',
   ],
   [
-    'A book already in the catalogue gets the new copies added to it. A barcode that already exists is refused.',
+    'Importing a file again adds only what the library does not have yet: a row whose barcode is already a copy of that book is skipped, and a book already in the catalogue gets only the rows without a barcode beyond the copies it already has. A barcode used by another book is refused.',
   ],
   [
     'The book details (Category, Subtitle, Classes, ...) come from the first row of each book.',

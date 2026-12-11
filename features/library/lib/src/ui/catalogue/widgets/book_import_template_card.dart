@@ -7,10 +7,11 @@ class BookImportTemplateCard extends StatelessWidget {
 
   final Future<void> Function(String format) onDownload;
 
-  static const _requiredColumns = ['Title', 'Authors', 'Category'];
+  static const _requiredColumns = ['Title', 'Category'];
 
   static const _optionalColumns = [
     'Barcode',
+    'Authors',
     'Shelf',
     'Condition',
     'Price',

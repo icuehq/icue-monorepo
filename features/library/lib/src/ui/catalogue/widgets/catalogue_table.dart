@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_library/school_library.dart';
 import 'package:school_library/src/ui/catalogue/widgets/catalogue_filter_header.dart';
+import 'package:school_library/src/ui/catalogue/widgets/delete_book.dart';
 import 'package:school_library/src/ui/shared/library_filter.dart';
 import 'package:school_library/src/ui/shared/library_status_chip.dart';
 
@@ -156,6 +157,12 @@ class CatalogueTable extends StatelessWidget {
           inline: true,
           onPressed: (book) =>
               context.pushNamed(LibraryRoutes.libraryBookFormName, extra: book),
+        ),
+        IcueTableRowAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          destructive: true,
+          onPressed: (book) => confirmDeleteBook(context, book),
         ),
       ],
       columns: [

@@ -3,10 +3,7 @@ import { assets as a, maintenance as m } from '../src/inventory/assets';
 import { masters } from '../src/inventory/masters';
 import { runCallable, type CallableDef } from '../src/shared/callable';
 import { dayTimestamp } from '../src/shared/dates';
-import {
-  seedBalance,
-  seedStore,
-} from './fixtures';
+import { seedBalance, seedStore } from './fixtures';
 import { clearFirestore, db } from './setup';
 
 const BRANCH = 'orgs/8/zones/147/branches/427';
@@ -54,14 +51,22 @@ describe('assets and maintenance', () => {
   });
 
   it('receiving against a purchase request records the arrival on it', async () => {
-    await db().doc(`${BRANCH}/inventoryPurchaseRequests/pr`).set({
-      storeId: store,
-      status: 'open',
-      lineItems: [{ itemId: laptop, variantId: null, quantity: 4, received: 0, damaged: 0 }],
-      history: [],
-    });
+    await db()
+      .doc(`${BRANCH}/inventoryPurchaseRequests/pr`)
+      .set({
+        storeId: store,
+        status: 'open',
+        lineItems: [{ itemId: laptop, variantId: null, quantity: 4, received: 0, damaged: 0 }],
+        history: [],
+      });
     const viaRequest = (quantity: number, damaged: number) =>
-      run(a.receive, { itemId: laptop, storeId: store, quantity, damaged, purchaseRequestId: 'pr' });
+      run(a.receive, {
+        itemId: laptop,
+        storeId: store,
+        quantity,
+        damaged,
+        purchaseRequestId: 'pr',
+      });
     expect((await viaRequest(2, 1)).ids).toHaveLength(2);
     expect(await get('inventoryPurchaseRequests/pr')).toMatchObject({
       status: 'partially_received',
@@ -71,7 +76,9 @@ describe('assets and maintenance', () => {
     expect((await viaRequest(0, 1)).ids).toHaveLength(0);
     expect(await get('inventoryPurchaseRequests/pr')).toMatchObject({ status: 'received' });
     expect(await code(viaRequest(1, 0))).toBe('failed-precondition'); // closed to receipts
-    expect(await code(run(a.receive, { itemId: laptop, storeId: store, quantity: 0, damaged: 1 }))).not.toBe('ok');
+    expect(
+      await code(run(a.receive, { itemId: laptop, storeId: store, quantity: 0, damaged: 1 })),
+    ).not.toBe('ok');
   });
 
   it('receiving creates unregistered units; registering fills them in once', async () => {
@@ -89,7 +96,12 @@ describe('assets and maintenance', () => {
     expect(await code(run(a.setCondition, { id: received.ids[0], condition: 'good' }))).toBe(
       'failed-precondition',
     );
-    await run(a.register, { id: received.ids[0], serialNumber: 'SN9', make: 'Dell', condition: 'good' });
+    await run(a.register, {
+      id: received.ids[0],
+      serialNumber: 'SN9',
+      make: 'Dell',
+      condition: 'good',
+    });
     expect(await get(`inventoryAssets/${received.ids[0]}`)).toMatchObject({
       status: 'available',
       serialNumber: 'SN9',

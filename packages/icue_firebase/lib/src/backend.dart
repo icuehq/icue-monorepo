@@ -13,15 +13,22 @@ String newRequestId() => FirebaseFirestore.instance.collection('_').doc().id;
 /// Calls the callable [name] (e.g. `session-sync`) with a `requestId`.
 ///
 /// Transient failures are retried with the same `requestId`, so the server
-/// applies the operation at most once. Returns the callable's raw result.
+/// applies the operation at most once. [timeout] overrides the client's 70-second wait for long
+/// callables. Returns the callable's raw result.
 Future<Object?> callFunction(
   String name, {
   Map<String, Object?> data = const {},
   String? requestId,
   int retries = 2,
+  Duration? timeout,
 }) async {
   final callable = FirebaseFunctions.instanceFor(region: functionsRegion)
-      .httpsCallable(name);
+      .httpsCallable(
+        name,
+        options: timeout == null
+            ? null
+            : HttpsCallableOptions(timeout: timeout),
+      );
   final payload = {...data, 'requestId': requestId ?? newRequestId()};
   for (var attempt = 0; ; attempt++) {
     try {

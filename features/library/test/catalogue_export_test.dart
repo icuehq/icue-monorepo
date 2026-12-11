@@ -1,3 +1,4 @@
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_library/school_library.dart';
 import 'package:school_library/src/export/catalogue_export.dart';
@@ -62,12 +63,43 @@ void main() {
     expect(row[catalogueExportHeader.indexOf('Status')], 'Inactive');
   });
 
-  test('the workbook reads back as the same rows', () {
+  test('the workbook reads back as the same rows', () async {
     final rows = _rows([_book(), _book(title: 'Malgudi Days')]);
 
     expect(
-      readSheetRows('books.xlsx', catalogueWorkbook(rows)),
+      await readSheetRows('books.xlsx', catalogueWorkbook(rows)),
       rows.map((row) => [...row]).toList(),
     );
+  });
+
+  test('reads an Excel-saved sheet: shared, rich-text, empty strings and empty shared cells', () async {
+    // Excel keeps cell text in sharedStrings.xml, unlike the inline strings the app writes.
+    const workbook =
+        '<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="Copies" sheetId="1" r:id="rId1"/></sheets></workbook>';
+    const relations =
+        '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>';
+    const shared =
+        '<sst><si><t>Wings of Fire</t></si>'
+        '<si><r><rPr><b/></rPr><t>Kalam</t></r><r><t xml:space="preserve"> &amp; Tiwari</t></r></si>'
+        '<si/><si><t>B-12</t></si></sst>';
+    const sheet =
+        '<worksheet><sheetData>'
+        '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1"/>'
+        '<c r="D1" t="s"><v>2</v></c><c r="E1"><v>1999.0</v></c></row>'
+        '<row r="2"><c r="A2" t="s"/><c r="B2" t="s"><v>3</v></c></row>'
+        '</sheetData></worksheet>';
+    final bytes = ZipEncoder().encode(
+      Archive()
+        ..add(ArchiveFile.string('xl/workbook.xml', workbook))
+        ..add(ArchiveFile.string('xl/_rels/workbook.xml.rels', relations))
+        ..add(ArchiveFile.string('xl/sharedStrings.xml', shared))
+        ..add(ArchiveFile.string('xl/worksheets/sheet1.xml', sheet)),
+    );
+
+    expect(await readSheetRows('books.xlsx', bytes), [
+      ['Wings of Fire', 'Kalam & Tiwari', '', '', '1999'],
+      ['', 'B-12'],
+    ]);
   });
 }

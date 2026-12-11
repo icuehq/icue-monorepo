@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:school_library/src/import/concurrent.dart';
 import 'package:school_library/src/models/library_copies.dart';
 import 'package:school_library/src/models/library_fines.dart';
+import 'package:school_library/src/models/library_imports.dart';
 import 'package:school_library/src/models/library_incidents.dart';
 import 'package:school_library/src/models/library_insights.dart';
 import 'package:school_library/src/models/library_loans.dart';
@@ -264,26 +265,51 @@ class LibraryService {
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _byIds(
     String collection,
     Iterable<String> ids,
+  ) => _whereIn(collection, FieldPath.documentId, ids);
+
+  /// Documents of [collection] whose [field] is one of [values], as [_byIds].
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _whereIn(
+    String collection,
+    Object field,
+    Iterable<String> values,
   ) async {
     final reference = await branchCollection(collection);
-    final unique = ids.toSet().toList();
+    final unique = values.toSet().toList();
     final chunks = [
       for (var start = 0; start < unique.length; start += 30)
         unique.skip(start).take(30).toList(),
     ];
     final found = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     await forEachConcurrently(chunks, 6, (chunk) async {
-      found.addAll(
-        (await reference.where(FieldPath.documentId, whereIn: chunk).get())
-            .docs,
-      );
+      found.addAll((await reference.where(field, whereIn: chunk).get()).docs);
     });
     return found;
   }
 
-  /// The [barcodes] that already belong to a copy (its document ID).
-  Future<Set<String>> existingBarcodes(List<String> barcodes) async => {
-    for (final document in await _byIds('libraryCopies', barcodes)) document.id,
+  /// The [barcodes] that already belong to a copy (its document ID), each with its copy's title.
+  Future<Map<String, String>> existingBarcodes(List<String> barcodes) async => {
+    for (final document in await _byIds('libraryCopies', barcodes))
+      document.id: document.data()['catalogueId'] as String,
+  };
+
+  /// The catalogue titles with the given identity keys (`titleIdentityKey`), each with its ID and
+  /// copies in [libraryId] (`holdings`, kept by the copy triggers and the import finish step).
+  Future<Map<String, ({String id, int held})>> existingTitles(
+    List<String> identityKeys,
+    String libraryId,
+  ) async => {
+    for (final document in await _whereIn(
+      'libraryCatalogue',
+      'identityKey',
+      identityKeys,
+    ))
+      document.data()['identityKey'] as String: (
+        id: document.id,
+        held:
+            ((document.data()['holdings'] as Map?)?[libraryId] as num?)
+                ?.toInt() ??
+            0,
+      ),
   };
 
   /// A librarian sees only the policies of the libraries assigned to them.
@@ -570,21 +596,45 @@ class LibraryService {
     return (items: [for (final id in ids) ?found[id]], hasMore: page.hasMore);
   }
 
-  // --- writes: masters are plain client CRUD (`firestore.rules`); books and copy status are callables, same requestId on user retry ---
+  // --- writes: masters are plain client CRUD (`firestore.rules`); book delete is a callable, same requestId on user retry ---
 
-  /// Returns the new copies' barcodes.
-  Future<List<String>> createBook(
-    Map<String, Object?> data, {
-    String? requestId,
-  }) async {
+  /// Counts a bulk import's titles and copies once, updates search and writes its single audit
+  /// entry (`library.import.finish`). Large imports take minutes, so the call may wait up to an hour.
+  Future<({int titlesCreated, int copiesAdded})> finishImport(
+    String importId,
+  ) async {
     final result = await callFunction(
-      'library-book-create',
-      data: data,
+      'library-import-finish',
+      data: {'importId': importId},
+      timeout: const Duration(hours: 1),
+    ) as Map<Object?, Object?>;
+    return (
+      titlesCreated: (result['titlesCreated']! as num).toInt(),
+      copiesAdded: (result['copiesAdded']! as num).toInt(),
+    );
+  }
+
+  /// The caller's bulk imports still waiting for [finishImport] (its browser closed before the end).
+  Future<List<LibraryImport>> unfinishedImports() async {
+    final snapshot = await (await branchCollection(Collections.libraryImports))
+        .where('status', isEqualTo: LibraryImportStatus.running)
+        .where('createdBy', isEqualTo: FirebaseAuth.instance.currentUser!.uid)
+        .get();
+    return [
+      for (final document in snapshot.docs)
+        LibraryImport.fromMap(document.id, document.data()),
+    ];
+  }
+
+  /// Deletes a never-borrowed title with its copies (`library.book.delete`); the server refuses one with
+  /// borrowing history. Returns how many copies went with it.
+  Future<int> deleteBook(String catalogueId, {String? requestId}) async {
+    final result = await callFunction(
+      'library-book-delete',
+      data: {'catalogueId': catalogueId},
       requestId: requestId,
     ) as Map<Object?, Object?>;
-    return [
-      for (final row in result['barcodes']! as List<Object?>) row! as String,
-    ];
+    return result['copiesDeleted']! as int;
   }
 
   // ---- Dashboard and reports (Lib-8) ----

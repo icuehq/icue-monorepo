@@ -21,6 +21,7 @@ export const Collections = {
   libraryCatalogue: 'libraryCatalogue',
   libraryCopies: 'libraryCopies',
   libraryFines: 'libraryFines',
+  libraryImports: 'libraryImports',
   libraryLoans: 'libraryLoans',
   libraryMembers: 'libraryMembers',
   libraryStats: 'libraryStats',
@@ -104,6 +105,13 @@ export const MemberType = {
   EMPLOYEE: 'EMPLOYEE',
 } as const;
 export type MemberType = (typeof MemberType)[keyof typeof MemberType];
+
+/** A bulk book import: running while the client writes its titles and copies, done once library.import.finish has counted them. */
+export const LibraryImportStatus = {
+  running: 'running',
+  done: 'done',
+} as const;
+export type LibraryImportStatus = (typeof LibraryImportStatus)[keyof typeof LibraryImportStatus];
 
 /** Goods may still be received (and the request closed) in these statuses. */
 export const openPurchaseRequestStatuses = [PurchaseRequestStatus.open, PurchaseRequestStatus.partiallyReceived] as const;

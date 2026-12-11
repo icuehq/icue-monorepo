@@ -3,6 +3,7 @@ import './region';
 import { assets, maintenance } from './inventory/assets';
 import { masters } from './inventory/masters';
 import { copies as libraryCopies } from './library/copies';
+import { finish as finishLibraryImport } from './library/imports';
 import { sync, token } from './session';
 import { type AnyCallableDef, callable, routes } from './shared/callable';
 
@@ -22,19 +23,14 @@ export {
   statsInventoryBalances,
   statsInventoryItems,
 } from './inventory/stats';
-export {
-  syncCatalogueSearch,
-  syncFineSearch,
-  syncIncidentSearch,
-  syncLoanSearch,
-  syncLibraryMemberSearch,
-} from './library/search';
 export { outboxSend } from './shared/outbox';
 export { dailyInventory } from './inventory/daily';
 export { dailyLibrary } from './library/daily';
 export {
+  auditLibraryBooks,
   auditLibraryCatalogue,
-  auditLibraryCopies,
+  auditLibraryCopyDeletes,
+  auditLibraryCopyUpdates,
   auditLibraryFines,
   auditLibraryIncidents,
   auditLibraryLoans,
@@ -54,5 +50,6 @@ const mutations: AnyCallableDef[] = [
 export const { session, inventory, library } = routes([
   ['session.sync', sync],
   ['session.token', token],
+  ['library.import.finish', finishLibraryImport],
   ...mutations.map((def) => [def.name, callable(def)] as [string, unknown]),
 ]);

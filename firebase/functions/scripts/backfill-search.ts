@@ -13,7 +13,13 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { projectItem } from '../src/inventory/search';
-import { projectCatalogue, projectFine, projectIncident, projectLoan, projectMember } from '../src/library/search';
+import {
+  projectCatalogue,
+  projectFine,
+  projectIncident,
+  projectLoan,
+  projectMember,
+} from '../src/library/search';
 import { applyChange } from '../src/shared/searchMirror';
 
 const args = process.argv.slice(2);

@@ -1,5 +1,5 @@
-import { type DocumentData, type Firestore, type Timestamp } from 'firebase-admin/firestore';
-import { applyChange, prefixText, syncTrigger } from '../shared/searchMirror';
+import { type DocumentData } from 'firebase-admin/firestore';
+import { mirrorWrites, prefixText } from '../shared/searchMirror';
 
 export { prefixText };
 
@@ -43,15 +43,8 @@ export const projectCatalogue = (catalogueDocument: DocumentData) => {
   };
 };
 
-export const applyCatalogueChange = (
-  branchPath: string,
-  catalogueId: string,
-  after: DocumentData | undefined,
-  changedAt?: Timestamp,
-  db?: Firestore,
-) => applyChange(COLL, projectCatalogue, branchPath, catalogueId, after, changedAt, db);
-
-export const syncCatalogueSearch = syncTrigger(COLL, projectCatalogue);
+// Each library collection's search mirror runs inside its one trigger (`audit.ts`), not a trigger of its own.
+export const mirrorCatalogue = mirrorWrites(COLL, projectCatalogue);
 
 /** Issue Books search mirror (loans): whole words of the book title, member name or admission number. */
 const LOANS = 'libraryLoans';
@@ -67,15 +60,7 @@ const mirrorRow = (document: DocumentData, row: string[], text: string[]) => ({
 
 export const projectLoan = (loan: DocumentData) => mirrorRow(loan, LOAN_ROW, LOAN_TEXT);
 
-export const applyLoanChange = (
-  branchPath: string,
-  loanId: string,
-  after: DocumentData | undefined,
-  changedAt?: Timestamp,
-  db?: Firestore,
-) => applyChange(LOANS, projectLoan, branchPath, loanId, after, changedAt, db);
-
-export const syncLoanSearch = syncTrigger(LOANS, projectLoan);
+export const mirrorLoans = mirrorWrites(LOANS, projectLoan);
 
 /** Lost & Damaged search mirror (incidents): whole words of the book title, member name or admission number. */
 const INCIDENTS = 'libraryIncidents';
@@ -84,7 +69,7 @@ const INCIDENT_ROW = [...LOAN_TEXT, 'libraryId', 'status', 'type', 'createdAt'];
 export const projectIncident = (incident: DocumentData) =>
   mirrorRow(incident, INCIDENT_ROW, LOAN_TEXT);
 
-export const syncIncidentSearch = syncTrigger(INCIDENTS, projectIncident);
+export const mirrorIncidents = mirrorWrites(INCIDENTS, projectIncident);
 
 /**
  * Members search mirror: whole words or typed prefixes of the member's name or admission number. `onLoan`
@@ -104,7 +89,7 @@ export const projectMember = (member: DocumentData) => ({
   prefixText: prefixText(member.name ?? '', member.admissionNumber ?? ''),
 });
 
-export const syncLibraryMemberSearch = syncTrigger(MEMBERS, projectMember);
+export const mirrorMembers = mirrorWrites(MEMBERS, projectMember);
 
 /** Fines search mirror: whole words or typed prefixes of the member name, admission number, book title or accession no. */
 const FINES = 'libraryFines';
@@ -113,4 +98,4 @@ const FINE_ROW = [...FINE_TEXT, 'libraryId', 'status', 'type', 'createdAt'];
 
 export const projectFine = (fine: DocumentData) => mirrorRow(fine, FINE_ROW, FINE_TEXT);
 
-export const syncFineSearch = syncTrigger(FINES, projectFine);
+export const mirrorFines = mirrorWrites(FINES, projectFine);

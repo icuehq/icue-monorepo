@@ -14,7 +14,7 @@ import { bump, type Counts, increments } from '../shared/statsCounts';
  *
  * ponytail: triggers are at-least-once and not retried, so a rare redelivered event counts twice and a failed one
  * is lost; key each event (a marker per event ID) if the figures must be exact. Every write also bumps one document
- * (~1 write/s sustained), so a bulk copy import may fail a few; split per library if that becomes visible.
+ * (~1 write/s sustained); new copies are counted once per acquisition record, not per copy, to stay under it.
  */
 /** Copy statuses with their own figure; under_maintenance and withdrawn share `outOfCirculation`. */
 const COPY_STATUSES: string[] = [
@@ -26,7 +26,7 @@ const COPY_STATUSES: string[] = [
 const OPEN_FINE = ['outstanding', 'partially_paid'];
 
 /** Signed amounts to add, for the branch and for each library they belong to. */
-class Tally {
+export class Tally {
   branch: Counts = {};
   libraries: Record<string, Counts> = {};
 
@@ -98,8 +98,19 @@ export function deltas(collection: string, { before, after }: Change) {
         break;
     }
   };
-  state(after, 1);
+  // A new copy is counted by its acquisition record (`libraryBooks`), once for all the copies it lists.
+  if (!(collection === 'libraryCopies' && !before)) state(after, 1);
   state(before, -1);
+  if (collection === 'libraryBooks' && after && !before) {
+    overall.add('copies', after.quantity, after.libraryId);
+    overall.add('available', after.quantity, after.libraryId);
+  }
+  // A deleted title (`library.book.delete`) leaves every library it was held in. Its copies go with it, but their
+  // triggers find no title to move `holdings` on, so the per-library title counts are taken off here.
+  if (collection === 'libraryCatalogue' && before && !after) {
+    for (const [libraryId, held] of Object.entries((before.holdings ?? {}) as Counts))
+      if (held > 0) overall.addLibrary('titles', -1, libraryId);
+  }
 
   if (collection === 'libraryLoans' && after) {
     const library = after.libraryId;
@@ -122,18 +133,27 @@ export function deltas(collection: string, { before, after }: Change) {
  * What a copy write adds to or takes from each catalogue title: copies per library (`libraries`), all copies
  * (`copies`) and copies on the shelf (`available`): `{catalogueId: {...}}`.
  */
-function holdingMoves({ before, after }: Change) {
+function holdingMoves(collection: string, { before, after }: Change) {
   const moves: Record<string, { libraries: Counts; copies: number; available: number }> = {};
-  for (const [copy, sign] of [
-    [after, 1],
-    [before, -1],
-  ] as const) {
-    if (!copy) continue;
-    const move = (moves[copy.catalogueId] ??= { libraries: {}, copies: 0, available: 0 });
-    bump(move.libraries, copy.libraryId, sign);
-    move.copies += sign;
-    if (copy.status === 'available') move.available += sign;
-  }
+  if (collection === 'libraryBooks') {
+    // Copies are created `available` with their acquisition record (`LibraryWrites.addCopies`).
+    if (after && !before)
+      moves[after.catalogueId] = {
+        libraries: { [after.libraryId]: after.quantity },
+        copies: after.quantity,
+        available: after.quantity,
+      };
+  } else
+    for (const [copy, sign] of [
+      [before ? after : undefined, 1],
+      [before, -1],
+    ] as const) {
+      if (!copy) continue;
+      const move = (moves[copy.catalogueId] ??= { libraries: {}, copies: 0, available: 0 });
+      bump(move.libraries, copy.libraryId, sign);
+      move.copies += sign;
+      if (copy.status === 'available') move.available += sign;
+    }
   return Object.entries(moves)
     .map(([id, move]) => ({
       id,
@@ -144,10 +164,39 @@ function holdingMoves({ before, after }: Change) {
     .filter((move) => move.libraries.length || move.copies || move.available);
 }
 
+/**
+ * The update that moves a title's copies: `holdings` per library, `copyCount`, `availableCopies` and `libraryIds`.
+ * A library the title enters or leaves changes that library's `titles` figure in [overall].
+ */
+export function holdingsUpdate(
+  title: DocumentData | undefined,
+  move: { libraries: [string, number][]; copies: number; available: number },
+  overall: Tally,
+) {
+  const holdings: Counts = { ...(title?.holdings ?? {}) };
+  const update: Record<string, unknown> = {};
+  for (const [libraryId, amount] of move.libraries) {
+    const held = holdings[libraryId] ?? 0;
+    holdings[libraryId] = held + amount;
+    update[`holdings.${libraryId}`] = held + amount;
+    if (held > 0 !== held + amount > 0) {
+      overall.addLibrary('titles', held + amount > 0 ? 1 : -1, libraryId);
+    }
+  }
+  // `libraryIds` lists the libraries holding copies, so the catalogue can be filtered by library.
+  // Set whole: a copy moved between libraries changes two at once, and one field takes one operation.
+  if (move.copies) update.copyCount = FieldValue.increment(move.copies);
+  if (move.available) update.availableCopies = FieldValue.increment(move.available);
+  update.libraryIds = Object.keys(holdings).filter((libraryId) => holdings[libraryId] > 0);
+  return update;
+}
+
 /** Applies a write's effect on the analytics summary. Collections the summary ignores cost nothing. */
 export async function recordStats(collection: string, change: Change): Promise<void> {
   const preview = deltas(collection, change);
-  const moves = collection === 'libraryCopies' ? holdingMoves(change) : [];
+  const moves = ['libraryCopies', 'libraryBooks'].includes(collection)
+    ? holdingMoves(collection, change)
+    : [];
   const loan = collection === 'libraryLoans' && !change.before ? change.after : undefined;
   if (preview.overall.empty && preview.daily.empty && !moves.length && !loan) return;
 
@@ -165,24 +214,8 @@ export async function recordStats(collection: string, change: Change): Promise<v
     const { overall, daily } = deltas(collection, change);
 
     titles.forEach((title, index) => {
-      if (!title.exists) return;
-      const holdings: Counts = { ...(title.data()?.holdings ?? {}) };
-      const update: Record<string, unknown> = {};
-      for (const [libraryId, amount] of moves[index].libraries) {
-        const held = holdings[libraryId] ?? 0;
-        holdings[libraryId] = held + amount;
-        update[`holdings.${libraryId}`] = held + amount;
-        if (held > 0 !== held + amount > 0) {
-          overall.addLibrary('titles', held + amount > 0 ? 1 : -1, libraryId);
-        }
-      }
-      // `libraryIds` lists the libraries holding copies, so the catalogue can be filtered by library.
-      // Set whole: a copy moved between libraries changes two at once, and one field takes one operation.
-      const { copies, available } = moves[index];
-      if (copies) update.copyCount = FieldValue.increment(copies);
-      if (available) update.availableCopies = FieldValue.increment(available);
-      update.libraryIds = Object.keys(holdings).filter((libraryId) => holdings[libraryId] > 0);
-      transaction.update(title.ref, update);
+      if (title.exists)
+        transaction.update(title.ref, holdingsUpdate(title.data(), moves[index], overall));
     });
 
     const libraryIds: string[] = member?.data()?.libraryIds ?? [];

@@ -168,7 +168,7 @@ export const masters = {
       });
       context.audit({
         action: 'inventory.seedDefaults',
-        documentPath: `${context.branchPath}`,
+        documentPath: context.branchPath,
         after: { categories },
       });
       return { categories };

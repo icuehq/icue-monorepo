@@ -33,6 +33,7 @@ void main() {
     expect(user.roles.single.id, 26);
     expect(user.orgType, 'School');
     expect(user.token, 'host-token');
+    expect(user.schoolName, 'Test School');
   });
 
   test('treats a missing or broken host session as signed out', () {

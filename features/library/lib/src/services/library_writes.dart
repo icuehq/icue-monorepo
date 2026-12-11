@@ -1,5 +1,7 @@
 import 'package:icue_firebase/icue_firebase.dart';
+import 'package:icue_ui/icue_ui.dart';
 import 'package:injectable/injectable.dart';
+import 'package:school_library/src/services/title_identity.dart';
 import 'package:school_library/src/services/write_support.dart';
 
 /// Starter borrowing rule for everyone in a library; add `libraryId`.
@@ -16,33 +18,29 @@ const defaultPolicy = <String, Object?>{
   'categoryIds': <String>[],
 };
 
-/// Library writes that need no Cloud Function: title create / edit / status, copy edit / move,
+/// The barcode the system issues as its [number]th copy: `LB000123`.
+String systemBarcode(int number) => 'LB${'$number'.padLeft(6, '0')}';
+
+/// Library writes that need no Cloud Function: title create / edit / status, adding copies, copy edit / move,
 /// manual member block and borrowing policy create / edit / status. `firestore.rules` checks the shape; each write stamps `lastWrite` and the audit
 /// triggers in `firebase/functions/src/library/audit.ts` log it. No retry idempotency.
 @lazySingleton
 class LibraryWrites {
+  /// Most copies [addCopies] creates at once: 200 copies, the record and the counter stay under
+  /// Firestore's 500 writes per transaction.
+  static const maxCopies = 200;
   static const _conditions = ['good', 'fair', 'poor'];
+
+  /// Barcodes the system issues; scanned ones may not use this shape, so they never take a future number.
+  static final _generatedBarcode = RegExp(r'^LB\d{6,}$', caseSensitive: false);
   static const _fineTypes = ['none', 'per_day', 'flat'];
   static const _policyMemberTypes = ['STUDENT', 'EMPLOYEE', 'all'];
 
-  String _words(Object? value) => ('${value ?? ''}'.toLowerCase())
-      .split(RegExp(r'[^\p{L}\p{N}]+', unicode: true))
-      .where((word) => word.isNotEmpty)
-      .join(' ');
-
-  /// Identity of a title: its bibliographic details.
-  String _identityKey(Map<String, Object?> book) {
-    final authors = book['authors']! as List<Object?>;
-    final parts = [
-      book['title'],
-      authors.first,
-      book['edition'],
-      book['publisher'],
-    ].map(_words).join('|');
-    return 'bib:$parts|${book['year'] ?? ''}';
-  }
-
   /// `uniqueKeys` document ID of a title key.
+  /// Up to 200 copies (or a title with its key) in one transaction can take longer than the SDK's
+  /// default 30 seconds on a slow network or the emulator.
+  static const _transactionTimeout = Duration(minutes: 2);
+
   String _titleKeyId(String key) =>
       'libraryTitle_${Uri.encodeComponent(key.trim().toLowerCase())}';
 
@@ -51,7 +49,7 @@ class LibraryWrites {
     final authors = book['authors'] as List<Object?>?;
     if (authors == null || authors.isEmpty) return null;
     final document = await (await branchCollection('uniqueKeys'))
-        .doc(_titleKeyId(_identityKey(book)))
+        .doc(_titleKeyId(titleIdentityKey(book)))
         .get();
     return (document.data()?['documentPath'] as String?)?.split('/').last;
   }
@@ -70,30 +68,33 @@ class LibraryWrites {
     if (authors == null || authors.isEmpty || authors.length > 10) {
       writeFail('Enter 1 to 10 authors');
     }
-    final key = _identityKey(fields);
+    final key = titleIdentityKey(fields);
     final catalogue = await branchCollection('libraryCatalogue');
     final reference = catalogue.doc(id);
     final keys = await branchCollection('uniqueKeys');
     final classIds = {...(fields['classIds']! as List).cast<int>()}.toList()
       ..sort();
+    final categoryReference = await schoolDocument(
+      'libraryCategories',
+      fields['categoryId']! as String,
+    );
+    final keyReference = keys.doc(_titleKeyId(key));
     await FirebaseFirestore.instance.runTransaction((transaction) async {
-      final before = id == null
-          ? null
-          : (await transaction.get(reference)).data();
-      final category = (await transaction.get(
-        await schoolDocument(
-          'libraryCategories',
-          fields['categoryId']! as String,
-        ),
-      )).data();
+      // All reads at once: one round trip instead of three.
+      final [categorySnapshot, keySnapshot, ...current] = await Future.wait([
+        transaction.get(categoryReference),
+        transaction.get(keyReference),
+        if (id != null) transaction.get(reference),
+      ]);
+      final before = current.firstOrNull?.data();
+      final category = categorySnapshot.data();
       if (category == null) writeFail('Category not found');
       if (category['status'] != 'active' &&
           before?['categoryId'] != fields['categoryId']) {
         writeFail('Category is inactive');
       }
       if (before == null || before['identityKey'] != key) {
-        final keyReference = keys.doc(_titleKeyId(key));
-        if ((await transaction.get(keyReference)).exists) {
+        if (keySnapshot.exists) {
           writeFail(
             'This book already exists in the catalogue',
             'already-exists',
@@ -131,7 +132,7 @@ class LibraryWrites {
           'lastWrite': writeStamp('libraryCatalogue.update'),
         });
       }
-    });
+    }, timeout: _transactionTimeout);
     return reference.id;
   }
 
@@ -141,6 +142,195 @@ class LibraryWrites {
       'updatedAt': FieldValue.serverTimestamp(),
       'lastWrite': writeStamp('libraryCatalogue.status'),
     });
+  }
+
+  /// Records books entering a library and creates one copy per unit, keyed by its barcode, in one
+  /// transaction. `data`: `catalogueId`, `libraryId`, `quantity`, optional `barcodes` (scanned, in copy
+  /// order; omitted: `LB000123` codes from `counters/libraryCopy`, or `reservedBarcodes` taken from it
+  /// beforehand with [reserveBarcodes]), `shelf`, `condition`, `price`,
+  /// `date` (`yyyy-MM-dd`), `reference`, `remarks`, per-copy `details` overriding them, and `importId`
+  /// when a bulk import writes them ([startImport]).
+  /// The acquisition record's ID is [requestId], so a retry returns the copies it already made.
+  /// Returns the barcodes.
+  Future<List<String>> addCopies(
+    Map<String, Object?> data,
+    String requestId,
+  ) async {
+    final quantity = data['quantity']! as int;
+    final scanned = (data['barcodes'] as List?)?.cast<String>();
+    final reserved = (data['reservedBarcodes'] as List?)?.cast<String>();
+    if (reserved != null && reserved.length != quantity) {
+      writeFail('Enter one barcode per copy');
+    }
+    final details = (data['details'] as List?)?.cast<Map<String, Object?>>();
+    if (quantity < 1 || quantity > maxCopies) {
+      writeFail('Enter 1 to $maxCopies copies');
+    }
+    if (scanned != null) {
+      if (scanned.length != quantity) writeFail('Enter one barcode per copy');
+      if (scanned.map((code) => code.toLowerCase()).toSet().length !=
+          quantity) {
+        writeFail('Barcodes must be different for every copy');
+      }
+      for (final code in scanned) {
+        if (code.isEmpty || code.length > 64 || code.contains('/')) {
+          writeFail('Barcode "$code" is not valid');
+        }
+        // shortcut: only checked here, not in firestore.rules; enforce there if LB codes ever collide.
+        if (_generatedBarcode.hasMatch(code)) {
+          writeFail('LB barcodes are issued by the system');
+        }
+      }
+    }
+    if (details != null && details.length != quantity) {
+      writeFail('Enter the details of every copy');
+    }
+    final condition = data['condition'] as String? ?? 'good';
+    final price = (data['price'] as num?) ?? 0;
+    for (final detail in [data, ...?details]) {
+      final value = detail['condition'];
+      if (value != null && !_conditions.contains(value)) {
+        writeFail('Invalid condition');
+      }
+      final cost = detail['price'] as num?;
+      if (cost != null && (cost < 0 || cost > 10000000)) {
+        writeFail('Price must be between 0 and 1,00,00,000');
+      }
+    }
+    final libraryId = data['libraryId']! as String;
+    final catalogueId = data['catalogueId']! as String;
+    final importId = data['importId'] as String?;
+    final book = await schoolDocument('libraryBooks', requestId);
+    final counter = await schoolDocument('counters', 'libraryCopy');
+    final library = await schoolDocument('libraries', libraryId);
+    final title = await schoolDocument('libraryCatalogue', catalogueId);
+    final copies = await branchCollection('libraryCopies');
+    final date = dayTimestamp(data['date'] as String? ?? todayIST());
+    return FirebaseFirestore.instance.runTransaction((transaction) async {
+      // All reads at once: one round trip instead of three.
+      final [done, librarySnapshot, titleSnapshot] = await Future.wait([
+        transaction.get(book),
+        transaction.get(library),
+        transaction.get(title),
+      ]);
+      if (done.exists) {
+        return (done.data()!['barcodes']! as List).cast<String>();
+      }
+      for (final (snapshot, what) in [
+        (librarySnapshot, 'Library'),
+        (titleSnapshot, 'Title'),
+      ]) {
+        if (!snapshot.exists) writeFail('$what not found');
+        if (snapshot.data()!['status'] != 'active') {
+          writeFail('$what is inactive');
+        }
+      }
+      final List<String> barcodes;
+      if (reserved != null) {
+        // Taken from the counter already ([reserveBarcodes]), so no copy has them.
+        barcodes = reserved;
+      } else if (scanned != null) {
+        barcodes = scanned;
+        final existing = await Future.wait([
+          for (final code in scanned) transaction.get(copies.doc(code)),
+        ]);
+        for (final snapshot in existing) {
+          if (snapshot.exists) {
+            writeFail(
+              'Barcode "${snapshot.id}" already exists',
+              'already-exists',
+            );
+          }
+        }
+      } else {
+        final next =
+            ((await transaction.get(counter)).data()?['next'] as int?) ?? 0;
+        barcodes = [
+          for (var number = next + 1; number <= next + quantity; number++)
+            systemBarcode(number),
+        ];
+        transaction.set(counter, {
+          'next': next + quantity,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      final uid = FirebaseAuth.instance.currentUser!.uid;
+      num totalPrice = 0;
+      for (var index = 0; index < quantity; index++) {
+        final detail = details?[index];
+        final copyPrice = (detail?['price'] as num?) ?? price;
+        totalPrice += copyPrice;
+        final copyDate = detail?['date'] as String?;
+        transaction.set(copies.doc(barcodes[index]), {
+          'catalogueId': catalogueId,
+          'libraryId': libraryId,
+          'shelf': detail?['shelf'] ?? data['shelf'],
+          'barcode': barcodes[index],
+          'bookId': book.id,
+          'importId': ?importId,
+          'acquiredDate': copyDate == null ? date : dayTimestamp(copyDate),
+          'price': copyPrice,
+          'condition': detail?['condition'] ?? condition,
+          'status': 'available',
+          'remarks': data['remarks'],
+          'activeLoanId': null,
+          'createdAt': FieldValue.serverTimestamp(),
+          'createdBy': uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      transaction.set(book, {
+        'importId': ?importId,
+        'catalogueId': catalogueId,
+        'libraryId': libraryId,
+        'quantity': quantity,
+        'date': date,
+        'price': price,
+        'totalPrice': totalPrice,
+        'reference': data['reference'],
+        'remarks': data['remarks'],
+        'barcodes': barcodes,
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': uid,
+        'lastWrite': writeStamp('libraryBook.create'),
+      });
+      return barcodes;
+    }, timeout: _transactionTimeout);
+  }
+
+  /// Takes [count] system barcode numbers from `counters/libraryCopy` at once and returns the first.
+  /// A bulk import reserves all it needs before writing, so its parallel transactions never contend on
+  /// the counter. Numbers of copies that then fail are skipped, never reused.
+  Future<int> reserveBarcodes(int count) async {
+    final counter = await schoolDocument('counters', 'libraryCopy');
+    return FirebaseFirestore.instance.runTransaction((transaction) async {
+      final next =
+          ((await transaction.get(counter)).data()?['next'] as int?) ?? 0;
+      transaction.set(counter, {
+        'next': next + count,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return next + 1;
+    });
+  }
+
+  /// Starts a bulk import of [fileName] into [libraryId]; returns its ID. The titles, copies and
+  /// acquisition records it writes carry it as `importId`, so their triggers skip them until
+  /// `library.import.finish` counts them all at once.
+  Future<String> startImport({
+    required String fileName,
+    required String libraryId,
+  }) async {
+    final reference = (await branchCollection(Collections.libraryImports))
+        .doc();
+    await reference.set({
+      'fileName': fileName,
+      'libraryId': libraryId,
+      'status': LibraryImportStatus.running,
+      'createdBy': FirebaseAuth.instance.currentUser!.uid,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return reference.id;
   }
 
   /// Shelf, condition and remarks of copy `data['id']`.

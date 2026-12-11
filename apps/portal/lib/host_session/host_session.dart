@@ -58,6 +58,8 @@ UserInfo? parseHostSession(String? raw) {
     final user = UserInfo.fromJson({
       ...loggedInUser,
       'Token': token,
+      // The host logs in with the school's account, so its name is the school's.
+      'SchoolName': loggedInUser['Name'],
       'OrgType': session['OrgType'],
       'TypeOfBusiness': session['TypeOfBusiness'],
     });

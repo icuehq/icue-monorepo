@@ -5,6 +5,7 @@ collections:
   - libraryCatalogue
   - libraryCopies
   - libraryFines
+  - libraryImports
   - libraryLoans
   - libraryMembers
   - libraryStats
@@ -19,6 +20,9 @@ enums:
   MemberType:
     doc: Who a library member is in the ERP.
     values: [STUDENT, EMPLOYEE]
+  LibraryImportStatus:
+    doc: "A bulk book import: running while the client writes its titles and copies, done once library.import.finish has counted them."
+    values: [running, done]
 
 constants:
   manualCopyStatuses:
@@ -122,6 +126,18 @@ documents:
 modelsPackage: school_library
 modelsDir: features/library/lib/src/models
 models:
+  library_imports:
+    LibraryImport:
+      doc: "One bulk book import (libraryImports). Its titles, copies and acquisition records carry importId; the per-document triggers skip them and library.import.finish updates counts, search and the single audit entry at the end."
+      id: id
+      fields:
+        fileName: string
+        libraryId: string
+        status: string
+        createdBy: string
+        createdAt: timestamp?
+        titlesCreated: { type: int, default: 0 }
+        copiesAdded: { type: int, default: 0 }
   library_copies:
     LibraryCopy:
       doc: "One physical book. The document ID is its barcode."
