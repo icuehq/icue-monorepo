@@ -20,6 +20,9 @@ List<RouteBase> libraryRoutes() => [
     builder: (context, state, child) {
       final shell = IcueModuleShell(
         title: 'Library',
+        subtitle: context.select<AuthProvider, String?>(
+          (auth) => auth.schoolName,
+        ),
         homePath: LibraryRoutes.library,
         // Librarians live in this module; there is no dashboard to go back to.
         exitPath: context.read<AuthProvider>().isLibrarian ? null : '/',

@@ -20,6 +20,7 @@ class IcueTableToolbar extends StatefulWidget {
     this.filters = const [],
     this.primaryAction,
     this.secondaryAction,
+    this.extraActions = const [],
     this.density = IcueTableDensity.spacious,
     this.onDensityChanged,
     this.hideableColumns = const [],
@@ -42,6 +43,9 @@ class IcueTableToolbar extends StatefulWidget {
   final List<IcueTableFilter> filters;
   final IcueTableAction? primaryAction;
   final IcueTableAction? secondaryAction;
+
+  /// More quiet buttons (e.g. downloads), shown before [secondaryAction].
+  final List<IcueTableAction> extraActions;
   final IcueTableDensity density;
   final ValueChanged<IcueTableDensity>? onDensityChanged;
   final List<IcueTableColumn<dynamic>> hideableColumns;
@@ -151,6 +155,10 @@ class _AdminTableToolbarState extends State<IcueTableToolbar> {
                   ],
                 ),
               ),
+              for (final action in widget.extraActions) ...[
+                _Cta(action: action, iconOnly: !wide, quiet: true),
+                const SizedBox(width: 6),
+              ],
               if (widget.secondaryAction != null) ...[
                 _Cta(
                   action: widget.secondaryAction!,

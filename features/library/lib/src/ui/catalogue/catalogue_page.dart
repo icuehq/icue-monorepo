@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
+import 'package:icue_firebase/icue_firebase.dart' show callableErrorMessage;
 import 'package:icue_ui/icue_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_library/school_library.dart';
+import 'package:school_library/src/export/catalogue_export.dart';
 import 'package:school_library/src/ui/catalogue/widgets/book_card.dart';
 import 'package:school_library/src/ui/catalogue/widgets/catalogue_empty_states.dart';
 import 'package:school_library/src/ui/catalogue/widgets/catalogue_filter_header.dart';
@@ -22,6 +24,7 @@ class CataloguePage extends StatefulWidget {
 
 class _CataloguePageState extends State<CataloguePage> {
   final _searchController = TextEditingController();
+  bool _downloading = false;
 
   @override
   void initState() {
@@ -48,6 +51,41 @@ class _CataloguePageState extends State<CataloguePage> {
 
   void _open(LibraryBook book) =>
       context.push('${LibraryRoutes.libraryBookDetails}?id=${book.id}');
+
+  /// Saves every title matching the current search and filters as an Excel workbook.
+  Future<void> _download() async {
+    final libraryProvider = context.read<LibraryProvider>();
+    setState(() => _downloading = true);
+    final List<LibraryBook> books;
+    try {
+      books = await libraryProvider.exportBooks();
+    } catch (error) {
+      if (mounted) IcueToast.error(context, callableErrorMessage(error));
+      return;
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+    if (!mounted) return;
+    if (books.isEmpty) return IcueToast.info(context, 'No books to download');
+    final rows = catalogueExportRows(
+      books,
+      categoryName: libraryProvider.categoryName,
+      className: libraryProvider.className,
+      libraryName: libraryProvider.libraryName,
+    );
+    final saved = await saveFileBytes(
+      'books-catalogue-${todayIST()}.xlsx',
+      catalogueWorkbook(rows),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    if (!mounted) return;
+    if (!saved) return IcueToast.info(context, 'Download cancelled');
+    final count = books.length;
+    IcueToast.success(
+      context,
+      'Downloaded $count ${count == 1 ? 'book' : 'books'} as Excel${count >= LibraryService.bookExportLimit ? '. The limit was reached; narrow the filters for the rest.' : ''}',
+    );
+  }
 
   void _clearFilters() {
     _searchController.clear();
@@ -85,6 +123,12 @@ class _CataloguePageState extends State<CataloguePage> {
         actions: [
           if (!isWide)
             IconButton(
+              tooltip: 'Download Excel',
+              icon: const Icon(Icons.download_rounded),
+              onPressed: _downloading ? null : _download,
+            ),
+          if (!isWide)
+            IconButton(
               tooltip: 'Import books',
               icon: const Icon(Icons.upload_file_rounded),
               onPressed: () =>
@@ -109,6 +153,7 @@ class _CataloguePageState extends State<CataloguePage> {
                 onStatusChanged: setStatus,
                 onOpen: _open,
                 onClearFilters: _clearFilters,
+                onDownload: _downloading ? null : _download,
               ),
             )
           : Column(

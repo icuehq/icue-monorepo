@@ -27,6 +27,24 @@ void leaveToHost() {
   if (isMountedInHost) openInPlace('/');
 }
 
+/// Whether [hostUser] is another sign-in or branch than [current]: the
+/// session this app shows would then be stale.
+bool hostSessionChanged(UserInfo? hostUser, UserInfo? current) =>
+    hostUser?.token != current?.token ||
+    hostUser?.branchId != current?.branchId;
+
+/// Keeps this app on the host's current sign-in. The host may switch user or
+/// branch (or sign out) while this page is in another tab or in the browser's
+/// back/forward cache; when the page is shown again in that case it reloads, so
+/// nothing of the previous branch stays on screen. Call once the host session
+/// is adopted.
+void followHostSession(UserInfo? Function() currentUser) {
+  if (!isMountedInHost) return;
+  onPageShown(() {
+    if (hostSessionChanged(readHostSession(), currentUser())) reloadPage();
+  });
+}
+
 /// Parses the host's stored login response (`LoggedInUser` plus org fields).
 UserInfo? parseHostSession(String? raw) {
   if (raw == null || raw.isEmpty) return null;

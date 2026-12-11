@@ -112,6 +112,11 @@ class AuthService {
         // errors:ok a stale persisted user fails here; it counts as signed out.
         .then<User?>((user) => user, onError: (_) => null);
     if (!refresh && current?.uid == user.id.toString()) return true;
+    if (refresh) {
+      // An exchange already running may be for the session being replaced (the user or branch restored at
+      // start-up, before a host session took over): let it finish, then exchange again for this session.
+      await _firebaseSignIn;
+    }
     return _firebaseSignIn ??= _exchangeFirebaseToken().whenComplete(
       () => _firebaseSignIn = null,
     );

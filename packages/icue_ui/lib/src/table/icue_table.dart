@@ -46,6 +46,7 @@ class IcueTable<T> extends StatefulWidget {
     this.onClearFilters,
     this.primaryAction,
     this.secondaryAction,
+    this.extraActions = const [],
     this.emptyTitle = 'Nothing here yet',
     this.emptyMessage,
     this.emptyAction,
@@ -96,6 +97,9 @@ class IcueTable<T> extends StatefulWidget {
   final VoidCallback? onClearFilters;
   final IcueTableAction? primaryAction;
   final IcueTableAction? secondaryAction;
+
+  /// More quiet toolbar buttons (e.g. downloads), shown before [secondaryAction].
+  final List<IcueTableAction> extraActions;
 
   final String emptyTitle;
   final String? emptyMessage;
@@ -225,6 +229,7 @@ class _AdminTableState<T> extends State<IcueTable<T>> {
                   filters: widget.filters,
                   primaryAction: widget.primaryAction,
                   secondaryAction: widget.secondaryAction,
+                  extraActions: widget.extraActions,
                   density: _density,
                   onDensityChanged: showDisplay
                       ? (density) {

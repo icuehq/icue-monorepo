@@ -18,6 +18,7 @@ class CatalogueTable extends StatelessWidget {
     required this.onStatusChanged,
     required this.onOpen,
     required this.onClearFilters,
+    required this.onDownload,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class CatalogueTable extends StatelessWidget {
   final ValueChanged<CatalogueStatusFilter> onStatusChanged;
   final void Function(LibraryBook book) onOpen;
   final VoidCallback onClearFilters;
+
+  /// Saves the matching titles as Excel; null while a download runs.
+  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +125,13 @@ class CatalogueTable extends StatelessWidget {
           provider.bookLibraryId != null ||
           statusFilter != CatalogueStatusFilter.all,
       onClearFilters: onClearFilters,
+      extraActions: [
+        IcueTableAction(
+          label: 'Download Excel',
+          icon: Icons.download_rounded,
+          onPressed: onDownload,
+        ),
+      ],
       secondaryAction: IcueTableAction(
         label: 'Import',
         icon: Icons.upload_file_rounded,

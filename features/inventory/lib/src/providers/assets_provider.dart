@@ -82,6 +82,20 @@ class AssetsProvider extends LoadingProvider {
 
   String itemName(String id) => items[id]?.name ?? id;
 
+  /// Forgets everything loaded for the previous user or branch (sign-out or branch change).
+  void clearSession() {
+    assetList.reset();
+    unregisteredList.reset();
+    maintenanceList.reset();
+    storeId = null;
+    unregisteredStock = [];
+    assignments = [];
+    history = [];
+    items.clear();
+    errorMessage = null;
+    notifyListeners();
+  }
+
   /// Custody records and timeline of one asset.
   Future<void> loadDetail(String assetId) => load(() async {
     final masterLists = await Future.wait([

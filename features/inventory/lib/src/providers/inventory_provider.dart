@@ -28,6 +28,29 @@ class InventoryProvider extends LoadingProvider {
   DocumentSnapshot<Map<String, dynamic>>? _cursor;
   int _searchOffset = 0;
 
+  /// Bumped by [clearSession], so an item page still loading for the previous session is dropped.
+  int _session = 0;
+
+  /// Forgets everything loaded for the previous user or branch (sign-out or branch change).
+  void clearSession() {
+    _session++;
+    _service.clearCache();
+    categories = [];
+    units = [];
+    stores = [];
+    items.clear();
+    itemsLoading = false;
+    hasMoreItems = false;
+    itemSearch = '';
+    itemCategoryId = null;
+    inStock.clear();
+    itemStoreId = null;
+    _cursor = null;
+    _searchOffset = 0;
+    errorMessage = null;
+    notifyListeners();
+  }
+
   InventoryCategory? category(String? id) {
     for (final category in categories) {
       if (category.id == id) return category;
@@ -112,6 +135,7 @@ class InventoryProvider extends LoadingProvider {
     itemsLoading = true;
     errorMessage = null;
     notifyListeners();
+    final session = _session;
     try {
       final query = itemSearch.trim();
       if (query.isEmpty) {
@@ -120,6 +144,7 @@ class InventoryProvider extends LoadingProvider {
           storeId: itemStoreId,
           after: _cursor,
         );
+        if (session != _session) return;
         if (!more) items.clear();
         items.addAll(page.items);
         _cursor = page.cursor;
@@ -131,6 +156,7 @@ class InventoryProvider extends LoadingProvider {
           storeId: itemStoreId,
           offset: _searchOffset,
         );
+        if (session != _session) return;
         if (!more) items.clear();
         items.addAll(
           page.items.where(
@@ -142,9 +168,9 @@ class InventoryProvider extends LoadingProvider {
       }
       await _loadInStock();
     } catch (error) {
-      errorMessage = callableErrorMessage(error);
+      if (session == _session) errorMessage = callableErrorMessage(error);
     } finally {
-      itemsLoading = false;
+      if (session == _session) itemsLoading = false;
       notifyListeners();
     }
   }

@@ -12,6 +12,9 @@ class InventoryService {
 
   /// Set on sign-in. A [restricted] user reads only stores whose manager is [userId], and every list is
   /// narrowed to those stores.
+  /// Forgets the assigned stores; call when the signed-in user or branch changes.
+  void clearCache() => _assigned = null;
+
   void scopeTo({required String? userId, required bool restricted}) {
     _userId = userId;
     _restricted = restricted;

@@ -195,10 +195,62 @@ class LibraryProvider extends LoadingProvider {
   /// The Library filter is pointless with a single library.
   bool get showLibraryFilter => libraries.length > 1;
 
-  /// Drops the cached ERP classes (sign-out or branch change).
+  /// Forgets everything loaded for the previous user or branch (sign-out or branch change), so no page shows
+  /// another branch's data; pages load again on open.
   void clearSession() {
     _people.clearCache();
+    _service.clearCache();
+    access = const ModuleAccess();
+    libraries = [];
+    categories = [];
+    policies = [];
     standards = [];
+    for (final pager in [
+      books,
+      members,
+      loans,
+      fines,
+      incidents,
+      reportLoans,
+    ]) {
+      pager
+        ..clear()
+        ..loading = true;
+    }
+    bookSearch = '';
+    bookCategoryId = null;
+    bookClassId = null;
+    bookLibraryId = null;
+    bookStatus = null;
+    memberKind = MemberKind.all;
+    memberLibraryId = null;
+    memberBlocked = null;
+    memberOnLoan = false;
+    memberSearch = '';
+    loanLibraryId = null;
+    loanClassId = null;
+    loanSection = null;
+    loanPeriod = null;
+    loanRange = null;
+    loanDue = null;
+    loanSearch = '';
+    dueNext = [];
+    dueNextError = null;
+    fineLibraryId = null;
+    fineStatus = null;
+    fineType = null;
+    fineSearch = '';
+    incidentLibraryId = null;
+    incidentStatus = null;
+    incidentType = null;
+    incidentSearch = '';
+    createdBarcodes = const [];
+    reportRows = [];
+    reportCapped = false;
+    _reportLoansQuery = null;
+    _titles.clear();
+    errorMessage = null;
+    isLoading = true; // as on first open: skeletons until loadMasters, not another branch's lists
     notifyListeners();
   }
 
@@ -390,6 +442,15 @@ class LibraryProvider extends LoadingProvider {
     });
     return pager;
   }
+
+  /// Every title matching the catalogue's current search and filters, for a download.
+  Future<List<LibraryBook>> exportBooks() => _service.allBooks(
+    search: bookSearch,
+    libraryId: bookLibraryId,
+    categoryIds: categoryScope(bookCategoryId),
+    classId: bookClassId,
+    status: bookStatus,
+  );
 
   /// Loads the first page of fines and their totals for the current filters.
   Future<void> loadFines() => _loadSearchable(

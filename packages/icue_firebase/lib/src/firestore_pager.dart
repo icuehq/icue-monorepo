@@ -74,6 +74,22 @@ class FirestorePager<T> extends ChangeNotifier {
   /// Re-reads from the first page with the same source.
   Future<void> reload() => _fetch == null ? Future.value() : _go(0);
 
+  /// Forgets the source and its rows (sign-out or branch change); responses still in flight are dropped.
+  void clear() {
+    _generation++;
+    _loadGeneration++;
+    _fetch = null;
+    _failed = null;
+    _starts.length = 1;
+    items.clear();
+    pageIndex = 0;
+    hasNext = false;
+    total = null;
+    error = null;
+    loading = false;
+    notifyListeners();
+  }
+
   /// Repeats the page load that failed (see [error]).
   Future<void> retry() => _failed?.call() ?? reload();
 

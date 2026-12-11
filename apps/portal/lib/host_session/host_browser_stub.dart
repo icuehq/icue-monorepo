@@ -6,3 +6,7 @@ String? readSessionStorage(String key) => null;
 void openInPlace(String url) {}
 
 bool get isServedByFirebaseHosting => false;
+
+void onPageShown(void Function() callback) {}
+
+void reloadPage() {}

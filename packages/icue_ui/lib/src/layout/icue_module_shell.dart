@@ -45,6 +45,7 @@ class IcueModuleShell extends StatelessWidget {
     required this.location,
     required this.destinations,
     required this.child,
+    this.subtitle,
     this.icon,
     this.exitPath = '/',
     this.exitLabel = 'Dashboard',
@@ -53,6 +54,9 @@ class IcueModuleShell extends StatelessWidget {
   });
 
   final String title;
+
+  /// Shown under [title], e.g. the school's name; omitted when null or empty.
+  final String? subtitle;
   final IconData? icon;
 
   /// Where the back-to-dashboard entry goes; null hides the entry.
@@ -259,14 +263,18 @@ class IcueModuleShell extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              Text(
-                                'Workspace',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
+                              if (subtitle case final subtitle?
+                                  when subtitle.isNotEmpty)
+                                Text(
+                                  subtitle,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
                             ],
                           ),
                         ),

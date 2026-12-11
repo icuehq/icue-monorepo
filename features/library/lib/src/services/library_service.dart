@@ -61,6 +61,9 @@ class LibraryService {
 
   bool get restricted => _restricted;
 
+  /// Forgets the assigned libraries; call when the signed-in user or branch changes.
+  void clearCache() => _assigned = null;
+
   Future<List<SchoolLibrary>> libraries() async {
     if (!_restricted) {
       return _sortedNewest(
@@ -189,6 +192,49 @@ class LibraryService {
       ],
       hasMore: page.hasMore,
     );
+  }
+
+  /// Most titles one catalogue download holds.
+  static const bookExportLimit = 5000;
+
+  /// Every title matching the catalogue filters (up to [bookExportLimit]), newest first, for a download.
+  /// A [search] uses the text search like the list does.
+  Future<List<LibraryBook>> allBooks({
+    String search = '',
+    String? libraryId,
+    List<String>? categoryIds,
+    int? classId,
+    String? status,
+  }) async {
+    if (search.isEmpty) {
+      final query = await booksQuery(
+        libraryId: libraryId,
+        categoryIds: categoryIds,
+        classId: classId,
+        status: status,
+      );
+      final snapshot = await query.limit(bookExportLimit).get();
+      return [
+        for (final document in snapshot.docs)
+          LibraryBook.fromMap(document.id, document.data()),
+      ];
+    }
+    final books = <LibraryBook>[];
+    var hasMore = true;
+    while (hasMore && books.length < bookExportLimit) {
+      final page = await searchBooks(
+        search,
+        libraryId: libraryId,
+        categoryIds: categoryIds,
+        classId: classId,
+        status: status,
+        offset: books.length,
+        limit: 500,
+      );
+      books.addAll(page.items);
+      hasMore = page.hasMore && page.items.isNotEmpty;
+    }
+    return books.take(bookExportLimit).toList();
   }
 
   Future<LibraryBook?> book(String id) =>

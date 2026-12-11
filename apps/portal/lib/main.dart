@@ -46,6 +46,7 @@ Future<void> main() async {
       // Signed out locally; the router then sends the user to the host login.
       reportError(error, stack, 'Portal host session');
     }
+    followHostSession(() => authProvider.user);
   }
   runApp(PortalApp(authProvider: authProvider));
 }
@@ -62,21 +63,36 @@ class PortalApp extends StatefulWidget {
 class _PortalAppState extends State<PortalApp> {
   late final _router = createRouter(widget.authProvider);
   late final _libraryProvider = getIt<LibraryProvider>();
-  int? _userId;
+  String? _session;
+
+  /// The signed-in user and branch; signing out (null user) always changes it.
+  String? get _currentSession {
+    final auth = widget.authProvider;
+    final user = auth.user;
+    return user == null
+        ? null
+        : '${user.id}:${auth.selectedBranch?.id ?? user.branchId}';
+  }
 
   @override
   void initState() {
     super.initState();
-    _userId = widget.authProvider.user?.id;
+    _session = _currentSession;
     _updateCrashlyticsUser();
     widget.authProvider.addListener(_onAuthChanged);
   }
 
   void _onAuthChanged() {
-    final user = widget.authProvider.user;
-    if (user?.id != _userId) {
+    final session = _currentSession;
+    if (session != _session) {
+      // Another user or branch: drop everything loaded for the previous one.
       _libraryProvider.clearSession();
-      _userId = user?.id;
+      getIt<InventoryProvider>().clearSession();
+      getIt<StockProvider>().clearSession();
+      getIt<ProcurementProvider>().clearSession();
+      getIt<AssetsProvider>().clearSession();
+      getIt<InsightsProvider>().clearSession();
+      _session = session;
     }
     _updateCrashlyticsUser();
   }

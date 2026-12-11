@@ -150,7 +150,13 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
     final branch = _authProvider.selectedBranch;
     if (user?.id != _trackedUserId ||
         (branch != null && branch.id != _trackedBranchId)) {
+      // Another user or branch: drop everything loaded for the previous one.
       _libraryProvider.clearSession();
+      _inventoryProvider.clearSession();
+      _stockProvider.clearSession();
+      _procurementProvider.clearSession();
+      _assetsProvider.clearSession();
+      _insightsProvider.clearSession();
     }
     if (user?.id != _trackedUserId) {
       if (user == null) {

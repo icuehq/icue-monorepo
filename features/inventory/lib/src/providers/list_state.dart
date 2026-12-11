@@ -98,6 +98,16 @@ class ListState<T> {
     onChange();
   }
 
+  /// Forgets the filters and rows (sign-out or branch change) without loading again.
+  void reset() {
+    status = null;
+    search = '';
+    _seen = 0;
+    pager
+      ..clear()
+      ..loading = true;
+  }
+
   Future<void> clear() {
     status = null;
     search = '';
