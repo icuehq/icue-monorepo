@@ -10,7 +10,8 @@ class OverviewAttentionCard extends StatelessWidget {
     super.key,
   });
 
-  final Map<String, num?> stats;
+  /// Null while the figures are loading.
+  final Map<String, num?>? stats;
   final Map<String, String> targets;
 
   @override
@@ -18,7 +19,7 @@ class OverviewAttentionCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     String count(String key, String one, String many) {
-      final total = (stats[key] ?? 0).round();
+      final total = (stats?[key] ?? 0).round();
       return '$total ${total == 1 ? one : many}';
     }
 
@@ -32,7 +33,7 @@ class OverviewAttentionCard extends StatelessWidget {
         ),
         (
           'fines',
-          '${(stats['fines'] ?? 0).toRupees()} outstanding fines',
+          '${(stats?['fines'] ?? 0).toRupees()} outstanding fines',
           Icons.payments_outlined,
           Colors.amber.shade800,
         ),
@@ -49,7 +50,7 @@ class OverviewAttentionCard extends StatelessWidget {
           theme.colorScheme.error,
         ),
       ])
-        if ((stats[key] ?? 0) > 0) (targets[key]!, text, icon, color),
+        if ((stats?[key] ?? 0) > 0) (targets[key]!, text, icon, color),
     ];
 
     final hasIssues = items.isNotEmpty;
@@ -129,7 +130,12 @@ class OverviewAttentionCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            if (!hasIssues)
+            if (stats == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: IcueSkeletonPulse(child: IcueSkeletonBox(height: 20)),
+              )
+            else if (!hasIssues)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 child: Row(

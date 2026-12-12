@@ -6,12 +6,13 @@ import 'package:school_library/school_library.dart';
 class OverviewKpiGrid extends StatelessWidget {
   const OverviewKpiGrid({required this.stats, super.key});
 
-  final Map<String, num?> stats;
+  /// Null while the figures are loading.
+  final Map<String, num?>? stats;
 
   /// `82% of copies`, or null when either figure is unknown or zero.
   String? _share(String part, String whole, String suffix) {
-    final partValue = stats[part];
-    final wholeValue = stats[whole];
+    final partValue = stats?[part];
+    final wholeValue = stats?[whole];
     if (partValue == null || wholeValue == null || wholeValue <= 0) return null;
     return '${(partValue / wholeValue * 100).round()}% $suffix';
   }
@@ -20,17 +21,17 @@ class OverviewKpiGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final danger = theme.colorScheme.error;
-    final overdue = stats['overdue'] ?? 0;
-    final fines = stats['fines'] ?? 0;
-    final lost = stats['lost'] ?? 0;
-    final damaged = stats['damaged'] ?? 0;
+    final overdue = stats?['overdue'] ?? 0;
+    final fines = stats?['fines'] ?? 0;
+    final lost = stats?['lost'] ?? 0;
+    final damaged = stats?['damaged'] ?? 0;
 
-    // Every tile always shows; a figure that is missing reads 0.
+    // Every tile always shows; a figure missing from loaded stats reads 0.
     final tiles = <(String, String, num?, IconData, String?, String?, Color?)>[
       (
         'copies',
         'Total Books',
-        stats['copies'],
+        stats?['copies'],
         Icons.menu_book_outlined,
         null,
         LibraryRoutes.libraryCatalogue,
@@ -39,7 +40,7 @@ class OverviewKpiGrid extends StatelessWidget {
       (
         'available',
         'Available now',
-        stats['available'],
+        stats?['available'],
         Icons.check_circle_outline_rounded,
         _share('available', 'copies', 'of copies'),
         LibraryRoutes.libraryCatalogue,
@@ -48,7 +49,7 @@ class OverviewKpiGrid extends StatelessWidget {
       (
         'issued',
         'Issued Books',
-        stats['issued'],
+        stats?['issued'],
         Icons.swap_horiz_rounded,
         _share('issued', 'copies', 'of copies'),
         LibraryRoutes.libraryCirculation,
@@ -57,7 +58,7 @@ class OverviewKpiGrid extends StatelessWidget {
       (
         'lost',
         'Lost books',
-        stats['lost'],
+        stats?['lost'],
         Icons.report_gmailerrorred_outlined,
         _share('lost', 'copies', 'of copies'),
         LibraryRoutes.libraryIncidents,
@@ -66,7 +67,7 @@ class OverviewKpiGrid extends StatelessWidget {
       (
         'damaged',
         'Damaged books',
-        stats['damaged'],
+        stats?['damaged'],
         Icons.broken_image_outlined,
         _share('damaged', 'copies', 'of copies'),
         LibraryRoutes.libraryIncidents,
@@ -75,7 +76,7 @@ class OverviewKpiGrid extends StatelessWidget {
       (
         'outOfCirculation',
         'Out of circulation',
-        stats['outOfCirculation'],
+        stats?['outOfCirculation'],
         Icons.inventory_2_outlined,
         _share('outOfCirculation', 'copies', 'withdrawn or in repair'),
         LibraryRoutes.libraryCatalogue,
@@ -84,7 +85,7 @@ class OverviewKpiGrid extends StatelessWidget {
       (
         'overdue',
         'Overdue',
-        stats['overdue'],
+        stats?['overdue'],
         Icons.schedule_rounded,
         _share('overdue', 'pending', 'of active loans'),
         LibraryRoutes.libraryCirculation,
@@ -93,16 +94,20 @@ class OverviewKpiGrid extends StatelessWidget {
       (
         'fines',
         'Outstanding fines',
-        stats['fines'],
+        stats?['fines'],
         Icons.payments_outlined,
-        fines > 0 ? 'To be collected' : 'Nothing due',
+        stats == null
+            ? null
+            : fines > 0
+            ? 'To be collected'
+            : 'Nothing due',
         LibraryRoutes.libraryFines,
         fines > 0 ? danger : null,
       ),
       (
         'students',
         'Student members',
-        stats['students'],
+        stats?['students'],
         Icons.school_outlined,
         null,
         LibraryRoutes.libraryMembers,
@@ -111,7 +116,7 @@ class OverviewKpiGrid extends StatelessWidget {
       (
         'teachers',
         'Staff members',
-        stats['teachers'],
+        stats?['teachers'],
         Icons.person_outline_rounded,
         null,
         LibraryRoutes.libraryMembers,
@@ -133,7 +138,9 @@ class OverviewKpiGrid extends StatelessWidget {
                 in tiles)
               IcueKpiCard(
                 label: label,
-                value: key == 'fines'
+                value: stats == null
+                    ? null
+                    : key == 'fines'
                     ? (value ?? 0).toRupees()
                     : '${(value ?? 0).round()}',
                 icon: icon,
