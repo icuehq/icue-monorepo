@@ -257,6 +257,39 @@ class LibraryService {
     });
   }
 
+  /// Stickers for every available or issued copy in [libraryId], copies of a title together.
+  /// Server only: offline, the cache would pass off the few copies already seen as the whole library.
+  Future<List<CopyLabel>> libraryCopyLabels(String libraryId) async {
+    const serverOnly = GetOptions(source: Source.server);
+    final snapshot = await (await branchCollection('libraryCopies'))
+        .where('libraryId', isEqualTo: libraryId)
+        .where('status', whereIn: [CopyStatus.available, CopyStatus.issued])
+        .get(serverOnly);
+    final copies = [
+      for (final document in snapshot.docs)
+        LibraryCopy.fromMap(document.id, document.data()),
+    ];
+    final titles = {
+      for (final document in await _byIds('libraryCatalogue', [
+        for (final copy in copies) copy.catalogueId,
+      ], serverOnly))
+        document.id: LibraryBook.fromMap(document.id, document.data()).title,
+    };
+    return [
+      for (final copy in copies)
+        (
+          title: titles[copy.catalogueId] ?? '',
+          barcode: copy.barcode,
+          shelf: copy.shelf,
+        ),
+    ]..sort((left, right) {
+      final byTitle = left.title.toLowerCase().compareTo(
+        right.title.toLowerCase(),
+      );
+      return byTitle != 0 ? byTitle : left.barcode.compareTo(right.barcode);
+    });
+  }
+
   /// A copy by barcode (its document ID).
   Future<LibraryCopy?> findCopy(String code) =>
       _one('libraryCopies', code.trim(), LibraryCopy.fromMap);
@@ -264,15 +297,17 @@ class LibraryService {
   /// Documents of [collection] with the given [ids], 30 per query (Firestore `whereIn`), 6 queries at a time.
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _byIds(
     String collection,
-    Iterable<String> ids,
-  ) => _whereIn(collection, FieldPath.documentId, ids);
+    Iterable<String> ids, [
+    GetOptions? options,
+  ]) => _whereIn(collection, FieldPath.documentId, ids, options);
 
   /// Documents of [collection] whose [field] is one of [values], as [_byIds].
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _whereIn(
     String collection,
     Object field,
-    Iterable<String> values,
-  ) async {
+    Iterable<String> values, [
+    GetOptions? options,
+  ]) async {
     final reference = await branchCollection(collection);
     final unique = values.toSet().toList();
     final chunks = [
@@ -281,7 +316,9 @@ class LibraryService {
     ];
     final found = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     await forEachConcurrently(chunks, 6, (chunk) async {
-      found.addAll((await reference.where(field, whereIn: chunk).get()).docs);
+      found.addAll(
+        (await reference.where(field, whereIn: chunk).get(options)).docs,
+      );
     });
     return found;
   }
@@ -627,11 +664,16 @@ class LibraryService {
   }
 
   /// Deletes a never-borrowed title with its copies (`library.book.delete`); the server refuses one with
-  /// borrowing history. Returns how many copies went with it.
-  Future<int> deleteBook(String catalogueId, {String? requestId}) async {
+  /// borrowing history. With [libraryId] only its copies there go and the title stays. Returns how many
+  /// copies were deleted.
+  Future<int> deleteBook(
+    String catalogueId, {
+    String? libraryId,
+    String? requestId,
+  }) async {
     final result = await callFunction(
       'library-book-delete',
-      data: {'catalogueId': catalogueId},
+      data: {'catalogueId': catalogueId, 'libraryId': ?libraryId},
       requestId: requestId,
     ) as Map<Object?, Object?>;
     return result['copiesDeleted']! as int;

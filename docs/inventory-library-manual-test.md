@@ -667,7 +667,13 @@ Open **Library** from the dashboard. The Library hub displays 15 option grid til
     - Tap **Save changes**. **Expect** copy updated.
 - [ ] 2.2.5 **Print Spine & Barcode Labels**:
   - On copy `ACC-000001` sheet, tap **Print label** (or share labels action).
-  - **Expect** printable label preview renders accession barcode, call number, title, and library name.
+  - **Expect** an A4 sheet preview with a 50×25 mm sticker per copy (3 × 8 per sheet with cut lines, filled from the top left) showing the title, barcode and shelf. Print at 100% / Actual size.
+- [ ] 2.2.5a **Print a library's barcodes**:
+  - In **Books Catalogue** tap **Print barcodes**. With several libraries and no Library filter, select one and tap **Print**.
+  - **Expect** one sticker per `Available` or `Issued` copy in that library, copies of a title together; damaged, lost, withdrawn and under-maintenance copies are left out. Other filters and the search do not apply. A full-screen loader shows the number of barcodes and pages until the print window opens; with no internet it shows an error instead of printing part of the library.
+- [ ] 2.2.5b **Delete a book from one library**:
+  - In **Books Catalogue** tap **Delete** on a never-borrowed book with copies in two libraries, pick one library and confirm.
+  - **Expect** only that library's copies are deleted and the book stays in the other library. **All libraries** deletes the book itself. A librarian is offered only their own libraries.
 - [ ] 2.2.6 **Copy Maintenance State Transitions**:
   - Open Copy `ACC-000002` → tap **Change status** → select `under_maintenance`.
   - **Expect** status transitions to `Under maintenance` (amber); copy is excluded from available loans.

@@ -126,9 +126,13 @@ class _BookCopiesSectionState extends State<BookCopiesSection> {
               : IcueTableAction(
                   label: 'Print labels',
                   icon: Icons.print_outlined,
-                  onPressed: () => shareCopyLabels(widget.book.title, [
+                  onPressed: () => shareCopyLabels([
                     for (final copy in copies)
-                      (barcode: copy.barcode, shelf: copy.shelf),
+                      (
+                        title: widget.book.title,
+                        barcode: copy.barcode,
+                        shelf: copy.shelf,
+                      ),
                   ]),
                 ),
           emptyTitle: 'No physical copies registered yet',

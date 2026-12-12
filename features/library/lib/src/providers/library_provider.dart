@@ -692,9 +692,14 @@ class LibraryProvider extends LoadingProvider {
     reload: loadBooks,
   );
 
-  /// Deletes a title added by mistake, with its copies; refused (see [errorMessage]) once it was borrowed.
-  Future<bool> deleteBook(String id) => _write(
-    () => _service.deleteBook(id, requestId: newRequestId()),
+  /// Deletes a title added by mistake, with its copies, or only its copies in [libraryId];
+  /// refused (see [errorMessage]) once they were borrowed.
+  Future<bool> deleteBook(String id, {String? libraryId}) => _write(
+    () => _service.deleteBook(
+      id,
+      libraryId: libraryId,
+      requestId: newRequestId(),
+    ),
     reload: loadBooks,
   );
 

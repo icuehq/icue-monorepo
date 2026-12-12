@@ -1,6 +1,7 @@
 import {
   getFirestore,
   type DocumentReference,
+  type SetOptions,
   Timestamp,
   type Transaction,
 } from 'firebase-admin/firestore';
@@ -55,8 +56,8 @@ export class CallableContext {
     return getFirestore().collection(`${this.branchPath}/${collection}`).doc();
   }
 
-  set(ref: DocumentReference, data: Record<string, unknown>): void {
-    this.writes.push((transaction) => transaction.set(ref, data));
+  set(ref: DocumentReference, data: Record<string, unknown>, options: SetOptions = {}): void {
+    this.writes.push((transaction) => transaction.set(ref, data, options));
   }
 
   update(ref: DocumentReference, data: Record<string, unknown>): void {

@@ -182,8 +182,8 @@ class _CopyDialogState extends State<CopyDialog> {
             IconButton.filledTonal(
               tooltip: 'Print barcode label',
               icon: const Icon(Icons.print_outlined),
-              onPressed: () => shareCopyLabels(widget.title, [
-                (barcode: copy.barcode, shelf: copy.shelf),
+              onPressed: () => shareCopyLabels([
+                (title: widget.title, barcode: copy.barcode, shelf: copy.shelf),
               ]),
             ),
           ],

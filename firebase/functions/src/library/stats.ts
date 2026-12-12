@@ -131,7 +131,8 @@ export function deltas(collection: string, { before, after }: Change) {
 
 /**
  * What a copy write adds to or takes from each catalogue title: copies per library (`libraries`), all copies
- * (`copies`) and copies on the shelf (`available`): `{catalogueId: {...}}`.
+ * (`copies`) and copies on the shelf (`available`): `{catalogueId: {...}}`. A deleted copy moves nothing:
+ * only `library.book.delete` deletes copies, and it updates the title itself, once for all of them.
  */
 function holdingMoves(collection: string, { before, after }: Change) {
   const moves: Record<string, { libraries: Counts; copies: number; available: number }> = {};
@@ -143,12 +144,11 @@ function holdingMoves(collection: string, { before, after }: Change) {
         copies: after.quantity,
         available: after.quantity,
       };
-  } else
+  } else if (before && after)
     for (const [copy, sign] of [
-      [before ? after : undefined, 1],
+      [after, 1],
       [before, -1],
     ] as const) {
-      if (!copy) continue;
       const move = (moves[copy.catalogueId] ??= { libraries: {}, copies: 0, available: 0 });
       bump(move.libraries, copy.libraryId, sign);
       move.copies += sign;

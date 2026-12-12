@@ -20,6 +20,7 @@ class CatalogueTable extends StatelessWidget {
     required this.onOpen,
     required this.onClearFilters,
     required this.onDownload,
+    required this.onPrintLabels,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class CatalogueTable extends StatelessWidget {
 
   /// Saves the matching titles as Excel; null while a download runs.
   final VoidCallback? onDownload;
+
+  /// Prints a library's barcode stickers.
+  final VoidCallback onPrintLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +131,11 @@ class CatalogueTable extends StatelessWidget {
           statusFilter != CatalogueStatusFilter.all,
       onClearFilters: onClearFilters,
       extraActions: [
+        IcueTableAction(
+          label: 'Print barcodes',
+          icon: Icons.print_outlined,
+          onPressed: onPrintLabels,
+        ),
         IcueTableAction(
           label: 'Download Excel',
           icon: Icons.download_rounded,

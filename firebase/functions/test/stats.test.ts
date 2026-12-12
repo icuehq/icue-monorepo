@@ -106,12 +106,16 @@ describe('library analytics summary', () => {
       main: { titles: 1, copies: 1 },
       annex: { titles: 1, copies: 1 },
     });
-    await record('libraryCopies', copy('main'), undefined);
+    await record('libraryCopies', copy('main'), copy('annex'));
     expect((await read('overall'))?.libraries.main.titles).toBe(0);
     expect((await db().doc(`${BRANCH}/libraryCatalogue/t1`).get()).data()?.holdings).toEqual({
       main: 0,
-      annex: 1,
+      annex: 2,
     });
+    // `library.book.delete` takes deleted copies off the title itself, so their triggers leave it alone.
+    await record('libraryCopies', copy('annex'), undefined);
+    expect((await read('overall'))?.libraries.annex).toMatchObject({ titles: 1, copies: 1 });
+    expect((await db().doc(`${BRANCH}/libraryCatalogue/t1`).get()).data()?.copyCount).toBe(2);
   });
 
   it('a deleted title leaves the branch and every library that held it, copies included', async () => {

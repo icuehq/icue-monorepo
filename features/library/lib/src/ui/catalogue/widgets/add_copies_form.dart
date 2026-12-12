@@ -60,9 +60,9 @@ class _AddCopiesFormState extends State<AddCopiesForm> {
     );
     if (saved) {
       unawaited(
-        shareCopyLabels(widget.book.title, [
+        shareCopyLabels([
           for (final barcode in libraryProvider.createdBarcodes)
-            (barcode: barcode, shelf: shelf),
+            (title: widget.book.title, barcode: barcode, shelf: shelf),
         ]),
       );
     } else if (mounted) {

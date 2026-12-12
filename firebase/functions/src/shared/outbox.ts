@@ -52,8 +52,9 @@ export async function post(
   }
 }
 
-const IN_LIMIT = 30;
-const chunks = <T>(items: T[], size: number) =>
+/** Most values one Firestore `in` filter takes. */
+export const IN_LIMIT = 30;
+export const chunks = <T>(items: T[], size: number) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
     items.slice(i * size, i * size + size),
   );

@@ -179,7 +179,7 @@ Names below are logical; they deploy as `<group>-<name>` (`session.sync` → `se
 | Procurement | Purchase requests are created for one store by its staff (no approval), bought offline, and received on the request: `ProcurementWrites` save / receive / close are client Firestore writes; a receipt adds good units to the store's available stock at the item's default price and damaged units to its damaged stock in one transaction. Asset lines are received through `inventory.asset.receive` with `purchaseRequestId` (unregistered assets; damaged asset units are only counted on the request). There are no vendors, quotations, purchase orders, goods receipts or invoices. |
 | Assets | `inventory.asset.register`, `inventory.asset.assign/return/transfer/setCondition/retire`, `inventory.maintenance.save/setStatus` |
 | Library masters | Borrowing policies, libraries and categories are client Firestore writes. |
-| Copies | `library.book.delete` (a never-borrowed title with its copies, acquisitions and title key), `library.copy.update/move`, `library.import.finish` (counts a bulk book import once, §9) |
+| Copies | `library.book.delete` (a never-borrowed title with its copies, acquisitions and title key; with `libraryId`, only its copies in that library), `library.copy.update/move`, `library.import.finish` (counts a bulk book import once, §9) |
 | Members | `library.member.upsert/setStatus` |
 | Circulation | Client transactions (`LoanWrites`): issue, return, renew, mark lost. Notices come from `notices.ts` triggers. |
 | Reservations | Client transactions (`LoanWrites`): reserve, cancel. |
@@ -338,7 +338,7 @@ Types: inventory categories, items, opening stock, stores, assets; library catal
 
 - Lists on screen: CSV/XLSX generated client-side from the rows already loaded (current page or "all" up to 5000 rows).
 - Reports: Flutter pages through the report query (same rules as the list), resolves person names via Node per page, and writes CSV/XLSX (`excel`) or PDF (`pdf`). A progress indicator keeps the UI responsive. Ceiling: very large exports (100k+ rows) are slow in the browser; move to a Function once names are not needed or Node is callable server-side.
-- Labels: PDF generated in Flutter (`pdf` + `printing` packages) from the copy docs. Book copy labels are Code 128 on thermal roll labels, one per page.
+- Labels: PDF generated in Flutter (`pdf` + `printing` packages) from the copy docs. Book copy labels are Code 128 on A4 sticker sheets (3 × 8 stickers of 50×25 mm, with cut lines); asset labels are 50×25 mm thermal roll labels, one per page.
 
 ---
 

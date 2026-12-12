@@ -259,8 +259,9 @@ class _BookFormPageState extends State<BookFormPage> {
     if (saved && created.isNotEmpty) {
       final shelf = blankToNull(_shelf);
       unawaited(
-        shareCopyLabels(title, [
-          for (final barcode in created) (barcode: barcode, shelf: shelf),
+        shareCopyLabels([
+          for (final barcode in created)
+            (title: title, barcode: barcode, shelf: shelf),
         ]),
       );
     }
