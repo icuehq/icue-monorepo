@@ -123,6 +123,13 @@ void main() {
       expect(serialized['Mode'], equals('Pickup'));
     });
 
+    test('Sections without distinct ids stay distinct', () {
+      expect(
+        Section.fromJson(const {'Name': 'A'}),
+        isNot(Section.fromJson(const {'Name': 'B'})),
+      );
+    });
+
     test('Standards & Sections deserialize and serialize', () {
       final json = <String, dynamic>{
         'Id': 5,
