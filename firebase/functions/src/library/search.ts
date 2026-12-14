@@ -11,7 +11,6 @@ const ROW = [
   'authors',
   'publisher',
   'year',
-  'language',
   'categoryId',
   'classIds',
   'libraryIds',
@@ -31,6 +30,8 @@ export const projectCatalogue = (catalogueDocument: DocumentData) => {
   const keywordsText = (catalogueDocument.keywords ?? []).join(' ');
   return {
     ...projectRow(catalogueDocument),
+    // Not `language`: the text index reads that field as its language override and rejects null.
+    bookLanguage: catalogueDocument.language ?? null,
     authorsText,
     keywordsText,
     prefixText: prefixText(

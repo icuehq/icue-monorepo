@@ -189,7 +189,12 @@ class LibraryService {
     );
     return (
       items: [
-        for (final row in page.rows) LibraryBook.fromMap(row.id, row.data),
+        // The mirror stores the language as `bookLanguage` (`library/search.ts`).
+        for (final row in page.rows)
+          LibraryBook.fromMap(row.id, {
+            ...row.data,
+            'language': row.data['bookLanguage'],
+          }),
       ],
       hasMore: page.hasMore,
     );

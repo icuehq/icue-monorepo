@@ -5,8 +5,9 @@
  * backfilled document equals a live-mirrored one, and a document edited mid-run is never overwritten by an
  * older copy (each mirror row carries the source document's update time). Not a Cloud Function: run it by hand.
  *
- *   npm run search:backfill -- --project <id> [--branch org/zone/branch] [--write]
+ *   npm run search:backfill -- --project <id> [--branch org/zone/branch] [--library] [--write]
  *
+ * --library mirrors only the library collections.
  * Without --write it only prints how many documents it would mirror. Against the emulator set
  * FIRESTORE_EMULATOR_HOST; otherwise it uses your Application Default Credentials on the real project.
  */
@@ -27,9 +28,10 @@ const option = (name: string) => args[args.indexOf(`--${name}`) + 1];
 const project = args.includes('--project') ? option('project') : undefined;
 const only = args.includes('--branch') ? option('branch') : undefined;
 const write = args.includes('--write');
+const libraryOnly = args.includes('--library');
 if (!project) {
   console.error(
-    'Usage: npm run search:backfill -- --project <id> [--branch org/zone/branch] [--write]',
+    'Usage: npm run search:backfill -- --project <id> [--branch org/zone/branch] [--library] [--write]',
   );
   process.exit(1);
 }
@@ -60,6 +62,7 @@ async function main() {
   for (const path of branches) {
     console.log(path);
     for (const [collection, projection] of Object.entries(MIRRORS)) {
+      if (libraryOnly && !collection.startsWith('library')) continue;
       const snapshot = await db.collection(`${path}/${collection}`).get();
       console.log(`  ${collection}: ${snapshot.size}`);
       total += snapshot.size;

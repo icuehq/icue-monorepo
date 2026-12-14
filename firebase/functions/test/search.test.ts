@@ -145,6 +145,12 @@ describe('catalogue prefix text', () => {
     expect(prefixText('Garden, Garden')).toBe('gar gard garde');
   });
 
+  it('never writes `language`, which the text index treats as its language override', () => {
+    const row = projectCatalogue({ title: 'Panchatantra', language: 'Telugu' });
+    expect(row).not.toHaveProperty('language');
+    expect(row).toHaveProperty('bookLanguage', 'Telugu');
+  });
+
   it('covers title, authors and keywords', () => {
     const { prefixText: text } = projectCatalogue({
       title: 'Marigold',
