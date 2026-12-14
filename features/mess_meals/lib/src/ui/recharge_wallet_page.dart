@@ -58,6 +58,13 @@ class _RechargeWalletPageState extends State<RechargeWalletPage> {
       backgroundColor: theme.colorScheme.primary,
       appBar: AppBar(
         title: Text(l10n.rechargeWallet),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: l10n.history,
+            onPressed: () => context.push(MessMealsRoutes.walletHistoryPath),
+          ),
+        ],
         bottom: IcueContextBar(
           label: context.watch<ParentAuthProvider>().selectedStudent?.name,
         ),

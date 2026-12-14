@@ -1,3 +1,6 @@
+import 'package:icue_ui/icue_ui.dart';
+import 'package:intl/intl.dart';
+
 /// A child of the same parent whose wallet can be topped up (`/v2.0/getSiblings`).
 class WalletSibling {
   const WalletSibling({
@@ -57,4 +60,110 @@ class WalletTopUp {
   final Map<WalletSibling, int> amounts;
 
   int get total => amounts.values.fold(0, (sum, amount) => sum + amount);
+}
+
+/// Payment states a recharge can be filtered by; [label] is what rows carry.
+enum RechargeStatus {
+  initiated('PYMT_INIT', 'Initiated'),
+  completed('PYMT_CPLT', 'Completed'),
+  failed('PYMT_FAIL', 'Failed');
+
+  const RechargeStatus(this.code, this.label);
+  final String code;
+  final String label;
+}
+
+/// What the recharge history is narrowed to.
+class RechargeFilter {
+  const RechargeFilter({
+    required this.period,
+    this.status,
+    this.referenceId = '',
+  });
+
+  /// The month [now] falls in.
+  factory RechargeFilter.month(DateTime now) => RechargeFilter(
+    period: IcueFilterResult.byMonth(
+      month: DateFormat('MMMM', 'en_US').format(now),
+      year: '${now.year}',
+    ),
+  );
+
+  final IcueFilterResult period;
+  final RechargeStatus? status;
+  final String referenceId;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    ...switch (period.mode) {
+      IcueFilterMode.byDate => <String, dynamic>{
+        'ReportMode': 'bydate',
+        'FromDate': period.date!.toUsDate(),
+      },
+      IcueFilterMode.byRange => <String, dynamic>{
+        'ReportMode': 'byperiod',
+        'FromDate': period.range!.start.toUsDate(),
+        'ToDate': period.range!.end.toUsDate(),
+      },
+      IcueFilterMode.byMonth => <String, dynamic>{
+        'ReportMode': 'bymonth',
+        'Month': DateFormat('MMMM', 'en_US').parse(period.month!).month,
+        'Year': int.parse(period.year!),
+      },
+    },
+    'PaymentStatusCode': ?status?.code,
+    if (referenceId.isNotEmpty) 'ReferenceId': referenceId,
+  };
+}
+
+/// One wallet top-up payment (`/v2.0/fetchUserWalletPayments`).
+class WalletRecharge {
+  const WalletRecharge({
+    required this.id,
+    required this.paidAt,
+    required this.amount,
+    required this.subAmount,
+    required this.convenienceFee,
+    required this.referenceId,
+    required this.status,
+    required this.students,
+  });
+
+  factory WalletRecharge.fromJson(Map<String, dynamic> json) => WalletRecharge(
+    id: (json['Id'] as num).toInt(),
+    paidAt: DateTime.parse(json['PaymentDate'] as String).toLocal(),
+    amount: json['Amount'] as num? ?? 0,
+    subAmount: json['SubAmount'] as num? ?? 0,
+    convenienceFee: json['ConvenienceFee'] as num? ?? 0,
+    referenceId: json['ReferenceId'] as String? ?? '',
+    status: json['PaymentStatus'] as String? ?? '',
+    students: [
+      for (final student in json['Students'] as List<dynamic>? ?? <dynamic>[])
+        WalletRechargeShare.fromJson(student as Map<String, dynamic>),
+    ],
+  );
+
+  final int id;
+  final DateTime paidAt;
+
+  /// What was paid: [subAmount] plus [convenienceFee].
+  final num amount;
+  final num subAmount;
+  final num convenienceFee;
+  final String referenceId;
+  final String status;
+  final List<WalletRechargeShare> students;
+}
+
+/// How much of a recharge went to one child's wallet.
+class WalletRechargeShare {
+  const WalletRechargeShare({required this.name, required this.amount});
+
+  factory WalletRechargeShare.fromJson(Map<String, dynamic> json) =>
+      WalletRechargeShare(
+        name: (json['Name'] as String? ?? '').trim(),
+        amount: json['Amount'] as num? ?? 0,
+      );
+
+  final String name;
+  final num amount;
 }

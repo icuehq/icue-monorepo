@@ -1111,6 +1111,15 @@ class ParentLocalizationsEs extends ParentLocalizations {
       'Su pago aún no está confirmado. Si se debitó dinero de su cuenta, se confirmará en breve o su banco lo reembolsará. Compruebe el estado en unos minutos.';
 
   @override
+  String get rechargeHistory => 'Historial de recargas';
+
+  @override
+  String get referenceId => 'ID de referencia';
+
+  @override
+  String get allStatuses => 'Todos';
+
+  @override
   String get rechargeWallet => 'Recargar monedero';
 
   @override

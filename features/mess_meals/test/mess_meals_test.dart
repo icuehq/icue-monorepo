@@ -2,6 +2,8 @@ import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icue_payments/icue_payments.dart';
+import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
 import 'package:mess_meals/src/models/voucher_date_rules.dart';
@@ -247,6 +249,71 @@ void main() {
   );
 
   group('MessMealsService', () {
+    test('wallet recharge filters, rows and paging', () async {
+      final api = _FakeApiClient()
+        ..body = <String, dynamic>{
+          'metadata': [
+            {'total': 4},
+          ],
+          'data': [
+            {
+              'Id': 1488,
+              'ReferenceId': 'REF_1',
+              'Students': [
+                {'Id': 39880, 'Name': 'Mani', 'Amount': 50},
+              ],
+              'ConvenienceFee': 10,
+              'PaymentStatus': 'Completed',
+              'PaymentDate': '2026-12-12T13:48:42.471Z',
+              'SubAmount': 50,
+              'Amount': 60,
+            },
+          ],
+          'err': false,
+        };
+      final page = await MessMealsService(api).getWalletRecharges(
+        _student(),
+        RechargeFilter.month(DateTime(2026, 12, 13)),
+        page: 1,
+        pageSize: 2,
+      );
+      expect(api.lastPath, '/v2.0/fetchUserWalletPayments');
+      expect(api.lastData, containsPair('ReportMode', 'bymonth'));
+      expect(api.lastData, containsPair('Month', 12));
+      expect(api.lastData, containsPair('Year', 2026));
+      expect(api.lastData, isNot(contains('PaymentStatusCode')));
+      expect(api.lastData, isNot(contains('ReferenceId')));
+      expect(page?.hasMore, isTrue);
+      final payment = page!.items.single;
+      expect(
+        payment.paidAt,
+        DateTime.utc(2026, 12, 12, 13, 48, 42, 471).toLocal(),
+      );
+      expect(payment.amount, 60);
+      expect(payment.subAmount, 50);
+      expect(payment.convenienceFee, 10);
+      expect(payment.students.single.name, 'Mani');
+      expect(payment.students.single.amount, 50);
+
+      final range = RechargeFilter(
+        period: IcueFilterResult.byRange(
+          DateTimeRange(
+            start: DateTime(2026, 12, 11),
+            end: DateTime(2026, 12, 14),
+          ),
+        ),
+        status: RechargeStatus.completed,
+        referenceId: 'REF_1',
+      ).toJson();
+      expect(range, {
+        'ReportMode': 'byperiod',
+        'FromDate': '12/11/2026',
+        'ToDate': '12/14/2026',
+        'PaymentStatusCode': 'PYMT_CPLT',
+        'ReferenceId': 'REF_1',
+      });
+    });
+
     test('createVoucherOrder maps ConvFee to ConvenienceFee and keeps fixed fields', () async {
       final api = _FakeApiClient()
         ..body = {'OrderId': 'o1', 'paymentSessionId': 's1'};

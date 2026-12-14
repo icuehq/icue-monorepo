@@ -16,6 +16,14 @@ class VoucherPurchasePage {
   final bool hasMore;
 }
 
+/// Page of wallet recharges with whether the server has more.
+class WalletRechargePage {
+  const WalletRechargePage({required this.items, required this.hasMore});
+
+  final List<WalletRecharge> items;
+  final bool hasMore;
+}
+
 /// Endpoints of Mess & Meals (all `/v2.0`). Besides 4xx/5xx (shown by
 /// `ApiClient`), the server answers some refusals with a 2xx other than 200
 /// and a `message`; those are shown the same way and yield null.
@@ -157,6 +165,31 @@ class MessMealsService {
     return (body?['DatesAppl'] as List<dynamic>?)
         ?.map((e) => VoucherDay.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<WalletRechargePage?> getWalletRecharges(
+    ParentStudent s,
+    RechargeFilter filter, {
+    required int page,
+    int pageSize = 20,
+  }) async {
+    final body = await _post('/v2.0/fetchUserWalletPayments', <String, dynamic>{
+      ...filter.toJson(),
+      'PageNumber': page,
+      'PageSize': pageSize,
+      ..._scope(s),
+    });
+    if (body == null) return null;
+    final metadata = body['metadata'] as List<dynamic>? ?? <dynamic>[];
+    final total = metadata.isEmpty
+        ? 0
+        : (metadata.first as Map<String, dynamic>)['total'] as num? ?? 0;
+    return WalletRechargePage(
+      items: (body['data'] as List<dynamic>? ?? <dynamic>[])
+          .map((e) => WalletRecharge.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      hasMore: page * pageSize < total,
+    );
   }
 
   Future<List<WalletSibling>?> getSiblings(ParentStudent s) async {

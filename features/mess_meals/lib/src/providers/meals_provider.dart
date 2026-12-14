@@ -176,6 +176,11 @@ class MealsProvider extends ChangeNotifier {
     return WalletTopUpCheckout(_service, s, topUp: topUp);
   }
 
+  Future<WalletRechargePage?> getWalletRecharges(
+    RechargeFilter filter, {
+    required int page,
+  }) => _guard((s) => _service.getWalletRecharges(s, filter, page: page));
+
   Future<List<WalletSibling>> getSiblings() async =>
       await _guard(_service.getSiblings) ?? <WalletSibling>[];
 

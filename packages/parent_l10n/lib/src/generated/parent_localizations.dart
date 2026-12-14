@@ -2018,6 +2018,24 @@ abstract class ParentLocalizations {
   /// **'Your payment is not confirmed yet. If money was debited from your account, it will be confirmed shortly or refunded by your bank. Check the status in a few minutes.'**
   String get paymentAwaitingConfirmation;
 
+  /// No description provided for @rechargeHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Recharge History'**
+  String get rechargeHistory;
+
+  /// No description provided for @referenceId.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference ID'**
+  String get referenceId;
+
+  /// No description provided for @allStatuses.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get allStatuses;
+
   /// No description provided for @rechargeWallet.
   ///
   /// In en, this message translates to:

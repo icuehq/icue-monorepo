@@ -1102,6 +1102,15 @@ class ParentLocalizationsEn extends ParentLocalizations {
       'Your payment is not confirmed yet. If money was debited from your account, it will be confirmed shortly or refunded by your bank. Check the status in a few minutes.';
 
   @override
+  String get rechargeHistory => 'Recharge History';
+
+  @override
+  String get referenceId => 'Reference ID';
+
+  @override
+  String get allStatuses => 'All';
+
+  @override
   String get rechargeWallet => 'Recharge Wallet';
 
   @override

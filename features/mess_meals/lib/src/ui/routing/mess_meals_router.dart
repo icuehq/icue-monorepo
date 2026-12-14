@@ -10,6 +10,7 @@ import 'package:mess_meals/src/ui/purchase_options_page.dart';
 import 'package:mess_meals/src/ui/recharge_wallet_page.dart';
 import 'package:mess_meals/src/ui/select_meal_vouchers_page.dart';
 import 'package:mess_meals/src/ui/student_mess_details_page.dart';
+import 'package:mess_meals/src/ui/wallet_history_page.dart';
 import 'package:mess_meals/src/ui/widgets/checkout_summary_card.dart';
 import 'package:mess_meals/src/ui/widgets/wallet_summary_card.dart';
 import 'package:parent_l10n/parent_l10n.dart';
@@ -25,6 +26,10 @@ class MessMealsRoutes {
   /// Wallet recharge: a menu of its own on the home screen (child of `/`).
   static const String wallet = 'layout.wallet';
   static const String walletPath = '/layout.wallet';
+
+  /// Recharge history, child of [wallet].
+  static const String walletHistory = 'history';
+  static const String walletHistoryPath = '$walletPath/$walletHistory';
 
   /// Children of [hub].
   static const String mealMenu = 'layout.mealmenu';
@@ -51,6 +56,13 @@ List<RouteBase> messMealsWalletRoutes() => [
     name: 'recharge-wallet-page',
     path: MessMealsRoutes.wallet,
     builder: (_, _) => const RechargeWalletPage(),
+    routes: [
+      GoRoute(
+        name: 'wallet-recharge-history-page',
+        path: MessMealsRoutes.walletHistory,
+        builder: (_, _) => const WalletHistoryPage(),
+      ),
+    ],
   ),
 ];
 
