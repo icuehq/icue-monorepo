@@ -2024,6 +2024,12 @@ abstract class ParentLocalizations {
   /// **'Recharge History'**
   String get rechargeHistory;
 
+  /// No description provided for @referenceIdCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference ID copied'**
+  String get referenceIdCopied;
+
   /// No description provided for @referenceId.
   ///
   /// In en, this message translates to:
@@ -2035,6 +2041,12 @@ abstract class ParentLocalizations {
   /// In en, this message translates to:
   /// **'All'**
   String get allStatuses;
+
+  /// No description provided for @availableBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get availableBalance;
 
   /// No description provided for @rechargeWallet.
   ///

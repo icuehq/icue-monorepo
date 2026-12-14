@@ -1114,10 +1114,16 @@ class ParentLocalizationsEs extends ParentLocalizations {
   String get rechargeHistory => 'Historial de recargas';
 
   @override
+  String get referenceIdCopied => 'ID de referencia copiado';
+
+  @override
   String get referenceId => 'ID de referencia';
 
   @override
   String get allStatuses => 'Todos';
+
+  @override
+  String get availableBalance => 'Saldo';
 
   @override
   String get rechargeWallet => 'Recargar monedero';

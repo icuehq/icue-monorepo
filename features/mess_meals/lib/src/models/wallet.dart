@@ -13,6 +13,7 @@ class WalletSibling {
     this.primaryContact,
     this.secondaryContact,
     this.admissionNumber = '',
+    this.walletBalance = 0,
   });
 
   factory WalletSibling.fromJson(Map<String, dynamic> json) => WalletSibling(
@@ -25,6 +26,7 @@ class WalletSibling {
     primaryContact: json['PrimaryContact'] as num?,
     secondaryContact: json['SecondaryContact'] as num?,
     admissionNumber: json['AdmissionNumber'] as String? ?? '',
+    walletBalance: json['WalletBalAmt'] as num? ?? 0,
   );
 
   final int id;
@@ -36,6 +38,7 @@ class WalletSibling {
   final num? primaryContact;
   final num? secondaryContact;
   final String admissionNumber;
+  final num walletBalance;
 
   String get classSection =>
       [standard, section].where((part) => part.isNotEmpty).join(' - ');
@@ -75,11 +78,7 @@ enum RechargeStatus {
 
 /// What the recharge history is narrowed to.
 class RechargeFilter {
-  const RechargeFilter({
-    required this.period,
-    this.status,
-    this.referenceId = '',
-  });
+  const RechargeFilter({required this.period, this.status});
 
   /// The month [now] falls in.
   factory RechargeFilter.month(DateTime now) => RechargeFilter(
@@ -91,7 +90,6 @@ class RechargeFilter {
 
   final IcueFilterResult period;
   final RechargeStatus? status;
-  final String referenceId;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     ...switch (period.mode) {
@@ -111,7 +109,6 @@ class RechargeFilter {
       },
     },
     'PaymentStatusCode': ?status?.code,
-    if (referenceId.isNotEmpty) 'ReferenceId': referenceId,
   };
 }
 
@@ -130,7 +127,10 @@ class WalletRecharge {
 
   factory WalletRecharge.fromJson(Map<String, dynamic> json) => WalletRecharge(
     id: (json['Id'] as num).toInt(),
-    paidAt: DateTime.parse(json['PaymentDate'] as String).toLocal(),
+    // The server sends India time marked as UTC (`Z`), so the zone is dropped.
+    paidAt: DateTime.parse(
+      (json['PaymentDate'] as String).replaceFirst('Z', ''),
+    ),
     amount: json['Amount'] as num? ?? 0,
     subAmount: json['SubAmount'] as num? ?? 0,
     convenienceFee: json['ConvenienceFee'] as num? ?? 0,

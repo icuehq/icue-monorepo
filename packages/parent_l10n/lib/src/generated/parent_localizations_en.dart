@@ -1105,10 +1105,16 @@ class ParentLocalizationsEn extends ParentLocalizations {
   String get rechargeHistory => 'Recharge History';
 
   @override
+  String get referenceIdCopied => 'Reference ID copied';
+
+  @override
   String get referenceId => 'Reference ID';
 
   @override
   String get allStatuses => 'All';
+
+  @override
+  String get availableBalance => 'Balance';
 
   @override
   String get rechargeWallet => 'Recharge Wallet';

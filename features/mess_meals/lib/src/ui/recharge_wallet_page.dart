@@ -183,6 +183,13 @@ class _RechargeWalletPageState extends State<RechargeWalletPage> {
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
+                        Text(
+                          '${l10n.availableBalance}: ${sibling.walletBalance.toRupees()}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
                       ],
                     ),
                   ),

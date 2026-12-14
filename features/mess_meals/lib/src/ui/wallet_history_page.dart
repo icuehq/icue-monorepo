@@ -7,8 +7,8 @@ import 'package:mess_meals/src/ui/widgets/wallet_recharge_card.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:provider/provider.dart';
 
-/// Past wallet top-ups of the student, filtered by period, status and
-/// reference ID, loaded page by page while scrolling.
+/// Past wallet top-ups of the student, filtered by period and status,
+/// loaded page by page while scrolling.
 class WalletHistoryPage extends StatefulWidget {
   const WalletHistoryPage({super.key});
 
@@ -84,13 +84,7 @@ class _WalletHistoryPageState extends State<WalletHistoryPage> {
       initialRange: current.range,
     );
     if (period == null || !mounted) return;
-    await _apply(
-      RechargeFilter(
-        period: period,
-        status: _filter.status,
-        referenceId: _filter.referenceId,
-      ),
-    );
+    await _apply(RechargeFilter(period: period, status: _filter.status));
   }
 
   @override
@@ -105,81 +99,65 @@ class _WalletHistoryPageState extends State<WalletHistoryPage> {
         ),
       ),
       body: IcueSheetBody(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  ActionChip(
-                    avatar: const Icon(Icons.date_range, size: 18),
-                    label: Text(_filter.period.displayLabel),
-                    onPressed: _pickPeriod,
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final status in [null, ...RechargeStatus.values])
-                        ChoiceChip(
-                          label: Text(status?.label ?? l10n.allStatuses),
-                          selected: _filter.status == status,
-                          onSelected: (_) => _apply(
-                            RechargeFilter(
-                              period: _filter.period,
-                              status: status,
-                              referenceId: _filter.referenceId,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  IcueTextField(
-                    hintText: l10n.referenceId,
-                    icon: Icons.search,
-                    textInputAction: TextInputAction.search,
-                    onFieldSubmitted: (value) => _apply(
-                      RechargeFilter(
-                        period: _filter.period,
-                        status: _filter.status,
-                        referenceId: value.trim(),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        // One scroll view, so the filters give up their height in landscape.
+        child: RefreshIndicator(
+          onRefresh: () => _apply(_filter),
+          child: IcueCenteredBody(
+            maxWidth: IcueBreakpoints.formMaxWidth,
+            child: ListView.separated(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              // Filters, rows, then a spinner or the empty state.
+              itemCount: _items.length + (_hasMore || _items.isEmpty ? 2 : 1),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (_, index) {
+                if (index == 0) return _filters(l10n);
+                if (index <= _items.length) {
+                  return WalletRechargeCard(recharge: _items[index - 1]);
+                }
+                return _hasMore
+                    ? const Center(child: CircularProgressIndicator())
+                    : IcueEmptyState(
+                        icon: Icons.inbox_outlined,
+                        title: l10n.noHistoryFound,
+                        neutral: true,
+                      );
+              },
             ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => _apply(_filter),
-                child: _items.isEmpty
-                    ? _hasMore
-                          ? const Center(child: CircularProgressIndicator())
-                          : ListView(
-                              children: [
-                                IcueEmptyState(
-                                  icon: Icons.inbox_outlined,
-                                  title: l10n.noHistoryFound,
-                                  neutral: true,
-                                ),
-                              ],
-                            )
-                    : ListView.separated(
-                        controller: _scroll,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _items.length + (_hasMore ? 1 : 0),
-                        separatorBuilder: (_, _) => const SizedBox(height: 12),
-                        itemBuilder: (_, index) => index == _items.length
-                            ? const Center(child: CircularProgressIndicator())
-                            : WalletRechargeCard(recharge: _items[index]),
-                      ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _filters(ParentLocalizations l10n) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      ActionChip(
+        avatar: const Icon(Icons.date_range, size: 18),
+        label: Text(_filter.period.displayLabel),
+        onPressed: _pickPeriod,
+      ),
+      // Wrapped in a record: a plain null ("All") would read as dismissed.
+      PopupMenuButton<(RechargeStatus?,)>(
+        initialValue: (_filter.status,),
+        position: PopupMenuPosition.under,
+        onSelected: (choice) =>
+            _apply(RechargeFilter(period: _filter.period, status: choice.$1)),
+        itemBuilder: (_) => [
+          for (final status in [null, ...RechargeStatus.values])
+            PopupMenuItem(
+              value: (status,),
+              child: Text(status?.label ?? l10n.allStatuses),
+            ),
+        ],
+        child: Chip(
+          avatar: const Icon(Icons.filter_list, size: 18),
+          label: Text(_filter.status?.label ?? l10n.allStatuses),
+        ),
+      ),
+    ],
+  );
 }

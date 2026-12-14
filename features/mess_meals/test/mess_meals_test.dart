@@ -282,13 +282,9 @@ void main() {
       expect(api.lastData, containsPair('Month', 12));
       expect(api.lastData, containsPair('Year', 2026));
       expect(api.lastData, isNot(contains('PaymentStatusCode')));
-      expect(api.lastData, isNot(contains('ReferenceId')));
       expect(page?.hasMore, isTrue);
       final payment = page!.items.single;
-      expect(
-        payment.paidAt,
-        DateTime.utc(2026, 12, 12, 13, 48, 42, 471).toLocal(),
-      );
+      expect(payment.paidAt, DateTime(2026, 12, 12, 13, 48, 42, 471));
       expect(payment.amount, 60);
       expect(payment.subAmount, 50);
       expect(payment.convenienceFee, 10);
@@ -303,14 +299,12 @@ void main() {
           ),
         ),
         status: RechargeStatus.completed,
-        referenceId: 'REF_1',
       ).toJson();
       expect(range, {
         'ReportMode': 'byperiod',
         'FromDate': '12/11/2026',
         'ToDate': '12/14/2026',
         'PaymentStatusCode': 'PYMT_CPLT',
-        'ReferenceId': 'REF_1',
       });
     });
 
@@ -598,6 +592,7 @@ void main() {
               'PrimaryContact': 9876543210,
               'SecondaryContact': 9876543211,
               'AdmissionNumber': '13SADAS',
+              'WalletBalAmt': 1502,
             },
           ],
         };
@@ -615,6 +610,7 @@ void main() {
       expect(s.primaryContact, 9876543210);
       expect(s.secondaryContact, 9876543211);
       expect(s.admissionNumber, '13SADAS');
+      expect(s.walletBalance, 1502);
     });
 
     test('sends the siblings back with their amounts', () async {
