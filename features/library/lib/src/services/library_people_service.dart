@@ -15,7 +15,7 @@ class LibraryPeopleService {
     String identifier,
   ) async {
     final found = await _routes.findStudentByAdmissionNumberOrRfid(
-      identifier.trim(),
+      identifier.trim().toUpperCase(),
     );
     if (found == null) return null;
     return personFrom(found, memberType: memberType);
