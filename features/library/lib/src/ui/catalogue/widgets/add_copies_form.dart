@@ -28,6 +28,7 @@ class _AddCopiesFormState extends State<AddCopiesForm> {
   final _requestId = newRequestId();
   final _copies = TextEditingController(text: '1');
   final _barcodes = <TextEditingController>[];
+  final _accessionNumbers = <TextEditingController>[];
   late final _shelf = TextEditingController(text: widget.book.shelf);
   bool _generateBarcodes = true;
   String? _libraryId;
@@ -35,7 +36,12 @@ class _AddCopiesFormState extends State<AddCopiesForm> {
 
   @override
   void dispose() {
-    for (final controller in [_copies, _shelf, ..._barcodes]) {
+    for (final controller in [
+      _copies,
+      _shelf,
+      ..._barcodes,
+      ..._accessionNumbers,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -51,10 +57,13 @@ class _AddCopiesFormState extends State<AddCopiesForm> {
       () => libraryProvider.addCopies(widget.book.id, {
         'libraryId': _libraryId,
         'quantity': int.parse(_copies.text.trim()),
-        if (!_generateBarcodes)
-          'barcodes': [
-            for (final controller in _barcodes) controller.text.trim(),
+        ...newCopyCodes(
+          generate: _generateBarcodes,
+          barcodes: [for (final controller in _barcodes) controller.text],
+          accessionNumbers: [
+            for (final controller in _accessionNumbers) controller.text,
           ],
+        ),
         'shelf': shelf,
       }, requestId: _requestId),
     );
@@ -91,6 +100,7 @@ class _AddCopiesFormState extends State<AddCopiesForm> {
           NewCopiesSection(
             copies: _copies,
             barcodes: _barcodes,
+            accessionNumbers: _accessionNumbers,
             libraries: libraries,
             libraryId: _libraryId,
             onLibraryChanged: (value) => setState(() => _libraryId = value),

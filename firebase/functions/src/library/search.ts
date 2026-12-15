@@ -10,6 +10,7 @@ const ROW = [
   'subtitle',
   'authors',
   'publisher',
+  'ddc',
   'year',
   'categoryId',
   'classIds',
@@ -27,7 +28,11 @@ const projectRow = (catalogueDocument: DocumentData) =>
 /** The list-row fields plus flat text copies of the array fields, which the text index needs. */
 export const projectCatalogue = (catalogueDocument: DocumentData) => {
   const authorsText = (catalogueDocument.authors ?? []).join(' ');
-  const keywordsText = (catalogueDocument.keywords ?? []).join(' ');
+  // The DDC number rides in `keywordsText`, which the text index already reads (no index change), both whole
+  // and in parts (`823.914` and `823`, `914`), so a search finds it however the index splits at the dot.
+  const ddc = String(catalogueDocument.ddc ?? '').trim();
+  const ddcWords = [...new Set([ddc, ...ddc.split(/[^\p{L}\p{N}]+/u)])].filter(Boolean);
+  const keywordsText = [...(catalogueDocument.keywords ?? []), ...ddcWords].join(' ');
   return {
     ...projectRow(catalogueDocument),
     // Not `language`: the text index reads that field as its language override and rejects null.

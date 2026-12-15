@@ -127,6 +127,27 @@ class BookBasicSection extends StatelessWidget {
   );
 }
 
+class BookDeweySection extends StatelessWidget {
+  const BookDeweySection({required this.number, super.key});
+
+  final TextEditingController number;
+
+  @override
+  Widget build(BuildContext context) => IcueFormSectionCard(
+    title: 'Dewey Decimal Classification',
+    icon: Icons.shelves,
+    children: [
+      IcueTextField(
+        controller: number,
+        label: 'DDC number',
+        hintText: 'e.g. 823.914',
+        helperText:
+            'Dewey Decimal number of this book; leave blank if unknown.',
+      ),
+    ],
+  );
+}
+
 class BookIdentificationSection extends StatelessWidget {
   const BookIdentificationSection({required this.shelf, super.key});
 

@@ -69,6 +69,10 @@ class LibraryWrites {
       writeFail('Enter 1 to 10 authors');
     }
     final key = titleIdentityKey(fields);
+    final ddc = fields['ddc'] as String?;
+    if (ddc != null && !isValidDdc(ddc)) {
+      writeFail('Enter a valid Dewey Decimal number');
+    }
     final catalogue = await branchCollection('libraryCatalogue');
     final reference = catalogue.doc(id);
     final keys = await branchCollection('uniqueKeys');
@@ -147,7 +151,8 @@ class LibraryWrites {
   /// Records books entering a library and creates one copy per unit, keyed by its barcode, in one
   /// transaction. `data`: `catalogueId`, `libraryId`, `quantity`, optional `barcodes` (scanned, in copy
   /// order; omitted: `LB000123` codes from `counters/libraryCopy`, or `reservedBarcodes` taken from it
-  /// beforehand with [reserveBarcodes]), `shelf`, `condition`, `price`,
+  /// beforehand with [reserveBarcodes]), `shelf`, `condition`, `price`, optional `accessionNumbers` (per copy,
+  /// empty: none; they only track the book and must be different on every copy),
   /// `date` (`yyyy-MM-dd`), `reference`, `remarks`, per-copy `details` overriding them, and `importId`
   /// when a bulk import writes them ([startImport]).
   /// The acquisition record's ID is [requestId], so a retry returns the copies it already made.
@@ -159,6 +164,7 @@ class LibraryWrites {
     final quantity = data['quantity']! as int;
     final scanned = (data['barcodes'] as List?)?.cast<String>();
     final reserved = (data['reservedBarcodes'] as List?)?.cast<String>();
+    final accessions = (data['accessionNumbers'] as List?)?.cast<String>();
     if (reserved != null && reserved.length != quantity) {
       writeFail('Enter one barcode per copy');
     }
@@ -184,6 +190,22 @@ class LibraryWrites {
     }
     if (details != null && details.length != quantity) {
       writeFail('Enter the details of every copy');
+    }
+    final accessionNumbers = [
+      ...?accessions?.where((value) => value.isNotEmpty),
+    ];
+    if (accessions != null) {
+      if (accessions.length != quantity) {
+        writeFail('Enter one accession number per copy');
+      }
+      if (accessionNumbers.any((value) => value.length > 64)) {
+        writeFail('An accession number is longer than 64 characters');
+      }
+      if (accessionNumbers.map((value) => value.toLowerCase()).toSet().length !=
+          accessionNumbers.length) {
+        writeFail('Accession numbers must be different for every copy');
+      }
+      await _requireNewAccessionNumbers(accessionNumbers);
     }
     final condition = data['condition'] as String? ?? 'good';
     final price = (data['price'] as num?) ?? 0;
@@ -266,6 +288,8 @@ class LibraryWrites {
           'libraryId': libraryId,
           'shelf': detail?['shelf'] ?? data['shelf'],
           'barcode': barcodes[index],
+          if (accessions != null && accessions[index].isNotEmpty)
+            'accessionNumber': accessions[index],
           'bookId': book.id,
           'importId': ?importId,
           'acquiredDate': copyDate == null ? date : dayTimestamp(copyDate),
@@ -296,6 +320,30 @@ class LibraryWrites {
       });
       return barcodes;
     }, timeout: _transactionTimeout);
+  }
+
+  /// Fails when a copy already has one of [values] as its accession number. Checked before the transaction
+  /// (a transaction cannot query), so two clerks adding the same number at the same moment could both pass.
+  Future<void> _requireNewAccessionNumbers(List<String> values) async {
+    final copies = await branchCollection('libraryCopies');
+    final used = await Future.wait([
+      for (var start = 0; start < values.length; start += 30)
+        copies
+            .where(
+              'accessionNumber',
+              whereIn: values.skip(start).take(30).toList(),
+            )
+            .limit(1)
+            .get(),
+    ]);
+    for (final snapshot in used) {
+      if (snapshot.docs.firstOrNull case final document?) {
+        writeFail(
+          'Accession number "${document.data()['accessionNumber']}" is already used by another copy',
+          'already-exists',
+        );
+      }
+    }
   }
 
   /// Takes [count] system barcode numbers from `counters/libraryCopy` at once and returns the first.

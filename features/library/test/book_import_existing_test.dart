@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_library/src/import/book_import.dart';
 import 'package:school_library/src/services/title_identity.dart';
+import 'package:school_library/src/ui/catalogue/widgets/new_copies_section.dart';
 
 BookImportCopy _copy(int line, [String? barcode]) => BookImportCopy(
   line: line,
   barcode: barcode,
+  accessionNumber: null,
   libraryId: 'main',
   shelf: null,
   condition: 'good',
@@ -97,4 +99,31 @@ void main() {
       expect(plan.books.single.copies.map((copy) => copy.line), [4, 6]);
     },
   );
+
+  test('Dewey numbers', () {
+    expect(isValidDdc('823.914'), isTrue);
+    expect(isValidDdc('823.914 NAR'), isTrue);
+    expect(isValidDdc(' '), isFalse);
+    expect(isValidDdc('abc'), isFalse);
+  });
+
+  test('the form sends scanned barcodes, else accession numbers as barcodes, else none', () {
+    Map<String, Object?> codes({
+      required bool generate,
+      List<String> accessions = const ['A1', 'A2'],
+    }) => newCopyCodes(
+      generate: generate,
+      barcodes: [' B1 ', 'B2'],
+      accessionNumbers: accessions,
+    );
+    expect(codes(generate: false), {
+      'barcodes': ['B1', 'B2'],
+      'accessionNumbers': ['A1', 'A2'],
+    });
+    expect(codes(generate: true), {
+      'barcodes': ['A1', 'A2'],
+      'accessionNumbers': ['A1', 'A2'],
+    });
+    expect(codes(generate: true, accessions: ['', '']), isEmpty);
+  });
 }

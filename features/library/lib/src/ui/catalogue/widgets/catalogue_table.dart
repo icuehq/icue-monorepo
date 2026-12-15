@@ -56,7 +56,7 @@ class CatalogueTable extends StatelessWidget {
       onRetry: pager.retry,
       pagination: IcueTablePagination.pager(pager),
       onRowTap: onOpen,
-      searchHint: 'Search title, author, or publisher...',
+      searchHint: 'Search title, author, publisher, or DDC...',
       initialSearch: provider.bookSearch,
       searchDebounce: const Duration(milliseconds: 400),
       onSearchChanged: textSearchSupported

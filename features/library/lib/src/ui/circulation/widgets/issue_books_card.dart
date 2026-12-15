@@ -38,7 +38,7 @@ class IssueBooksCard extends StatelessWidget {
     return IssueStepCard(
       step: 2,
       title: 'Books to Issue',
-      subtitle: 'Scan or type book barcode',
+      subtitle: 'Scan the barcode or type the accession number',
       trailing: successfulCount > 0
           ? Chip(
               label: Text('$successfulCount issued'),
@@ -53,7 +53,7 @@ class IssueBooksCard extends StatelessWidget {
       children: [
         IcueScanField(
           autofocus: hasPerson,
-          hint: 'Scan or type book barcode',
+          hint: 'Scan barcode or type accession number',
           onScan: onScan,
           clearOnScan: true,
         ),
@@ -102,7 +102,7 @@ class IssueBooksCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   hasPerson
-                      ? 'Use a barcode scanner, or type the code above and tap search.'
+                      ? 'Use a barcode scanner, or type the barcode or accession number above and tap search.'
                       : 'Scan books now and select the borrower before issuing, or the other way round.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(

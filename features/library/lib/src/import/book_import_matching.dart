@@ -135,15 +135,8 @@ String valueChoiceKey(String column, String sheetValue) =>
 
 /// Other headers schools use for each template column, as [importKey]s.
 const _columnAliases = <String, List<String>>{
-  'barcode': [
-    'accession',
-    'accession no',
-    'accession number',
-    'acc no',
-    'book no',
-    'book number',
-    'copy no',
-  ],
+  'barcode': ['barcode number', 'book no', 'book number', 'copy no'],
+  'accessionNumber': ['accession', 'accession no', 'acc no'],
   'title': ['book title', 'book name', 'name of the book', 'titles'],
   'authors': ['author', 'author name', 'authors name', 'writer', 'writers'],
   'category': ['categories', 'subject', 'genre'],

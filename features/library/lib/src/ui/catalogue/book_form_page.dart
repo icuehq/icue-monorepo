@@ -28,6 +28,7 @@ class _BookFormPageState extends State<BookFormPage> {
   final _copiesRequestId = newRequestId();
   final _copies = TextEditingController(text: '1');
   final _barcodes = <TextEditingController>[];
+  final _accessionNumbers = <TextEditingController>[];
   bool _generateBarcodes = true;
   String? _libraryId;
   late final LibraryBook? _existingBook = widget.book;
@@ -45,6 +46,7 @@ class _BookFormPageState extends State<BookFormPage> {
   late final _pages = TextEditingController(
     text: _existingBook?.pages?.toString(),
   );
+  late final _ddc = TextEditingController(text: _existingBook?.ddc);
   late final _shelf = TextEditingController(text: _existingBook?.shelf);
   late final _keywords = TextEditingController(
     text: _existingBook?.keywords.join(', '),
@@ -127,6 +129,7 @@ class _BookFormPageState extends State<BookFormPage> {
       _year,
       _language,
       _pages,
+      _ddc,
       _shelf,
       _copies,
       _keywords,
@@ -134,7 +137,7 @@ class _BookFormPageState extends State<BookFormPage> {
     ]) {
       controller.dispose();
     }
-    for (final controller in _barcodes) {
+    for (final controller in [..._barcodes, ..._accessionNumbers]) {
       controller.dispose();
     }
     super.dispose();
@@ -197,10 +200,13 @@ class _BookFormPageState extends State<BookFormPage> {
     return {
       'libraryId': _libraryId,
       'quantity': quantity,
-      if (!_generateBarcodes)
-        'barcodes': [
-          for (final controller in _barcodes) controller.text.trim(),
+      ...newCopyCodes(
+        generate: _generateBarcodes,
+        barcodes: [for (final controller in _barcodes) controller.text],
+        accessionNumbers: [
+          for (final controller in _accessionNumbers) controller.text,
         ],
+      ),
       'shelf': blankToNull(_shelf),
     };
   }
@@ -248,6 +254,7 @@ class _BookFormPageState extends State<BookFormPage> {
           'classIds': _classIds.toList(),
           'description': blankToNull(_description),
           'pages': int.tryParse(_pages.text.trim()),
+          'ddc': blankToNull(_ddc),
           'shelf': blankToNull(_shelf),
           'keywords': splitList(_keywords.text),
         },
@@ -323,6 +330,7 @@ class _BookFormPageState extends State<BookFormPage> {
           _dirty = true;
         }),
       ),
+      BookDeweySection(number: _ddc),
       BookClassSection(
         standards: libraryProvider.standards,
         selectedIds: _classIds,
@@ -347,6 +355,7 @@ class _BookFormPageState extends State<BookFormPage> {
         NewCopiesSection(
           copies: _copies,
           barcodes: _barcodes,
+          accessionNumbers: _accessionNumbers,
           libraries: libraries,
           libraryId: _libraryId,
           onLibraryChanged: (value) => setState(() => _libraryId = value),
@@ -391,7 +400,9 @@ class _BookFormPageState extends State<BookFormPage> {
             ),
           ],
         ),
+        // Full width: the two columns of sections use the whole screen.
         body: IcueCenteredBody(
+          maxWidth: double.infinity,
           child: Form(
             key: _form,
             onChanged: () {

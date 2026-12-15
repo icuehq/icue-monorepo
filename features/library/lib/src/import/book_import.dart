@@ -26,7 +26,13 @@ const bookImportColumns = [
   BookImportColumn(
     'barcode',
     'Barcode',
-    'The copy\'s barcode / accession number, different on every row. Leave empty and the system issues one.',
+    'The barcode already on the book, different on every row. Leave empty to use the accession number, or have the system issue one.',
+    'BC-0001',
+  ),
+  BookImportColumn(
+    'accessionNumber',
+    'Accession number',
+    'Optional. The number in the library\'s accession register, different on every row. With no barcode it is also the barcode.',
     'ACC-0001',
   ),
   BookImportColumn(
@@ -90,6 +96,12 @@ const bookImportColumns = [
   BookImportColumn('language', 'Language', 'Optional.', 'English'),
   BookImportColumn('pages', 'Pages', 'Number of pages. Optional.', '180'),
   BookImportColumn(
+    'ddc',
+    'DDC',
+    'Dewey Decimal Classification number for the title. Optional.',
+    '823.914',
+  ),
+  BookImportColumn(
     'classes',
     'Classes',
     'Class names exactly as in the ERP, separated by ;. Empty means a book for any class.',
@@ -149,6 +161,7 @@ class BookImportCopy {
   const BookImportCopy({
     required this.line,
     required this.barcode,
+    required this.accessionNumber,
     required this.libraryId,
     required this.shelf,
     required this.condition,
@@ -161,6 +174,9 @@ class BookImportCopy {
 
   /// Null when the sheet leaves it empty: the system issues one on import.
   final String? barcode;
+
+  /// Null when the sheet leaves it empty. Without a sheet barcode it is the [barcode].
+  final String? accessionNumber;
   final String libraryId;
   final String? shelf;
   final String condition;
@@ -200,6 +216,21 @@ class BookImportBook {
   final Map<String, Object?> book;
   final copies = <BookImportCopy>[];
 
+  /// The Dewey number the sheet gives this book, if any.
+  String? get ddc => book['ddc'] as String?;
+
+  /// The accession numbers of its copies that have one, in row order.
+  List<String> get accessionNumbers => [
+    for (final copy in copies) ?copy.accessionNumber,
+  ];
+
+  /// First and last of [accessionNumbers] (`ACC-1 … ACC-9`), or null when no copy has one.
+  String? get accessionLabel => switch (accessionNumbers) {
+    [] => null,
+    [final only] => only,
+    [final first, ..., final last] => '$first … $last',
+  };
+
   /// This book with only [kept] of its copies, going to [catalogueId] when it is in the catalogue.
   BookImportBook withCopies(List<BookImportCopy> kept, {String? catalogueId}) =>
       BookImportBook(
@@ -232,6 +263,10 @@ class BookImportBook {
               'quantity': part.length,
               if (part.first.barcode != null)
                 'barcodes': [for (final copy in part) copy.barcode],
+              if (part.any((copy) => copy.accessionNumber != null))
+                'accessionNumbers': [
+                  for (final copy in part) copy.accessionNumber ?? '',
+                ],
               'details': [
                 for (final copy in part)
                   {
@@ -670,6 +705,7 @@ Future<BookImportPlan> planBookImport(
 
   final books = <String, BookImportBook>{};
   final barcodeLines = <String, int>{};
+  final accessionLines = <String, int>{};
   final issues = <BookImportIssue>[];
   final unknownAuthorLines = <int>[];
   final categoryNames = [
@@ -745,6 +781,17 @@ Future<BookImportPlan> planBookImport(
 
     final year = whole('year', 1000, 2999);
     final pages = whole('pages', 1, 100000);
+    final ddc = value('ddc');
+    if (ddc.isNotEmpty && !isValidDdc(ddc)) {
+      errors.add(
+        BookImportError(
+          problem: 'DDC number is not valid',
+          fix: 'Enter a Dewey number such as 823.914, or leave it empty.',
+          column: 'ddc',
+          value: ddc,
+        ),
+      );
+    }
 
     final classIds = <int>{};
     for (final name in _list(value('classes'))) {
@@ -763,7 +810,37 @@ Future<BookImportPlan> planBookImport(
       if (id != null) classIds.add(id);
     }
 
-    final barcode = value('barcode');
+    // Without a barcode the accession number is the barcode.
+    final accessionNumber = value('accessionNumber');
+    final barcodeColumn = value('barcode').isEmpty
+        ? 'accessionNumber'
+        : 'barcode';
+    final barcode = value('barcode').isEmpty
+        ? accessionNumber
+        : value('barcode');
+    final earlierAccession = accessionLines[accessionNumber.toLowerCase()];
+    if (accessionNumber.isEmpty) {
+      // Optional.
+    } else if (accessionNumber.length > 64) {
+      errors.add(
+        BookImportError(
+          problem: 'Accession number is longer than 64 characters',
+          fix: 'Use up to 64 characters, or leave it empty.',
+          column: 'accessionNumber',
+          value: accessionNumber,
+        ),
+      );
+    } else if (earlierAccession != null) {
+      errors.add(
+        BookImportError(
+          problem: 'Same accession number on two rows',
+          fix: 'Every copy needs its own accession number.',
+          column: 'accessionNumber',
+          value: accessionNumber,
+          note: 'also on row $earlierAccession',
+        ),
+      );
+    }
     if (barcode.isEmpty) {
       // Optional: the system issues a code on import.
     } else if (barcode.length > 64 || barcode.contains('/')) {
@@ -771,7 +848,7 @@ Future<BookImportPlan> planBookImport(
         BookImportError(
           problem: 'Barcode is too long or contains /',
           fix: 'Use up to 64 characters without /, or leave it empty and the system gives one.',
-          column: 'barcode',
+          column: barcodeColumn,
           value: barcode,
         ),
       );
@@ -779,8 +856,8 @@ Future<BookImportPlan> planBookImport(
       errors.add(
         BookImportError(
           problem: 'Barcode looks like a system code (LB followed by numbers)',
-          fix: 'Use your own accession number, or leave it empty and the system gives one.',
-          column: 'barcode',
+          fix: 'Use your own code, or leave it empty and the system gives one.',
+          column: barcodeColumn,
           value: barcode,
         ),
       );
@@ -791,7 +868,7 @@ Future<BookImportPlan> planBookImport(
           BookImportError(
             problem: 'Same barcode on two rows',
             fix: 'Every copy needs its own barcode. Type a new one, or leave it empty and the system gives one.',
-            column: 'barcode',
+            column: barcodeColumn,
             value: barcode,
             note: 'also on row $earlier',
           ),
@@ -902,6 +979,9 @@ Future<BookImportPlan> planBookImport(
     if (isUnmatched) continue;
     if (hasNoAuthor) unknownAuthorLines.add(line);
     if (barcode.isNotEmpty) barcodeLines[barcode.toLowerCase()] = line;
+    if (accessionNumber.isNotEmpty) {
+      accessionLines[accessionNumber.toLowerCase()] = line;
+    }
     String? orNull(String key) => value(key).isEmpty ? null : value(key);
     final group = books.putIfAbsent(
       identity,
@@ -928,6 +1008,7 @@ Future<BookImportPlan> planBookImport(
           'classIds': classIds.toList(),
           'description': null,
           'pages': pages,
+          'ddc': orNull('ddc'),
           'shelf': null,
           'keywords': _list(value('keywords')),
         },
@@ -937,6 +1018,7 @@ Future<BookImportPlan> planBookImport(
       BookImportCopy(
         line: line,
         barcode: barcode.isEmpty ? null : barcode,
+        accessionNumber: accessionNumber.isEmpty ? null : accessionNumber,
         libraryId: lookups.libraryId,
         shelf: orNull('shelf'),
         condition: condition!,
@@ -973,12 +1055,17 @@ List<List<String>> bookImportTemplateRows() {
     [for (final column in columns) column.example],
     [
       for (final column in columns)
-        column.key == 'barcode' ? 'ACC-0002' : column.example,
+        switch (column.key) {
+          'barcode' => 'BC-0002',
+          'accessionNumber' => 'ACC-0002',
+          _ => column.example,
+        },
     ],
     [
       for (final column in columns)
         switch (column.key) {
-          'barcode' => 'ACC-0003',
+          'barcode' => 'BC-0003',
+          'accessionNumber' => 'ACC-0003',
           'title' => 'Malgudi Days',
           'authors' => 'R. K. Narayan',
           'category' => 'Fiction',

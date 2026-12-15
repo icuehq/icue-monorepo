@@ -84,7 +84,7 @@ class _IssueBooksPageState extends State<IssueBooksPage> {
 
   void _notify(String message) => IcueToast.warning(context, message);
 
-  /// Looks the barcode up and queues it; nothing is issued until the button.
+  /// Looks the barcode or accession number up and queues the copy; nothing is issued until the button.
   Future<void> _scan(String rawCode) async {
     final code = rawCode.trim();
     if (code.isEmpty) return;
@@ -95,10 +95,10 @@ class _IssueBooksPageState extends State<IssueBooksPage> {
     final libraryProvider = context.read<LibraryProvider>();
     setState(() => _busy = true);
     try {
-      final copy = await libraryProvider.service.findCopy(code);
+      final copy = await libraryProvider.service.findCopyByCode(code);
       if (!mounted) return;
       if (copy == null) {
-        _notify('No copy found with barcode "$code"');
+        _notify('No copy found with barcode or accession number "$code"');
         return;
       }
       await _enqueue(copy);

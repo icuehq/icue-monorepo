@@ -147,6 +147,7 @@ models:
         libraryId: string
         shelf: string?
         barcode: { type: string, default: "$id" }
+        accessionNumber: string?
         condition: string
         status: string
         price: double
@@ -268,7 +269,7 @@ models:
         active: { type: bool, key: status, notEquals: inactive }
         createdAt: timestamp?
     LibraryBook:
-      doc: "A catalogue title (FRS 11.4). classIds are ERP class ids the book is meant for (no sections); empty means a general book for any class. libraryIds are the libraries holding copies (kept by the stats trigger with holdings, as are copyCount, all copies, and availableCopies, those on the shelf). Search rows carry only the list fields, so the detail-only ones (description, pages, class number, keywords) are empty there."
+      doc: "A catalogue title (FRS 11.4). ddc is the Dewey Decimal Classification number. classIds are ERP class ids the book is meant for (no sections); empty means a general book for any class. libraryIds are the libraries holding copies (kept by the stats trigger with holdings, as are copyCount, all copies, and availableCopies, those on the shelf). Search rows carry only the list fields, so the detail-only ones (description, pages, DDC number, keywords) are empty there."
       id: id
       fields:
         title: string
@@ -285,6 +286,7 @@ models:
         availableCopies: { type: int, default: 0 }
         description: string?
         pages: int?
+        ddc: string?
         shelf: string?
         keywords: list<string>
         active: { type: bool, key: status, notEquals: inactive }

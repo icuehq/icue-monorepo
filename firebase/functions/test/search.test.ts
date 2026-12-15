@@ -159,6 +159,16 @@ describe('catalogue prefix text', () => {
     });
     expect(text.split(' ')).toEqual(expect.arrayContaining(['mari', 'tag', 'flow']));
   });
+
+  it('puts the DDC number in the text the index reads', () => {
+    const text = (ddc?: string) =>
+      projectCatalogue({ title: 'A', keywords: ['flowers'], ddc }).keywordsText;
+    // Whole and in parts, so the search finds it however the index splits at the dot.
+    expect(text('891.443')).toBe('flowers 891.443 891 443');
+    expect(text('823.914 KAL')).toBe('flowers 823.914 KAL 823 914 KAL');
+    expect(text('891')).toBe('flowers 891');
+    expect(projectCatalogue({ title: 'A' }).keywordsText).toBe('');
+  });
 });
 
 describe('fine search projection', () => {

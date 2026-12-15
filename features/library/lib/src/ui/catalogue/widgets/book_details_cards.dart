@@ -254,6 +254,7 @@ class BookInfoCard extends StatelessWidget {
       (Icons.auto_stories_outlined, 'Edition', book.edition),
       (Icons.translate_outlined, 'Language', book.language),
       (Icons.library_books_outlined, 'Pages', book.pages?.toString()),
+      (Icons.shelves, 'DDC', book.ddc),
       (Icons.location_on_outlined, 'Shelf / Location', book.shelf),
     ];
     return BookSectionCard(

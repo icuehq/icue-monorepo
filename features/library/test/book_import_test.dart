@@ -192,6 +192,72 @@ void main() {
     expect(wings.copies.map((copy) => copy.line), [2, 153]);
   });
 
+  group('accession numbers and DDC', () {
+    Future<BookImportPlan> plan(List<List<String>> rows) => planBookImport([
+      ['Title', 'Author', 'Category', 'Barcode', 'Accession number', 'DDC'],
+      ...rows,
+    ], _lookups);
+    List<String> problems(BookImportPlan plan) => [
+      for (final issue in plan.issues)
+        for (final error in issue.errors)
+          '${issue.line} ${error.column} ${error.problem}',
+    ];
+
+    test(
+      'the accession number is the barcode when the sheet has none',
+      () async {
+        final result = await plan([
+          ['Godan', 'Premchand', 'Fiction', '', 'ACC-1', '891.433'],
+          ['Godan', 'Premchand', 'Fiction', 'BC-2', 'ACC-2', ''],
+          ['Godan', 'Premchand', 'Fiction', '', '', ''],
+        ]);
+        expect(result.isReady, isTrue);
+        final copies = result.books.single.copies;
+        expect(
+          [for (final copy in copies) copy.barcode],
+          ['ACC-1', 'BC-2', null],
+        );
+        expect(
+          [for (final copy in copies) copy.accessionNumber],
+          ['ACC-1', 'ACC-2', null],
+        );
+        expect(result.books.single.book['ddc'], '891.433');
+        // What the preview shows for the book.
+        expect(result.books.single.ddc, '891.433');
+        expect(result.books.single.accessionLabel, 'ACC-1 … ACC-2');
+      },
+    );
+
+    test('copies with and without a code go in separate batches, each with its accession numbers', () async {
+      final result = await plan([
+        ['Godan', 'Premchand', 'Fiction', '', 'ACC-1', ''],
+        ['Godan', 'Premchand', 'Fiction', '', '', ''],
+      ]);
+      final batches = result.books.single.copyBatches;
+      expect(batches.length, 2);
+      expect(batches.first['barcodes'], ['ACC-1']);
+      expect(batches.first['accessionNumbers'], ['ACC-1']);
+      expect(batches.last.containsKey('barcodes'), isFalse);
+      expect(batches.last.containsKey('accessionNumbers'), isFalse);
+    });
+
+    test(
+      'refuses a repeated accession number, a system-looking one and a bad DDC',
+      () async {
+        final result = await plan([
+          ['Godan', 'Premchand', 'Fiction', 'B-1', 'ACC-1', ''],
+          ['Godan', 'Premchand', 'Fiction', 'B-2', 'ACC-1', ''],
+          ['Godan', 'Premchand', 'Fiction', '', 'LB000123', 'abc'],
+        ]);
+        expect(problems(result), [
+          '3 accessionNumber Same accession number on two rows',
+          '4 ddc DDC number is not valid',
+          '4 accessionNumber Barcode looks like a system code (LB followed by numbers)',
+        ]);
+      },
+    );
+  });
+
   test('accepts rupee prices and refuses other currencies', () async {
     final plan = await planBookImport([
       ['Title', 'Authors', 'Category', 'Price'],

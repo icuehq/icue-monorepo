@@ -207,9 +207,10 @@ class BookImportPreviewSection extends StatelessWidget {
               final barcodes = book.copies
                   .map((copy) => copy.barcodeLabel)
                   .join(' ');
-              return '${book.title} $authors $barcodes';
+              return '${book.title} $authors $barcodes ${book.accessionNumbers.join(' ')} ${book.ddc ?? ''}';
             },
-            searchHint: 'Search title, author, barcode...',
+            searchHint:
+                'Search title, author, barcode, accession number, DDC...',
             columns: [
               IcueTableColumn<BookImportBook>(
                 id: 'row',
@@ -265,6 +266,12 @@ class BookImportPreviewSection extends StatelessWidget {
                 },
               ),
               IcueTableColumn<BookImportBook>(
+                id: 'ddc',
+                label: 'DDC',
+                width: 110,
+                cellBuilder: (context, book) => Text(book.ddc ?? '—'),
+              ),
+              IcueTableColumn<BookImportBook>(
                 id: 'copies',
                 label: 'Copies',
                 width: 90,
@@ -305,6 +312,14 @@ class BookImportPreviewSection extends StatelessWidget {
                     ),
                   );
                 },
+              ),
+              IcueTableColumn<BookImportBook>(
+                id: 'accessionNumbers',
+                label: 'Accession numbers',
+                cellBuilder: (context, book) => Text(
+                  book.accessionLabel ?? '—',
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                ),
               ),
               IcueTableColumn<BookImportBook>(
                 id: 'status',

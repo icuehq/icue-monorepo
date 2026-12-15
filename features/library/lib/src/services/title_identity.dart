@@ -19,3 +19,9 @@ String titleIdentityKey(Map<String, Object?> book) {
   ].map(importKey).join('|');
   return 'bib:$parts|${book['year'] ?? ''}';
 }
+
+/// Whether [value] is a Dewey Decimal number, such as `823.914` or `823.914 NAR`.
+bool isValidDdc(String value) =>
+    value.trim().isNotEmpty &&
+    value.length <= 64 &&
+    RegExp(r'^\d{1,3}(?:\.\d+)*(?:\s*[^\d\s].*)?$').hasMatch(value);

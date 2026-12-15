@@ -11,6 +11,7 @@ class LibraryCopy {
     required this.libraryId,
     this.shelf,
     required this.barcode,
+    this.accessionNumber,
     required this.condition,
     required this.status,
     required this.price,
@@ -26,6 +27,7 @@ class LibraryCopy {
         libraryId: data['libraryId'] as String? ?? '',
         shelf: data['shelf'] as String?,
         barcode: data['barcode'] as String? ?? id,
+        accessionNumber: data['accessionNumber'] as String?,
         condition: data['condition'] as String? ?? '',
         status: data['status'] as String? ?? '',
         price: readDouble(data['price']),
@@ -41,6 +43,7 @@ class LibraryCopy {
   final String libraryId;
   final String? shelf;
   final String barcode;
+  final String? accessionNumber;
   final String condition;
   final String status;
   final double price;

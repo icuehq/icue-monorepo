@@ -172,6 +172,13 @@ class _CopyDialogState extends State<CopyDialog> {
                           ),
                         ],
                       ),
+                      if (copy.accessionNumber case final accession?)
+                        Text(
+                          'Accession $accession',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       LibraryStatusChip(copy.status),
                     ],
                   ),

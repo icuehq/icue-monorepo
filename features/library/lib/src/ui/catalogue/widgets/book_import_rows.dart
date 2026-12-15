@@ -51,7 +51,9 @@ class BookImportBookTile extends StatelessWidget {
     final subtitleText = switch (importResult) {
       null =>
         '$copiesCount ${copiesCount == 1 ? 'copy' : 'copies'} · Barcodes: ${book.copies.first.barcodeLabel}'
-            '${copiesCount > 1 ? ' … ${book.copies.last.barcodeLabel}' : ''}',
+            '${copiesCount > 1 ? ' … ${book.copies.last.barcodeLabel}' : ''}'
+            '${book.accessionLabel == null ? '' : ' · Accession: ${book.accessionLabel}'}'
+            '${book.ddc == null ? '' : ' · DDC: ${book.ddc}'}',
       BookImportResult(:final error?) =>
         '${importResult.copiesAdded} of $copiesCount copies added. $error',
       _ =>

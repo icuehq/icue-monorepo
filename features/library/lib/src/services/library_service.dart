@@ -299,6 +299,23 @@ class LibraryService {
   Future<LibraryCopy?> findCopy(String code) =>
       _one('libraryCopies', code.trim(), LibraryCopy.fromMap);
 
+  /// A copy by what a clerk scans or types at the desk: its barcode, else its accession number (only when
+  /// exactly one copy has it, so a repeated number never picks the wrong book).
+  Future<LibraryCopy?> findCopyByCode(String code) async {
+    final value = code.trim();
+    if (value.isEmpty) return null;
+    final byBarcode = await findCopy(value);
+    if (byBarcode != null) return byBarcode;
+    final matches = await (await branchCollection('libraryCopies'))
+        .where('accessionNumber', isEqualTo: value)
+        .limit(2)
+        .get();
+    return switch (matches.docs) {
+      [final only] => LibraryCopy.fromMap(only.id, only.data()),
+      _ => null,
+    };
+  }
+
   /// Documents of [collection] with the given [ids], 30 per query (Firestore `whereIn`), 6 queries at a time.
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _byIds(
     String collection,
