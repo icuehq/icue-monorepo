@@ -78,7 +78,6 @@ class _PaymentPageState extends State<PaymentPage> {
   _PaymentStatus _status = _PaymentStatus.selectOption;
   PaymentOption _selectedOption = PaymentOption.upi;
   String? _activeOrderId;
-  String? _activeSessionId;
   bool _starting = false;
   bool _awaitingGateway = false;
   bool _gatewaySucceeded = false;
@@ -186,7 +185,6 @@ class _PaymentPageState extends State<PaymentPage> {
         _showSuccess(orderId);
       case PaymentOutcome.failed:
         _activeOrderId = null;
-        _activeSessionId = null;
         _showFailure(errorMessage);
       case PaymentOutcome.open when !_gatewaySucceeded:
         _showFailure(errorMessage);
@@ -231,9 +229,9 @@ class _PaymentPageState extends State<PaymentPage> {
       _errorMessage = null;
     });
 
-    // Retrying: the order may have been paid or have died since.
+    // Retry always opens a new order, unless the last one may have taken money.
     final retried = _activeOrderId;
-    if (retried != null && _activeSessionId != null) {
+    if (retried != null) {
       final outcome = await _controller.verifyOrder(retried);
       if (!mounted) return;
       switch (outcome) {
@@ -246,31 +244,26 @@ class _PaymentPageState extends State<PaymentPage> {
             _displayOrderId = retried;
           });
           return;
-        case PaymentOutcome.failed:
+        case PaymentOutcome.failed || PaymentOutcome.open:
           _activeOrderId = null;
-          _activeSessionId = null;
-        case PaymentOutcome.open:
-          break;
       }
     }
 
-    if (_activeOrderId == null || _activeSessionId == null) {
-      if (widget.checkout.amount <= 0) {
-        _showFailure(l10n.missingOrderDetails);
-        return;
-      }
-      if (await _blockedByPendingOrder()) return;
-      if (!mounted) return;
-      final session = await _controller.createOrder(_selectedOption);
-      if (!mounted) return;
-      if (session == null) {
-        _showFailure(l10n.unableToCreateOrder);
-        return;
-      }
-      _activeOrderId = session.orderId;
-      _activeSessionId = session.sessionId;
+    if (widget.checkout.amount <= 0) {
+      _showFailure(l10n.missingOrderDetails);
+      return;
     }
-    _launchGateway(_activeOrderId!, _activeSessionId!);
+    // A retried order was just verified above.
+    if (retried == null && await _blockedByPendingOrder()) return;
+    if (!mounted) return;
+    final session = await _controller.createOrder(_selectedOption);
+    if (!mounted) return;
+    if (session == null) {
+      _showFailure(l10n.unableToCreateOrder);
+      return;
+    }
+    _activeOrderId = session.orderId;
+    _launchGateway(session.orderId, session.sessionId);
   }
 
   /// An earlier order the server cannot settle yet may still have taken the
@@ -283,7 +276,6 @@ class _PaymentPageState extends State<PaymentPage> {
     setState(() {
       _status = _PaymentStatus.pending;
       _activeOrderId = earlier!.orderId;
-      _activeSessionId = null;
       _displayOrderId = earlier.orderId;
     });
     return true;
@@ -317,7 +309,6 @@ class _PaymentPageState extends State<PaymentPage> {
   void _abandonOrder(String message) {
     unawaited(_controller.forgetOrder());
     _activeOrderId = null;
-    _activeSessionId = null;
     _awaitingGateway = false;
     _showFailure(message);
   }
@@ -326,7 +317,6 @@ class _PaymentPageState extends State<PaymentPage> {
   /// before another one is created.
   void _dropOrder() {
     _activeOrderId = null;
-    _activeSessionId = null;
   }
 
   num get _effectiveAmount =>
