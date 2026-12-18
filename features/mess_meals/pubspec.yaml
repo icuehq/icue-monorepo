@@ -9,15 +9,15 @@ environment:
 dependencies:
   api_client:
   auth:
-  confetti: ^0.8.0
   flutter:
     sdk: flutter
-  flutter_cashfree_pg_sdk: ^2.2.9+47
   go_router: ^18.1.1
   icue_firebase:
+  icue_payments:
   icue_ui:
   injectable: ^2.5.0
   intl: ^0.20.2
+  local_storage:
   material_ui: any
   parent_l10n:
   provider: ^6.1.2

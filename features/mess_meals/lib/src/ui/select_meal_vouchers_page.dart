@@ -11,7 +11,7 @@ import 'package:mess_meals/src/ui/widgets/select_voucher_dates_dialog.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:provider/provider.dart';
 
-/// Pick vouchers and the days each is for, then continue to the summary.
+/// Pick vouchers and the days each is for, then continue to checkout.
 class SelectMealVouchersPage extends StatefulWidget {
   const SelectMealVouchersPage({super.key});
 
@@ -83,7 +83,7 @@ class _SelectMealVouchersPageState extends State<SelectMealVouchersPage> {
           size: IcueButtonSize.large,
           onPressed: hasSelection
               ? () => context.push(
-                  MessMealsRoutes.summaryPath,
+                  MessMealsRoutes.paymentPath,
                   extra: MealSelection(_dates),
                 )
               : null,

@@ -15,6 +15,7 @@ export 'src/providers/parent_auth_provider.dart';
 export 'src/services/auth_service.dart';
 export 'src/services/parent_auth_service.dart';
 export 'src/services/parent_device_info.dart';
+export 'src/storage/legacy_parent_session_migrator.dart';
 export 'src/storage/parent_session_storage.dart';
 export 'src/storage/parent_token_provider.dart';
 export 'src/storage/session_token_provider.dart';
