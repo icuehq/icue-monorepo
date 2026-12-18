@@ -904,15 +904,20 @@ class LibraryProvider extends LoadingProvider {
     if (need.isNotEmpty) _titles.addAll(await _service.titlesByIds(need));
   }
 
+  /// The input the last failed write was about (`fieldFail`), e.g. `title` or `barcode-2`; null when it was none.
+  String? errorField;
+
   Future<bool> _write(
     Future<void> Function() call, {
     Future<void> Function()? reload,
   }) async {
     errorMessage = null;
+    errorField = null;
     try {
       await call();
     } catch (error) {
       errorMessage = callableErrorMessage(error);
+      errorField = fieldOfError(error);
       notifyListeners();
       return false;
     }

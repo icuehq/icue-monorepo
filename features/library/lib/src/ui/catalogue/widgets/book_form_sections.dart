@@ -39,6 +39,9 @@ class BookBasicSection extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.authors,
+    required this.titleError,
+    required this.authorsError,
+    required this.categoryError,
     required this.libraries,
     required this.libraryId,
     required this.onLibraryChanged,
@@ -52,6 +55,9 @@ class BookBasicSection extends StatelessWidget {
   final TextEditingController title;
   final TextEditingController subtitle;
   final TextEditingController authors;
+  final String? titleError;
+  final String? authorsError;
+  final String? categoryError;
   final List<SchoolLibrary> libraries;
   final String? libraryId;
   final ValueChanged<String?> onLibraryChanged;
@@ -84,6 +90,7 @@ class BookBasicSection extends StatelessWidget {
         textCapitalization: TextCapitalization.sentences,
         textInputAction: TextInputAction.next,
         validator: BookValidators.title,
+        errorText: titleError,
         label: 'Title *',
         hintText: 'e.g. To Kill a Mockingbird',
         icon: Icons.title_rounded,
@@ -103,6 +110,7 @@ class BookBasicSection extends StatelessWidget {
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
           validator: BookValidators.authors,
+          errorText: authorsError,
           label: 'Authors *',
           hintText: 'e.g. Harper Lee, J.K. Rowling',
           icon: Icons.people_outline_rounded,
@@ -119,6 +127,7 @@ class BookBasicSection extends StatelessWidget {
           ],
           onChanged: onCategoryChanged,
           validator: (value) => value == null ? 'Select a category' : null,
+          errorText: categoryError,
           label: 'Category *',
           icon: Icons.category_outlined,
         ),
@@ -128,9 +137,10 @@ class BookBasicSection extends StatelessWidget {
 }
 
 class BookDeweySection extends StatelessWidget {
-  const BookDeweySection({required this.number, super.key});
+  const BookDeweySection({required this.number, this.errorText, super.key});
 
   final TextEditingController number;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) => IcueFormSectionCard(
@@ -140,6 +150,7 @@ class BookDeweySection extends StatelessWidget {
       IcueTextField(
         controller: number,
         label: 'DDC number',
+        errorText: errorText,
         hintText: 'e.g. 823.914',
         helperText:
             'Dewey Decimal number of this book; leave blank if unknown.',

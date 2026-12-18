@@ -62,16 +62,16 @@ class LibraryWrites {
     final id = fields.remove('id') as String?;
     final title = '${fields['title'] ?? ''}'.trim();
     if (title.isEmpty || title.length > 200) {
-      writeFail('Title must be 1 to 200 characters');
+      fieldFail('title', 'Title must be 1 to 200 characters');
     }
     final authors = fields['authors'] as List?;
     if (authors == null || authors.isEmpty || authors.length > 10) {
-      writeFail('Enter 1 to 10 authors');
+      fieldFail('authors', 'Enter 1 to 10 authors');
     }
     final key = titleIdentityKey(fields);
     final ddc = fields['ddc'] as String?;
     if (ddc != null && !isValidDdc(ddc)) {
-      writeFail('Enter a valid Dewey Decimal number');
+      fieldFail('ddc', 'Enter a valid Dewey Decimal number');
     }
     final catalogue = await branchCollection('libraryCatalogue');
     final reference = catalogue.doc(id);
@@ -92,17 +92,14 @@ class LibraryWrites {
       ]);
       final before = current.firstOrNull?.data();
       final category = categorySnapshot.data();
-      if (category == null) writeFail('Category not found');
+      if (category == null) fieldFail('categoryId', 'Category not found');
       if (category['status'] != 'active' &&
           before?['categoryId'] != fields['categoryId']) {
-        writeFail('Category is inactive');
+        fieldFail('categoryId', 'Category is inactive');
       }
       if (before == null || before['identityKey'] != key) {
         if (keySnapshot.exists) {
-          writeFail(
-            'This book already exists in the catalogue',
-            'already-exists',
-          );
+          fieldFail('title', 'This book already exists in the catalogue');
         }
         transaction.set(keyReference, {
           'keyType': 'libraryTitle',
@@ -170,7 +167,7 @@ class LibraryWrites {
     }
     final details = (data['details'] as List?)?.cast<Map<String, Object?>>();
     if (quantity < 1 || quantity > maxCopies) {
-      writeFail('Enter 1 to $maxCopies copies');
+      fieldFail('copies', 'Enter 1 to $maxCopies copies');
     }
     if (scanned != null) {
       if (scanned.length != quantity) writeFail('Enter one barcode per copy');
@@ -178,13 +175,13 @@ class LibraryWrites {
           quantity) {
         writeFail('Barcodes must be different for every copy');
       }
-      for (final code in scanned) {
+      for (final (index, code) in scanned.indexed) {
         if (code.isEmpty || code.length > 64 || code.contains('/')) {
-          writeFail('Barcode "$code" is not valid');
+          fieldFail('barcode-$index', 'Barcode "$code" is not valid');
         }
         // shortcut: only checked here, not in firestore.rules; enforce there if LB codes ever collide.
         if (_generatedBarcode.hasMatch(code)) {
-          writeFail('LB barcodes are issued by the system');
+          fieldFail('barcode-$index', 'LB barcodes are issued by the system');
         }
       }
     }
@@ -198,14 +195,18 @@ class LibraryWrites {
       if (accessions.length != quantity) {
         writeFail('Enter one accession number per copy');
       }
-      if (accessionNumbers.any((value) => value.length > 64)) {
-        writeFail('An accession number is longer than 64 characters');
+      final tooLong = accessions.indexWhere((value) => value.length > 64);
+      if (tooLong >= 0) {
+        fieldFail(
+          'accession-$tooLong',
+          'An accession number is longer than 64 characters',
+        );
       }
       if (accessionNumbers.map((value) => value.toLowerCase()).toSet().length !=
           accessionNumbers.length) {
         writeFail('Accession numbers must be different for every copy');
       }
-      await _requireNewAccessionNumbers(accessionNumbers);
+      await _requireNewAccessionNumbers(accessionNumbers, accessions);
     }
     final condition = data['condition'] as String? ?? 'good';
     final price = (data['price'] as num?) ?? 0;
@@ -258,9 +259,9 @@ class LibraryWrites {
         ]);
         for (final snapshot in existing) {
           if (snapshot.exists) {
-            writeFail(
+            fieldFail(
+              'barcode-${scanned.indexOf(snapshot.id)}',
               'Barcode "${snapshot.id}" already exists',
-              'already-exists',
             );
           }
         }
@@ -324,7 +325,10 @@ class LibraryWrites {
 
   /// Fails when a copy already has one of [values] as its accession number. Checked before the transaction
   /// (a transaction cannot query), so two clerks adding the same number at the same moment could both pass.
-  Future<void> _requireNewAccessionNumbers(List<String> values) async {
+  Future<void> _requireNewAccessionNumbers(
+    List<String> values,
+    List<String> all,
+  ) async {
     final copies = await branchCollection('libraryCopies');
     final used = await Future.wait([
       for (var start = 0; start < values.length; start += 30)
@@ -338,9 +342,10 @@ class LibraryWrites {
     ]);
     for (final snapshot in used) {
       if (snapshot.docs.firstOrNull case final document?) {
-        writeFail(
-          'Accession number "${document.data()['accessionNumber']}" is already used by another copy',
-          'already-exists',
+        final number = '${document.data()['accessionNumber']}';
+        fieldFail(
+          'accession-${all.indexOf(number)}',
+          'Accession number "$number" is already used by another copy',
         );
       }
     }

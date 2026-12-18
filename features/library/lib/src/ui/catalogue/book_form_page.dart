@@ -59,6 +59,9 @@ class _BookFormPageState extends State<BookFormPage> {
   bool _busy = false;
   bool _dirty = false;
 
+  /// The server's complaint about one input (`fieldFail`), shown on that field until it is edited.
+  ({String field, String message})? _fieldError;
+
   /// The catalogue title the typed details already belong to, if any.
   String? _duplicateId;
 
@@ -283,12 +286,20 @@ class _BookFormPageState extends State<BookFormPage> {
         );
       }
     } else if (mounted) {
-      setState(() => _busy = false);
+      final field = libraryProvider.errorField;
+      setState(() {
+        _busy = false;
+        _fieldError = field == null
+            ? null
+            : (field: field, message: libraryProvider.errorMessage ?? '');
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    String? errorOf(String field) =>
+        _fieldError?.field == field ? _fieldError!.message : null;
     final libraryProvider = context.watch<LibraryProvider>();
     final editing = _existingBook != null;
     final libraries = [
@@ -313,6 +324,9 @@ class _BookFormPageState extends State<BookFormPage> {
         title: _title,
         subtitle: _subtitle,
         authors: _authors,
+        titleError: errorOf('title'),
+        authorsError: errorOf('authors'),
+        categoryError: errorOf('categoryId'),
         libraries: editing ? const [] : libraries,
         libraryId: _libraryId,
         onLibraryChanged: (value) => setState(() {
@@ -330,7 +344,7 @@ class _BookFormPageState extends State<BookFormPage> {
           _dirty = true;
         }),
       ),
-      BookDeweySection(number: _ddc),
+      BookDeweySection(number: _ddc, errorText: errorOf('ddc')),
       BookClassSection(
         standards: libraryProvider.standards,
         selectedIds: _classIds,
@@ -356,6 +370,7 @@ class _BookFormPageState extends State<BookFormPage> {
           copies: _copies,
           barcodes: _barcodes,
           accessionNumbers: _accessionNumbers,
+          fieldError: _fieldError,
           libraries: libraries,
           libraryId: _libraryId,
           onLibraryChanged: (value) => setState(() => _libraryId = value),
@@ -406,7 +421,12 @@ class _BookFormPageState extends State<BookFormPage> {
           child: Form(
             key: _form,
             onChanged: () {
-              if (!_dirty) setState(() => _dirty = true);
+              if (!_dirty || _fieldError != null) {
+                setState(() {
+                  _dirty = true;
+                  _fieldError = null;
+                });
+              }
             },
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),

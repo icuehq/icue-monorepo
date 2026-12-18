@@ -30,6 +30,7 @@ class NewCopiesSection extends StatefulWidget {
     required this.copies,
     required this.barcodes,
     required this.accessionNumbers,
+    this.fieldError,
     required this.libraries,
     this.showLibrary = true,
     required this.libraryId,
@@ -48,6 +49,9 @@ class NewCopiesSection extends StatefulWidget {
   /// Optional, one controller per copy like [barcodes].
   final List<TextEditingController> accessionNumbers;
   final List<SchoolLibrary> libraries;
+
+  /// A save failure about one input (`copies`, `barcode-N`, `accession-N`), marked on that field.
+  final ({String field, String message})? fieldError;
 
   /// False when the form already asks for the library elsewhere.
   final bool showLibrary;
@@ -110,6 +114,9 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
     });
   }
 
+  String? _errorOf(String field) =>
+      widget.fieldError?.field == field ? widget.fieldError!.message : null;
+
   String? _unique(String? value, int index) {
     final code = value?.trim().toLowerCase() ?? '';
     if (code.isEmpty) return 'Scan or enter the barcode';
@@ -163,6 +170,7 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
       controller: controller,
       textInputAction: TextInputAction.next,
       validator: (value) => _unique(value, index),
+      errorText: _errorOf('barcode-$index'),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       onFieldSubmitted: _checkTaken,
       label: 'Copy ${index + 1} barcode *',
@@ -185,6 +193,7 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
           : TextInputAction.done,
       onFieldSubmitted: widget.generate ? _checkTaken : null,
       validator: (value) => _accessionError(value, index),
+      errorText: _errorOf('accession-$index'),
     );
   }
 
@@ -228,6 +237,7 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
                   : null;
             },
             label: 'Number of copies *',
+            errorText: _errorOf('copies'),
             hintText: 'e.g. 1',
             icon: Icons.copy_rounded,
             helperText: widget.allowNone ? '0 adds the title only' : null,
