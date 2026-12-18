@@ -157,6 +157,12 @@ abstract final class AppRoutes {
   static const String attendance = '/attendance';
   static const String attendanceName = 'attendance';
 
+  static const String classAttendanceStats = '/attendance/stats';
+  static const String classAttendanceStatsName = 'attendance.stats';
+
+  static const String classAttendanceDetails = '/attendance/stats/details';
+  static const String classAttendanceDetailsName = 'attendance.stats.details';
+
   static const String attendanceSections = '/attendance/sections';
   static const String attendanceSectionsName = 'attendance.sections';
 

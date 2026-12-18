@@ -264,7 +264,10 @@ class VehicleDetailsPage extends StatelessWidget {
                     _buildInfoRow('Air Condition', vehicle.airCondition),
                     _buildInfoRow('Chassis No.', vehicle.chasisNumber),
                     _buildInfoRow('Engine No.', vehicle.engineNumber),
-                    _buildInfoRow('Date of Reg', vehicle.dateOfReg),
+                    _buildInfoRow(
+                      'Date of Reg',
+                      vehicle.dateOfReg?.toDisplayDay(),
+                    ),
                     _buildInfoRow('RTA Office', vehicle.rtaOfcName),
                     _buildInfoRow(
                       'Claimed Mileage',

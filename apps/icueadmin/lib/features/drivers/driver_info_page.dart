@@ -169,11 +169,11 @@ class DriverInfoPage extends StatelessWidget {
                     ),
                     DriverDetailRow(
                       title: 'License Issued',
-                      value: driver.licenceIssuedDate,
+                      value: driver.licenceIssuedDate?.toDisplayDay(),
                     ),
                     DriverDetailRow(
                       title: 'License Expiry',
-                      value: driver.licenceExpiryDate,
+                      value: driver.licenceExpiryDate?.toDisplayDay(),
                       valueColor: expiryStatus != null ? Colors.red : null,
                     ),
                     DriverDetailRow(
@@ -184,11 +184,11 @@ class DriverInfoPage extends StatelessWidget {
                     ),
                     DriverDetailRow(
                       title: 'Date of Birth',
-                      value: driver.dateOfBirth,
+                      value: driver.dateOfBirth?.toDisplayDay(),
                     ),
                     DriverDetailRow(
                       title: 'Date of Joining',
-                      value: driver.dateOfJoining,
+                      value: driver.dateOfJoining?.toDisplayDay(),
                     ),
                     DriverDetailRow(
                       title: 'Alternate Mobile',

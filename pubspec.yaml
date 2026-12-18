@@ -32,6 +32,7 @@ workspace:
   - features/inventory
   - features/library
   - features/face_enrollment
+  - features/facility_management
   - features/students
   - features/parent_transport
   - features/safehands

@@ -142,7 +142,7 @@ void main() {
     });
 
     test('every dashboard backend id maps to a layout-free path', () {
-      expect(dashboardRoutePaths, hasLength(16));
+      expect(dashboardRoutePaths, hasLength(19));
       for (final path in dashboardRoutePaths.values) {
         expect(path, startsWith('/'));
         expect(path, isNot(contains('layout')));

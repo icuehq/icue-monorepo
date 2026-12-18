@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 /// Per-branch admin app configuration from `/v1.0/getAdminAppSettings`.
 @immutable
 class AppSettings {
-  const AppSettings({this.vehicle, this.attendance});
+  const AppSettings({this.vehicle, this.attendance, this.facility});
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
     vehicle: json['VhCnfg'] is Map<String, dynamic>
@@ -14,9 +14,13 @@ class AppSettings {
             json['AttendCnfg'] as Map<String, dynamic>,
           )
         : null,
+    facility: json['FmsCnfg'] is Map<String, dynamic>
+        ? FacilitySettings.fromJson(json['FmsCnfg'] as Map<String, dynamic>)
+        : null,
   );
 
   final VehicleSettings? vehicle;
+  final FacilitySettings? facility;
   final AttendanceSettings? attendance;
 }
 
@@ -55,4 +59,22 @@ class VehicleSettings {
 
   final int cleaningImageLimit;
   final int complaintImageLimit;
+}
+
+/// Facility management options.
+@immutable
+class FacilitySettings {
+  const FacilitySettings({this.isBasic = false, this.maxCleaningImages = 3});
+
+  factory FacilitySettings.fromJson(Map<String, dynamic> json) {
+    final limit = (json['MaxCleaningImages'] as num?)?.toInt() ?? 0;
+    return FacilitySettings(
+      isBasic: json['IsBasicFacilityMgmt'] as bool? ?? false,
+      maxCleaningImages: limit > 0 ? limit : 3,
+    );
+  }
+
+  /// Cleaners only scan, take photos and submit.
+  final bool isBasic;
+  final int maxCleaningImages;
 }
