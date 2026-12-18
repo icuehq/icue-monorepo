@@ -26,6 +26,7 @@ workspace:
   - features/logbook
   - features/reports
   - features/gatepass
+  - features/invites
   - features/tracking
   - features/drop_boarding
   - features/attendance

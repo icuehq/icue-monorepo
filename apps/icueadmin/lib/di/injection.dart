@@ -10,6 +10,7 @@ import 'package:get_it/get_it.dart';
 import 'package:icueadmin/di/injection.config.dart';
 import 'package:injectable/injectable.dart';
 import 'package:inventory/inventory.dart';
+import 'package:invites/invites.dart';
 import 'package:local_storage/local_storage.dart';
 import 'package:logbook/logbook.dart';
 import 'package:reports/reports.dart';
@@ -38,6 +39,7 @@ final getIt = GetIt.instance;
     ExternalModule(TrackingPackageModule),
     ExternalModule(InventoryPackageModule),
     ExternalModule(SchoolLibraryPackageModule),
+    ExternalModule(InvitesPackageModule),
   ],
 )
 Future<void> configureDependencies(String environment) async {

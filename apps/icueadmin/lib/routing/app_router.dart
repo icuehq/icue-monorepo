@@ -13,6 +13,7 @@ import 'package:icueadmin/features/expenses/expense_args.dart';
 import 'package:icueadmin/routing/admin_pages.dart' deferred as pages;
 import 'package:icueadmin/routing/app_routes.dart';
 import 'package:inventory/inventory.dart';
+import 'package:invites/invites.dart';
 import 'package:logbook/logbook.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:routes/routes.dart';
@@ -407,6 +408,11 @@ GoRouter createRouter({
         name: AppRoutes.pendingGatePassName,
         builder: (context, state) =>
             _adminPage((_) => pages.PendingGatePassPage()),
+      ),
+      GoRoute(
+        path: AppRoutes.invites,
+        name: AppRoutes.invitesName,
+        builder: (context, state) => _adminPage((_) => const InvitesPage()),
       ),
       GoRoute(
         path: AppRoutes.fleetStatus,

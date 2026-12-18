@@ -27,6 +27,7 @@ const Map<String, String> _iconsMap = {
   'layout.dropboarding': 'assets/dashboard/student-drop.png',
   'layout.gatepass': 'assets/dashboard/gate-pass.png',
   'layout.attendance': 'assets/dashboard/attendance.png',
+  'layout.invite': 'assets/dashboard/gate-pass.png',
   'layout.inventory': 'packages/inventory/assets/dashboard/inventory.png',
   'layout.Library': 'packages/school_library/assets/dashboard/library.png',
   'layout.request_items':
@@ -49,6 +50,7 @@ const Map<String, String> dashboardRoutePaths = {
   'layout.dropboarding': AppRoutes.dropBoarding,
   'layout.gatepass': AppRoutes.gatePass,
   'layout.attendance': AppRoutes.attendance,
+  'layout.invite': AppRoutes.invites,
   'layout.inventory': InventoryRoutes.inventory,
   'layout.Library': LibraryRoutes.library,
   'layout.request_items': AppRoutes.requestItem,

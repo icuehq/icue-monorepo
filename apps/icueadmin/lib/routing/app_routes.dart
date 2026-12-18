@@ -136,6 +136,9 @@ abstract final class AppRoutes {
   static const String pendingGatePass = '/gate-pass/pending';
   static const String pendingGatePassName = 'gate-pass.pending';
 
+  static const String invites = '/invites';
+  static const String invitesName = 'invites';
+
   static const String fleetStatus = '/fleet-status';
   static const String fleetStatusName = 'fleet-status';
 
