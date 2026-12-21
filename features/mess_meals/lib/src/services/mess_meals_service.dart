@@ -29,9 +29,13 @@ class WalletRechargePage {
 /// and a `message`; those are shown the same way and yield null.
 @lazySingleton
 class MessMealsService {
-  const MessMealsService(this._apiClient);
+  MessMealsService(this._apiClient);
 
   final ApiClient _apiClient;
+
+  /// Sibling ids per student id, refreshed by every [getSiblings]. Balances
+  /// are not cached: they must be current.
+  final _siblingIds = <int, List<int>>{};
 
   /// Body fields every mess endpoint wants for the student.
   static Map<String, dynamic> _scope(ParentStudent s) => <String, dynamic>{
@@ -167,13 +171,18 @@ class MessMealsService {
         .toList();
   }
 
+  /// Recharges of all the siblings, not only [s].
   Future<WalletRechargePage?> getWalletRecharges(
     ParentStudent s,
     RechargeFilter filter, {
     required int page,
     int pageSize = 20,
   }) async {
+    if (!_siblingIds.containsKey(s.id)) await getSiblings(s);
+    final siblingIds = _siblingIds[s.id];
+    if (siblingIds == null) return null;
     final body = await _post('/v2.0/fetchUserWalletPayments', <String, dynamic>{
+      'PersonIds': siblingIds,
       ...filter.toJson(),
       'PageNumber': page,
       'PageSize': pageSize,
@@ -201,9 +210,13 @@ class MessMealsService {
       _scope(s),
       quietRefusal: quietRefusal,
     );
-    return (body?['data'] as List<dynamic>?)
+    final siblings = (body?['data'] as List<dynamic>?)
         ?.map((e) => WalletSibling.fromJson(e as Map<String, dynamic>))
         .toList();
+    if (siblings != null) {
+      _siblingIds[s.id] = [for (final sibling in siblings) sibling.id];
+    }
+    return siblings;
   }
 
   Future<PaymentCharges?> fetchTopUpCharges(ParentStudent s, num amount) async {

@@ -44,7 +44,11 @@ class _FakeApiClient extends Fake implements ApiClient {
 
   int status = 200;
   dynamic body;
+
+  /// Answers for particular paths; the others get [body].
+  final bodies = <String, dynamic>{};
   String? lastPath;
+  final paths = <String>[];
   Map<String, dynamic>? lastData;
   final shown = <String>[];
 
@@ -61,9 +65,10 @@ class _FakeApiClient extends Fake implements ApiClient {
     CancelToken? cancelToken,
   }) async {
     lastPath = path;
+    paths.add(path);
     lastData = data as Map<String, dynamic>?;
     return Response<T>(
-      data: body as T,
+      data: (bodies[path] ?? body) as T,
       statusCode: status,
       requestOptions: RequestOptions(path: path),
     );
@@ -271,13 +276,21 @@ void main() {
           ],
           'err': false,
         };
-      final page = await MessMealsService(api).getWalletRecharges(
+      api.bodies['/v2.0/getSiblings'] = {
+        'data': [
+          {'Id': 35094},
+          {'Id': 40711},
+        ],
+      };
+      final service = MessMealsService(api);
+      final page = await service.getWalletRecharges(
         _student(),
         RechargeFilter.month(DateTime(2026, 12, 13)),
         page: 1,
         pageSize: 2,
       );
       expect(api.lastPath, '/v2.0/fetchUserWalletPayments');
+      expect(api.lastData, containsPair('PersonIds', [35094, 40711]));
       expect(api.lastData, containsPair('ReportMode', 'bymonth'));
       expect(api.lastData, containsPair('Month', 12));
       expect(api.lastData, containsPair('Year', 2026));
@@ -290,6 +303,14 @@ void main() {
       expect(payment.convenienceFee, 10);
       expect(payment.students.single.name, 'Mani');
       expect(payment.students.single.amount, 50);
+
+      api.paths.clear();
+      await service.getWalletRecharges(
+        _student(),
+        RechargeFilter.month(DateTime(2026, 12, 13)),
+        page: 2,
+      );
+      expect(api.paths, ['/v2.0/fetchUserWalletPayments']);
 
       final range = RechargeFilter(
         period: IcueFilterResult.byRange(
