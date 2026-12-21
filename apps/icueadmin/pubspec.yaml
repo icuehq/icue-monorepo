@@ -16,6 +16,7 @@ dependencies:
   drivers:
   drop_boarding:
   expenses:
+  facility_management:
   flutter:
     sdk: flutter
   flutter_inappwebview: ^6.1.5
