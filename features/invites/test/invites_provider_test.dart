@@ -59,6 +59,13 @@ void main() {
     expect(provider.purposeTypes, ['Delivery']);
   });
 
+  test('a failed invite type load does not mark the list as failed', () async {
+    final loading = provider.loadPurposeTypes('Parent');
+    service.purposes['Parent']!.completeError(const ServerException());
+    expect(await loading, const ServerException().message);
+    expect(provider.errorMessage, isNull);
+  });
+
   test('clearSession drops data, including replies still in flight', () async {
     service.list = Completer();
     final loading = provider.load();

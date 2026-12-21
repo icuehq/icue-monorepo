@@ -6,6 +6,14 @@ import 'package:invites/src/ui/widgets/visitor_pass.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+/// Loads the invites and says so when that fails.
+Future<void> loadInvites(BuildContext context) async {
+  final provider = context.read<InvitesProvider>();
+  await provider.load();
+  final error = provider.errorMessage;
+  if (error != null && context.mounted) IcueToast.error(context, error);
+}
+
 class InviteList extends StatelessWidget {
   const InviteList({super.key});
 
@@ -17,7 +25,7 @@ class InviteList extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
     return RefreshIndicator(
-      onRefresh: provider.load,
+      onRefresh: () => loadInvites(context),
       child: invites.isEmpty
           ? ListView(
               children: [

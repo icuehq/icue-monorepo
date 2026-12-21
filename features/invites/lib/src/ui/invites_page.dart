@@ -20,9 +20,7 @@ class _InvitesPageState extends State<InvitesPage>
   @override
   void initState() {
     super.initState();
-    SchedulerBinding.instance.addPostFrameCallback(
-      (_) => context.read<InvitesProvider>().load(),
-    );
+    SchedulerBinding.instance.addPostFrameCallback((_) => loadInvites(context));
   }
 
   @override

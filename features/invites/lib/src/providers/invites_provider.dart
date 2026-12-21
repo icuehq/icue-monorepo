@@ -62,8 +62,9 @@ class InvitesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Loads the invite types offered for [visitorType].
-  Future<void> loadPurposeTypes(String visitorType) async {
+  /// Loads the invite types offered for [visitorType]. Returns why it failed,
+  /// if it did; [errorMessage] is left to the invite list.
+  Future<String?> loadPurposeTypes(String visitorType) async {
     final session = _session;
     _purposeVisitorType = visitorType;
     _purposeTypes = <String>[];
@@ -72,14 +73,14 @@ class InvitesProvider extends ChangeNotifier {
     bool stale() => session != _session || visitorType != _purposeVisitorType;
     try {
       final types = await _service.getPurposeTypes(visitorType);
-      if (stale()) return;
+      if (stale()) return null;
       _purposeTypes = types;
     } catch (e, stack) {
       reportError(e, stack, 'InvitesProvider.loadPurposeTypes');
-      if (stale()) return;
-      _errorMessage = _message(e);
+      return stale() ? null : _message(e);
     }
     notifyListeners();
+    return null;
   }
 
   /// Sends the invite and refreshes the list. True once the invite is created,
