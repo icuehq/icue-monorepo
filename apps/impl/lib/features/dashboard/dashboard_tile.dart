@@ -77,9 +77,17 @@ class DashboardTile extends StatelessWidget {
     final name =
         _names[item.displayName]?.call(ParentLocalizations.of(context)) ??
         item.displayName;
-    final colors = item.colors
-        .map((hex) => Color(int.parse(hex)))
-        .toList(growable: false);
+    // The server may send none, one or unreadable colours; a gradient needs two.
+    final parsed = [
+      for (final hex in item.colors)
+        if (int.tryParse(hex) case final value?) Color(value),
+    ];
+    final fallback = Theme.of(context).colorScheme.surfaceContainerHighest;
+    final colors = switch (parsed.length) {
+      0 => [fallback, fallback],
+      1 => [parsed.first, parsed.first],
+      _ => parsed,
+    };
     return Material(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       clipBehavior: Clip.antiAlias,
@@ -93,7 +101,7 @@ class DashboardTile extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: colors.length > 1 ? colors : [...colors, ...colors],
+              colors: colors,
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),

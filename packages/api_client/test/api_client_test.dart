@@ -725,6 +725,32 @@ void main() {
       expect(sessionExpiredCalled, isFalse);
     });
 
+    test('reports a 500 unless its message is the expected one', () {
+      var reports = 0;
+      final interceptor = ErrorInterceptor(
+        onLogCrash: (path, error, stack, {fatal = true, message}) => reports++,
+      );
+      for (final body in ['No positions', 'Database down']) {
+        final options = RequestOptions(
+          path: '/getlivetrack',
+          extra: <String, dynamic>{'expected_error': 'No positions'},
+        );
+        interceptor.onError(
+          DioException(
+            requestOptions: options,
+            response: Response<dynamic>(
+              requestOptions: options,
+              statusCode: 500,
+              data: <String, dynamic>{'message': body},
+            ),
+            type: DioExceptionType.badResponse,
+          ),
+          _TestErrorHandler((_) {}),
+        );
+      }
+      expect(reports, 1);
+    });
+
     test('suppresses onShowErrorMessage when request has silent extra', () {
       String? shownMessage;
       final interceptor = ErrorInterceptor(

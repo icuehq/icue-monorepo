@@ -37,20 +37,24 @@ class DefaultFirebaseOptions {
     measurementId: 'G-PCEKBYF4T2',
   );
 
+  // TEMPORARY: the `icueadmin` (prod) project, because the dev backend sends
+  // push with its credentials. Restore these blocks,
+  // android/app/src/dev/google-services.json and
+  // ios/config/dev/GoogleService-Info.plist once it uses `icueadmin-dev`.
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDhwNHoUIIaKbFQE2WZao_ZYFrzBnxRZDU',
-    appId: '1:483508933555:android:8ee188c89cbd3f9e4771c6',
-    messagingSenderId: '483508933555',
-    projectId: 'icueadmin-dev',
-    storageBucket: 'icueadmin-dev.firebasestorage.app',
+    apiKey: 'AIzaSyBxwHkHassOzRhz9haVrJhlHcmKygGkx0Q',
+    appId: '1:682367186948:android:3ced6ec08ced7751b81d51',
+    messagingSenderId: '682367186948',
+    projectId: 'icueadmin',
+    storageBucket: 'icueadmin.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCDI8lgwp7tUcrnQV2z8NaGa0FiJVHnEE0',
-    appId: '1:483508933555:ios:86ac36962745ce354771c6',
-    messagingSenderId: '483508933555',
-    projectId: 'icueadmin-dev',
-    storageBucket: 'icueadmin-dev.firebasestorage.app',
-    iosBundleId: 'com.thoughtniques.icueadmin.dev',
+    apiKey: 'AIzaSyD5N-IPU0OBIUiCDEYFfEkd9LgDO_zIPjc',
+    appId: '1:682367186948:ios:ba354d7f73d96b90b81d51',
+    messagingSenderId: '682367186948',
+    projectId: 'icueadmin',
+    storageBucket: 'icueadmin.firebasestorage.app',
+    iosBundleId: 'com.thoughtniques.icue.dev',
   );
 }

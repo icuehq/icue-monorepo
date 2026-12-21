@@ -9,6 +9,7 @@ import 'dart:async' as _i687;
 
 import 'package:api_client/api_client.dart' as _i633;
 import 'package:auth/auth.dart' as _i662;
+import 'package:icue_payments/icue_payments.dart' as _i48;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:mess_meals/src/providers/meals_provider.dart' as _i189;
 import 'package:mess_meals/src/services/mess_meals_service.dart' as _i91;
@@ -24,6 +25,7 @@ class MessMealsPackageModule extends _i526.MicroPackageModule {
       () => _i189.MealsProvider(
         gh<_i91.MessMealsService>(),
         gh<_i662.ParentAuthProvider>(),
+        gh<_i48.PendingOrderStore>(),
       ),
     );
   }

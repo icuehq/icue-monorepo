@@ -1,10 +1,13 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icue_payments/icue_payments.dart';
+import 'package:icue_ui/icue_ui.dart';
+import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:mess_meals/src/models/meal_order.dart';
 import 'package:mess_meals/src/models/meals_config.dart';
 import 'package:mess_meals/src/models/voucher_date_rules.dart';
-import 'package:mess_meals/src/models/voucher_purchase.dart';
+import 'package:mess_meals/src/models/wallet.dart';
 import 'package:mess_meals/src/services/mess_meals_service.dart';
 
 MessConfig _config({
@@ -246,46 +249,104 @@ void main() {
   );
 
   group('MessMealsService', () {
-    test(
-      'checkOut maps ConvFee to ConvenienceFee and keeps fixed fields',
-      () async {
-        final api = _FakeApiClient()
-          ..body = {'OrderId': 'o1', 'paymentSessionId': 's1'};
-        final session = await MessMealsService(api).checkOut(
-          student: _student(),
-          order: const MealOrder(daysEligible: [], datesApplied: []),
-          amount: 100,
-          convenienceFeeEnabled: true,
-          charges: const MealCharges(
-            amount: 100,
-            convenienceFee: 3,
-            showConvenienceFee: true,
-            vendorAmount: 2,
-            total: 103,
-          ),
-        );
-        expect(session?.orderId, 'o1');
-        expect(session?.sessionId, 's1');
-        final body = api.lastData!;
-        expect(body['ConvenienceFee'], 3);
-        expect(body.containsKey('ConvFee'), isFalse);
-        expect(body['OrderAmount'], 103);
-        expect(body['FeeType'], 'Mess Voucher');
-        expect(body['StandardType'], 'STUDENT');
-        expect(body['StudentId'], 4);
-        expect(body['AdmissionNumber'], 'A-9');
-      },
-    );
+    test('wallet recharge filters, rows and paging', () async {
+      final api = _FakeApiClient()
+        ..body = <String, dynamic>{
+          'metadata': [
+            {'total': 4},
+          ],
+          'data': [
+            {
+              'Id': 1488,
+              'ReferenceId': 'REF_1',
+              'Students': [
+                {'Id': 39880, 'Name': 'Mani', 'Amount': 50},
+              ],
+              'ConvenienceFee': 10,
+              'PaymentStatus': 'Completed',
+              'PaymentDate': '2026-12-12T13:48:42.471Z',
+              'SubAmount': 50,
+              'Amount': 60,
+            },
+          ],
+          'err': false,
+        };
+      final page = await MessMealsService(api).getWalletRecharges(
+        _student(),
+        RechargeFilter.month(DateTime(2026, 12, 13)),
+        page: 1,
+        pageSize: 2,
+      );
+      expect(api.lastPath, '/v2.0/fetchUserWalletPayments');
+      expect(api.lastData, containsPair('ReportMode', 'bymonth'));
+      expect(api.lastData, containsPair('Month', 12));
+      expect(api.lastData, containsPair('Year', 2026));
+      expect(api.lastData, isNot(contains('PaymentStatusCode')));
+      expect(page?.hasMore, isTrue);
+      final payment = page!.items.single;
+      expect(payment.paidAt, DateTime(2026, 12, 12, 13, 48, 42, 471));
+      expect(payment.amount, 60);
+      expect(payment.subAmount, 50);
+      expect(payment.convenienceFee, 10);
+      expect(payment.students.single.name, 'Mani');
+      expect(payment.students.single.amount, 50);
 
-    test('checkOut without charges sends the plain amount', () async {
+      final range = RechargeFilter(
+        period: IcueFilterResult.byRange(
+          DateTimeRange(
+            start: DateTime(2026, 12, 11),
+            end: DateTime(2026, 12, 14),
+          ),
+        ),
+        status: RechargeStatus.completed,
+      ).toJson();
+      expect(range, {
+        'ReportMode': 'byperiod',
+        'FromDate': '12/11/2026',
+        'ToDate': '12/14/2026',
+        'PaymentStatusCode': 'PYMT_CPLT',
+      });
+    });
+
+    test('createVoucherOrder maps ConvFee to ConvenienceFee and keeps fixed fields', () async {
+      final api = _FakeApiClient()
+        ..body = {'OrderId': 'o1', 'paymentSessionId': 's1'};
+      final session = await MessMealsService(api).createVoucherOrder(
+        student: _student(),
+        order: const MealOrder(daysEligible: [], datesApplied: []),
+        amount: 100,
+        convenienceFeeEnabled: true,
+        charge: const PaymentCharges(
+          amount: 100,
+          convenienceFee: 3,
+          showConvenienceFee: true,
+          vendorAmount: 2,
+          total: 103,
+        ).forOption(PaymentOption.upi),
+        paymentMethod: 'UPI',
+      );
+      expect(session?.orderId, 'o1');
+      expect(session?.sessionId, 's1');
+      final body = api.lastData!;
+      expect(body['ConvenienceFee'], 3);
+      expect(body.containsKey('ConvFee'), isFalse);
+      expect(body['OrderAmount'], 103);
+      expect(body['FeeType'], 'Mess Voucher');
+      expect(body['StandardType'], 'STUDENT');
+      expect(body['StudentId'], 4);
+      expect(body['AdmissionNumber'], 'A-9');
+    });
+
+    test('createVoucherOrder without charges sends the plain amount', () async {
       final api = _FakeApiClient()
         ..body = {'OrderId': 'o', 'paymentSessionId': 's'};
-      await MessMealsService(api).checkOut(
+      await MessMealsService(api).createVoucherOrder(
         student: _student(),
         order: const MealOrder(daysEligible: [], datesApplied: []),
         amount: 100,
         convenienceFeeEnabled: false,
-        charges: null,
+        charge: null,
+        paymentMethod: 'UPI',
       );
       expect(api.lastData!['Amount'], 100);
       expect(api.lastData!['OrderAmount'], 100);
@@ -330,6 +391,254 @@ void main() {
         (await service.getPurchases(_student(), page: 2, pageSize: 3))?.hasMore,
         isFalse,
       );
+    });
+
+    test('createVoucherOrder sends selected payment method, charge breakdown and filters', () async {
+      final api = _FakeApiClient()
+        ..body = {'OrderId': 'o2', 'paymentSessionId': 's2'};
+      const upiCharge = PaymentMethodCharge(
+        amount: 450,
+        showConvenienceFee: false,
+        vendorAmount: 450,
+        convenienceFee: 0,
+        total: 450,
+        methodCode: 'UPI',
+      );
+      const filters = <String, dynamic>{
+        'methods': <String, dynamic>{
+          'action': 'ALLOW',
+          'values': <String>['upi'],
+        },
+      };
+      final session = await MessMealsService(api).createVoucherOrder(
+        student: _student(),
+        order: const MealOrder(daysEligible: [], datesApplied: []),
+        amount: 450,
+        convenienceFeeEnabled: true,
+        charge: upiCharge,
+        paymentMethodsFilters: filters,
+        paymentMethod: 'UPI',
+      );
+      expect(session?.orderId, 'o2');
+      expect(session?.sessionId, 's2');
+      final body = api.lastData!;
+      expect(body['PymntMethod'], 'UPI');
+      expect(body['Amount'], 450);
+      expect(body['ConvenienceFee'], 0);
+      expect(body['TotalAmt'], 450);
+      expect(body['OrderAmount'], 450);
+      expect(body['PaymentMethodsFilters'], filters);
+    });
+
+    test('createVoucherOrder without an order id yields no session', () async {
+      final api = _FakeApiClient()..body = {'paymentSessionId': 's1'};
+      final session = await MessMealsService(api).createVoucherOrder(
+        student: _student(),
+        order: const MealOrder(daysEligible: [], datesApplied: []),
+        amount: 100,
+        convenienceFeeEnabled: false,
+        charge: null,
+        paymentMethod: 'UPI',
+      );
+      expect(session, isNull);
+    });
+
+    test(
+      'a 200 answer with err: true shows its message and yields null',
+      () async {
+        final api = _FakeApiClient()
+          ..status = 200
+          ..body = {'err': true, 'message': 'Invalid amount'};
+        final charges = await MessMealsService(api)
+            .fetchVoucherCharges(_student(), 10);
+        expect(charges, isNull);
+        expect(api.shown, ['Invalid amount']);
+      },
+    );
+
+    test('refreshOrderStatus returns Status string when present', () async {
+      final api = _FakeApiClient()..body = {'Status': 'PAID'};
+      final status = await MessMealsService(api)
+          .voucherOrderStatus(_student(), 'order_123');
+      expect(status, 'PAID');
+    });
+  });
+
+  test('PaymentCharges parses PymntMethods and resolves forOption', () {
+    final charges = PaymentCharges.fromJson(const <String, dynamic>{
+      'err': false,
+      'message': 'Charges Details',
+      'Amount': 450,
+      'IsShowConvCharges': true,
+      'VndrAmount': 450,
+      'ConvFee': 20,
+      'TotalAmt': 470,
+      'PymntMethod': 'ALL',
+      'PymntMethods': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'Amount': 450,
+          'IsShowConvCharges': true,
+          'VndrAmount': 450,
+          'ConvFee': 30,
+          'TotalAmt': 480,
+          'PymntMethod': 'DEBIT_CARD',
+        },
+        <String, dynamic>{
+          'Amount': 450,
+          'IsShowConvCharges': false,
+          'VndrAmount': 450,
+          'ConvFee': 0,
+          'TotalAmt': 450,
+          'PymntMethod': 'UPI',
+        },
+        <String, dynamic>{
+          'Amount': 450,
+          'IsShowConvCharges': true,
+          'VndrAmount': 450,
+          'ConvFee': 20,
+          'TotalAmt': 470,
+          'PymntMethod': 'CREDIT_CARD',
+        },
+        <String, dynamic>{
+          'Amount': 450,
+          'IsShowConvCharges': true,
+          'VndrAmount': 450,
+          'ConvFee': 20,
+          'TotalAmt': 470,
+          'PymntMethod': 'NET_BANKING',
+        },
+      ],
+    });
+
+    expect(charges.amount, 450);
+    expect(charges.convenienceFee, 20);
+    expect(charges.total, 470);
+    expect(charges.paymentMethods, hasLength(4));
+
+    final cc = charges.forOption(PaymentOption.creditCard);
+    expect(cc.convenienceFee, 20);
+    expect(cc.total, 470);
+    expect(cc.showConvenienceFee, isTrue);
+
+    final dc = charges.forOption(PaymentOption.debitCard);
+    expect(dc.convenienceFee, 30);
+    expect(dc.total, 480);
+    expect(dc.showConvenienceFee, isTrue);
+
+    final nb = charges.forOption(PaymentOption.netbanking);
+    expect(nb.convenienceFee, 20);
+    expect(nb.total, 470);
+    expect(nb.showConvenienceFee, isTrue);
+
+    final upi = charges.forOption(PaymentOption.upi);
+    expect(upi.convenienceFee, 0);
+    expect(upi.total, 450);
+    expect(upi.showConvenienceFee, isFalse);
+
+    // Without a per-method breakdown the overall one applies.
+    final overall = const PaymentCharges(
+      amount: 200,
+      convenienceFee: 5,
+      showConvenienceFee: true,
+      vendorAmount: 200,
+      total: 205,
+    ).forOption(PaymentOption.upi);
+    expect(overall.total, 205);
+    expect(overall.methodCode, 'UPI');
+  });
+
+  group('wallet top-up', () {
+    const sibling = WalletSibling(
+      id: 4,
+      uid: 'u',
+      name: 'Asha',
+      standard: 'class 1',
+      section: 'A',
+      academicYear: '2025-2026',
+      primaryContact: 9876543210,
+      secondaryContact: 9876543211,
+      admissionNumber: 'A1',
+    );
+    const charge = PaymentMethodCharge(
+      amount: 200,
+      showConvenienceFee: true,
+      vendorAmount: 200,
+      convenienceFee: 15,
+      total: 215,
+      methodCode: 'UPI',
+    );
+
+    Future<PaymentSession?> topUp(_FakeApiClient api) =>
+        MessMealsService(api).createTopUpOrder(
+          student: _student(),
+          topUp: const WalletTopUp({sibling: 200}),
+          charge: charge,
+          paymentMethod: 'UPI',
+        );
+
+    test('parses siblings from /v2.0/getSiblings', () async {
+      final api = _FakeApiClient()
+        ..body = {
+          'err': false,
+          'message': 'Siblings Data Found',
+          'data': [
+            {
+              'Id': 39240,
+              'UID': 'stu_d8as4d2mklgeqn1xe',
+              'Name': 'Bhuvana R3',
+              'Standard': 'class 1',
+              'Section': 'A',
+              'AcademicYear': '2023-2024',
+              'PrimaryContact': 9876543210,
+              'SecondaryContact': 9876543211,
+              'AdmissionNumber': '13SADAS',
+              'WalletBalAmt': 1502,
+            },
+          ],
+        };
+      final siblings = await MessMealsService(api).getSiblings(_student());
+      expect(api.lastPath, '/v2.0/getSiblings');
+      expect(siblings, hasLength(1));
+      final s = siblings!.single;
+      expect(s.id, 39240);
+      expect(s.uid, 'stu_d8as4d2mklgeqn1xe');
+      expect(s.name, 'Bhuvana R3');
+      expect(s.standard, 'class 1');
+      expect(s.section, 'A');
+      expect(s.classSection, 'class 1 - A');
+      expect(s.academicYear, '2023-2024');
+      expect(s.primaryContact, 9876543210);
+      expect(s.secondaryContact, 9876543211);
+      expect(s.admissionNumber, '13SADAS');
+      expect(s.walletBalance, 1502);
+    });
+
+    test('sends the siblings back with their amounts', () async {
+      final api = _FakeApiClient()
+        ..body = {'OrderId': 'o1', 'paymentSessionId': 's1'};
+      expect((await topUp(api))!.orderId, 'o1');
+      expect(api.lastPath, '/v2.0/walletTopUp');
+      expect(api.lastData, containsPair('OrderAmount', 215));
+      expect(api.lastData, containsPair('ConvenienceFee', 15));
+      expect(api.lastData!['Students'], [
+        {
+          'Id': 4,
+          'UID': 'u',
+          'Name': 'Asha',
+          'Standard': 'class 1',
+          'Section': 'A',
+          'AcademicYear': '2025-2026',
+          'PrimaryContact': 9876543210,
+          'SecondaryContact': 9876543211,
+          'AdmissionNumber': 'A1',
+          'Amount': 200,
+        },
+      ]);
+    });
+
+    test('does not start a payment without an order id', () async {
+      final api = _FakeApiClient()..body = {'paymentSessionId': 's1'};
+      expect(await topUp(api), isNull);
     });
   });
 }

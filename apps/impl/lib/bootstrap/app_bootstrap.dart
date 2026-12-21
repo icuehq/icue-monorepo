@@ -78,6 +78,16 @@ class _AppBootstrapState extends State<AppBootstrap> {
         unawaited(getIt<ParentAuthProvider>().clearSession());
     assert(apiClient.source == _parentSource);
 
+    // Backfill parentId and refresh student/token state in the background after
+    // restoring or migrating a session.
+    final auth = getIt<ParentAuthProvider>();
+    if (connectivity.isOnline &&
+        auth.isSignedIn &&
+        auth.selectedStudent != null &&
+        auth.parentId == null) {
+      unawaited(auth.refreshStudents());
+    }
+
     await getIt<ParentDeviceInfo>().load();
     await IcueAppUpdateService.checkForUpdate().timeout(
       AppBootstrap.updateCheckTimeout,
