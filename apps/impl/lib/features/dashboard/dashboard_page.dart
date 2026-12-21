@@ -7,6 +7,7 @@ import 'package:icue_ui/icue_ui.dart';
 import 'package:impl/features/dashboard/role_action_grid.dart';
 import 'package:impl/routing/app_routes.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mess_meals/mess_meals.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:parent_transport/parent_transport.dart';
 import 'package:provider/provider.dart';
@@ -64,6 +65,7 @@ class _DashboardPageState extends State<DashboardPage> {
       appBar: AppBar(
         title: SvgPicture.asset(IcueAssets.logoWhite, height: 28),
         actions: [
+          const WalletBalanceButton(),
           IconButton(
             onPressed: () => context.go(AppRoutes.profile),
             icon: const Icon(Icons.person, color: Colors.white, size: 40),
