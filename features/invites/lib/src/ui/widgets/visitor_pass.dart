@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:api_client/api_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:invites/src/models/invite.dart';
@@ -47,6 +48,7 @@ Future<Uint8List> visitorPassPng({
   required Invitee invitee,
   required String school,
   required Color color,
+  Uint8List? logo,
 }) async {
   const width = 1080.0;
   const margin = 36.0; // around the ticket
@@ -83,39 +85,68 @@ Future<Uint8List> visitorPassPng({
   }
 
   // Header: logo and school name.
-  const logo = 128.0;
+  const tileHeight = 128.0;
+  const logoPadding = 12.0;
   const logoGap = 32.0;
+  ui.Image? crest;
+  if (logo != null) {
+    try {
+      final codec = await ui.instantiateImageCodec(logo);
+      crest = (await codec.getNextFrame()).image;
+      codec.dispose();
+    } catch (error, stack) {
+      // A broken logo must not stop the pass; the icon stands in.
+      reportError(error, stack, 'visitorPassPng.logo');
+    }
+  }
+  // The tile takes the logo's shape, within limits that leave room for the name.
+  const logoHeight = tileHeight - 2 * logoPadding;
+  final ratio = crest == null ? 1.0 : crest.width / crest.height;
+  final tileWidth = (logoHeight * ratio + 2 * logoPadding).clamp(96.0, 320.0);
   final title = layout(
     school.isEmpty ? 'Our School' : school,
     46,
     weight: FontWeight.w700,
     ink: Colors.white,
-    maxWidth: contentWidth - logo - logoGap,
+    maxWidth: contentWidth - tileWidth - logoGap,
   );
-  final header = math.max(title.height, logo) + 112;
+  final header = math.max(title.height, tileHeight) + 112;
   canvas.drawRect(Rect.fromLTWH(0, y, width, header), Paint()..color = color);
   final middle = y + header / 2;
+  final tile = Rect.fromLTWH(
+    side,
+    middle - tileHeight / 2,
+    tileWidth,
+    tileHeight,
+  );
   canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromLTWH(side, middle - logo / 2, logo, logo),
-      const Radius.circular(32),
-    ),
+    RRect.fromRectAndRadius(tile, const Radius.circular(32)),
     Paint()..color = Colors.white,
   );
-  // shortcut: a stand-in icon, draw the school's logo here once the app has one.
-  final icon = TextPainter(
-    text: TextSpan(
-      text: String.fromCharCode(Icons.school_rounded.codePoint),
-      style: TextStyle(
-        fontFamily: Icons.school_rounded.fontFamily,
-        fontSize: 84,
-        color: color,
+  if (crest != null) {
+    // `contain` keeps the logo's ratio.
+    paintImage(
+      canvas: canvas,
+      rect: tile.deflate(logoPadding),
+      image: crest,
+      fit: BoxFit.contain,
+    );
+    crest.dispose();
+  } else {
+    final icon = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(Icons.school_rounded.codePoint),
+        style: TextStyle(
+          fontFamily: Icons.school_rounded.fontFamily,
+          fontSize: 84,
+          color: color,
+        ),
       ),
-    ),
-    textDirection: TextDirection.ltr,
-  )..layout();
-  paint(icon, side + (logo - icon.width) / 2, middle - icon.height / 2);
-  paint(title, side + logo + logoGap, middle - title.height / 2);
+      textDirection: TextDirection.ltr,
+    )..layout();
+    paint(icon, tile.center.dx - icon.width / 2, middle - icon.height / 2);
+  }
+  paint(title, tile.right + logoGap, middle - title.height / 2);
   y += header;
 
   // Gold strip: what this is.

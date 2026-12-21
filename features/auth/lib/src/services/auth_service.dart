@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:api_client/api_client.dart';
 import 'package:auth/src/models/app_settings.dart';
 import 'package:auth/src/models/assigned_entities.dart';
+import 'package:auth/src/models/branch_logo.dart';
 import 'package:auth/src/models/branches.dart';
 import 'package:auth/src/models/otp_response.dart';
 import 'package:auth/src/models/person_types.dart';
@@ -314,6 +315,16 @@ class AuthService {
       response,
       (data) =>
           data is Map<String, dynamic> ? AppSettings.fromJson(data) : null,
+    );
+  }
+
+  /// Fetches the current branch's name and logo via `/v1.0/getBranchLogoInfo`;
+  /// the branch ids are added to the request by `api_client`.
+  Future<BranchLogo> getBranchLogo() async {
+    final response = await apiClient.post<dynamic>('/v1.0/getBranchLogoInfo');
+    return apiClient.parse(
+      response,
+      (data) => BranchLogo.fromJson(data as Map<String, dynamic>),
     );
   }
 

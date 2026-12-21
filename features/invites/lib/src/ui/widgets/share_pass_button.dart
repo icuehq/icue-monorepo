@@ -42,17 +42,23 @@ Future<bool> _sendOnWhatsApp(String mobile, Uint8List png, String text) async {
   return true;
 }
 
-/// The pass image, in the school's name and the app's colour.
+/// The pass image, with the school's name and logo and the app's colour.
 Future<Uint8List> passImage(
   BuildContext context,
   Invite invite,
   Invitee invitee,
-) => visitorPassPng(
-  invite: invite,
-  invitee: invitee,
-  school: context.read<AuthProvider>().schoolName ?? '',
-  color: Theme.of(context).colorScheme.primary,
-);
+) async {
+  final auth = context.read<AuthProvider>();
+  final school = auth.schoolName ?? '';
+  final color = Theme.of(context).colorScheme.primary;
+  return visitorPassPng(
+    invite: invite,
+    invitee: invitee,
+    school: school,
+    color: color,
+    logo: (await auth.branchLogo())?.bytes,
+  );
+}
 
 /// Shares one guest's visitor pass. [context] is the button's: iPad anchors the
 /// share sheet to it.
