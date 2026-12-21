@@ -11,6 +11,7 @@ import 'package:icue_ui/icue_ui.dart';
 import 'package:impl/bootstrap/app_bootstrap.dart';
 import 'package:impl/di/injection.dart';
 import 'package:impl/notifications/notification_tap.dart';
+import 'package:impl/routing/app_navigator.dart';
 import 'package:impl/routing/app_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mess_meals/mess_meals.dart';
@@ -79,7 +80,10 @@ class _ParentAppState extends State<ParentApp> {
     if (student == null) return;
     _students.reset();
     await _auth.selectStudent(student);
-    if (await _students.loadRoleActions(student.id)) _router.go(tap.path);
+    if (!await _students.loadRoleActions(student.id)) return;
+    // Dialogs on screen belong to the previous student or run.
+    rootNavigatorKey.currentState?.popUntil((route) => route is! PopupRoute);
+    _router.go(tap.path, extra: DateTime.now().microsecondsSinceEpoch);
   }
 
   Future<void> _registerPushToken() async {

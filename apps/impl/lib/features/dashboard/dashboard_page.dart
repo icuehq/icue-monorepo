@@ -65,7 +65,8 @@ class _DashboardPageState extends State<DashboardPage> {
       appBar: AppBar(
         title: SvgPicture.asset(IcueAssets.logoWhite, height: 28),
         actions: [
-          const WalletBalanceButton(),
+          if (items.any((e) => e.routeState == MessMealsRoutes.wallet))
+            const WalletBalanceButton(),
           IconButton(
             onPressed: () => context.go(AppRoutes.profile),
             icon: const Icon(Icons.person, color: Colors.white, size: 40),
