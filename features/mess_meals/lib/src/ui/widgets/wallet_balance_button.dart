@@ -36,7 +36,9 @@ class _WalletBalanceButtonState extends State<WalletBalanceButton> {
 
   Future<void> _load() async {
     final id = _studentId;
-    final siblings = await context.read<MealsProvider>().getSiblings();
+    final siblings = await context.read<MealsProvider>().getSiblings(
+      quietRefusal: true,
+    );
     if (!mounted || id != _studentId) return;
     setState(() {
       _balance = siblings.where((s) => s.id == id).firstOrNull?.walletBalance;
@@ -44,13 +46,17 @@ class _WalletBalanceButtonState extends State<WalletBalanceButton> {
   }
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-    onPressed: () => context.push(MessMealsRoutes.walletPath),
-    style: TextButton.styleFrom(foregroundColor: Colors.white),
-    icon: Icon(
-      Icons.account_balance_wallet,
-      semanticLabel: ParentLocalizations.of(context).rechargeWallet,
-    ),
-    label: Text(_balance?.toRupees() ?? ''),
-  );
+  Widget build(BuildContext context) {
+    final balance = _balance;
+    if (balance == null) return const SizedBox.shrink();
+    return TextButton.icon(
+      onPressed: () => context.push(MessMealsRoutes.walletPath),
+      style: TextButton.styleFrom(foregroundColor: Colors.white),
+      icon: Icon(
+        Icons.account_balance_wallet,
+        semanticLabel: ParentLocalizations.of(context).rechargeWallet,
+      ),
+      label: Text(balance.toRupees()),
+    );
+  }
 }

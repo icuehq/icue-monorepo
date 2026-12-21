@@ -35,6 +35,7 @@ class PaymentPage extends StatefulWidget {
     this.successActionLabel,
     this.onSuccessAction,
     this.onHistoryAction,
+    this.historyActionLabel,
     this.onCloseSuccess,
     this.pendingOrders,
     super.key,
@@ -48,6 +49,7 @@ class PaymentPage extends StatefulWidget {
   final String? successActionLabel;
   final VoidCallback? onSuccessAction;
   final VoidCallback? onHistoryAction;
+  final String? historyActionLabel;
   final VoidCallback? onCloseSuccess;
   final PendingOrderStore? pendingOrders;
 
@@ -186,7 +188,7 @@ class _PaymentPageState extends State<PaymentPage> {
       case PaymentOutcome.failed:
         _activeOrderId = null;
         _showFailure(errorMessage);
-      case PaymentOutcome.open when !_gatewaySucceeded:
+      case PaymentOutcome.open when errorMessage != null && !_gatewaySucceeded:
         _showFailure(errorMessage);
       case PaymentOutcome.open || PaymentOutcome.pending:
         setState(() => _status = _PaymentStatus.pending);
@@ -362,6 +364,7 @@ class _PaymentPageState extends State<PaymentPage> {
             orderId: _displayOrderId,
             onCheckStatus: () => _resolve(_displayOrderId!),
             onViewHistory: widget.onHistoryAction,
+            historyLabel: widget.historyActionLabel,
             onClose: () => Navigator.of(context).pop(false),
           ),
           _PaymentStatus.success => PaymentSuccessCard(

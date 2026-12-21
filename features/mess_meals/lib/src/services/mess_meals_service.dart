@@ -192,8 +192,15 @@ class MessMealsService {
     );
   }
 
-  Future<List<WalletSibling>?> getSiblings(ParentStudent s) async {
-    final body = await _post('/v2.0/getSiblings', _scope(s));
+  Future<List<WalletSibling>?> getSiblings(
+    ParentStudent s, {
+    bool quietRefusal = false,
+  }) async {
+    final body = await _post(
+      '/v2.0/getSiblings',
+      _scope(s),
+      quietRefusal: quietRefusal,
+    );
     return (body?['data'] as List<dynamic>?)
         ?.map((e) => WalletSibling.fromJson(e as Map<String, dynamic>))
         .toList();

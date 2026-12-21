@@ -125,6 +125,7 @@ Widget _buildPaymentPage(BuildContext context, Object? extra) {
       successActionLabel: l10n.viewMyMealPasses,
       onSuccessAction: () => context.go(MessMealsRoutes.hubPath),
       onHistoryAction: () => context.go(MessMealsRoutes.historyPath),
+      historyActionLabel: l10n.vouchersHistory,
       onCloseSuccess: () => context.go('/'),
       summaryBuilder: (charge, selectedOption, chargesReady) {
         final order = meals.buildOrder(selection);

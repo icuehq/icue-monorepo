@@ -66,11 +66,11 @@ class LegacyParentSessionMigrator {
   }
 
   static Future<String?> _readStringEntry(String boxName, String key) async {
-    Box<String>? box;
+    Box<dynamic>? box;
     try {
       if (!await Hive.boxExists(boxName)) return null;
-      box = await Hive.openBox<String>(boxName);
-      return box.get(key);
+      box = await Hive.openBox<dynamic>(boxName);
+      return box.get(key)?.toString();
     } on Object catch (error, stack) {
       reportError(error, stack, 'LegacyParentSessionMigrator.$boxName');
       return null;

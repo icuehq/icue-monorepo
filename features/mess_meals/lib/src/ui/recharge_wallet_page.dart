@@ -74,41 +74,39 @@ class _RechargeWalletPageState extends State<RechargeWalletPage> {
           color: Colors.white,
           border: Border(top: BorderSide(color: theme.dividerColor)),
         ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 12,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      l10n.totalRechargeAmount,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    l10n.totalRechargeAmount,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    Text(
-                      _total.toRupees(),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: _total > 0
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurface,
-                      ),
+                  ),
+                  Text(
+                    _total.toRupees(),
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: _total > 0
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface,
                     ),
-                  ],
-                ),
-                IcueButton(
-                  label: l10n.proceedToPay,
-                  isFullWidth: true,
-                  size: IcueButtonSize.large,
-                  onPressed: _total == 0 ? null : _proceed,
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+              IcueButton(
+                label: l10n.proceedToPay,
+                isFullWidth: true,
+                size: IcueButtonSize.large,
+                onPressed: _total == 0 ? null : _proceed,
+              ),
+            ],
           ),
         ),
       ),

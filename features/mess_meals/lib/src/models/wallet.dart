@@ -128,9 +128,11 @@ class WalletRecharge {
   factory WalletRecharge.fromJson(Map<String, dynamic> json) => WalletRecharge(
     id: (json['Id'] as num).toInt(),
     // The server sends India time marked as UTC (`Z`), so the zone is dropped.
-    paidAt: DateTime.parse(
-      (json['PaymentDate'] as String).replaceFirst('Z', ''),
-    ),
+    paidAt:
+        DateTime.tryParse(
+          (json['PaymentDate'] as String? ?? '').replaceFirst('Z', ''),
+        ) ??
+        DateTime.fromMillisecondsSinceEpoch(0),
     amount: json['Amount'] as num? ?? 0,
     subAmount: json['SubAmount'] as num? ?? 0,
     convenienceFee: json['ConvenienceFee'] as num? ?? 0,

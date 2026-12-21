@@ -181,8 +181,11 @@ class MealsProvider extends ChangeNotifier {
     required int page,
   }) => _guard((s) => _service.getWalletRecharges(s, filter, page: page));
 
-  Future<List<WalletSibling>> getSiblings() async =>
-      await _guard(_service.getSiblings) ?? <WalletSibling>[];
+  Future<List<WalletSibling>> getSiblings({bool quietRefusal = false}) async =>
+      await _guard(
+        (s) => _service.getSiblings(s, quietRefusal: quietRefusal),
+      ) ??
+      <WalletSibling>[];
 
   Future<void> loadHistory() async {
     history = <VoucherPurchase>[];

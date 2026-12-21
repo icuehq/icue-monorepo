@@ -11,6 +11,7 @@ class PaymentPendingCard extends StatelessWidget {
     required this.onCheckStatus,
     required this.onViewHistory,
     required this.onClose,
+    this.historyLabel,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class PaymentPendingCard extends StatelessWidget {
 
   /// Null when there is no history to show.
   final VoidCallback? onViewHistory;
+  final String? historyLabel;
   final VoidCallback onClose;
 
   @override
@@ -162,7 +164,7 @@ class PaymentPendingCard extends StatelessWidget {
               ),
             ),
             child: Text(
-              l10n.vouchersHistory,
+              historyLabel ?? l10n.history,
               style: TextStyle(
                 fontSize: isCompact ? 14 : 15,
                 fontWeight: FontWeight.w600,
