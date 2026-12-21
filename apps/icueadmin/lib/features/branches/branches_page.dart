@@ -117,103 +117,101 @@ class _BranchesPageState extends State<BranchesPage> {
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.opaque,
-        child: SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: provider.loading && allBranches.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(
-                            color: theme.colorScheme.primary,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: provider.loading && allBranches.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Loading available branches...',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: Colors.grey.shade600,
                           ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Loading available branches...',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () => provider.getBranchesByZoneId(),
-                      child: CustomScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-                            sliver: SliverToBoxAdapter(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  BranchesHeader(
-                                    user: provider.user,
-                                    totalCount: allBranches.length,
-                                    filteredCount: filteredBranches.length,
-                                    isSearching: isSearching,
-                                  ),
-                                  if (allBranches.isNotEmpty) ...[
-                                    const SizedBox(height: 16),
-                                    BranchSearchBar(
-                                      controller: _searchController,
-                                      onChanged: _onSearchChanged,
-                                      onClear: _clearSearch,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (allBranches.isEmpty)
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: BranchesEmptyState(
-                                isFiltered: false,
-                                onAction: () => provider.getBranchesByZoneId(),
-                              ),
-                            )
-                          else if (filteredBranches.isEmpty)
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: BranchesEmptyState(
-                                isFiltered: true,
-                                searchQuery: _searchController.text,
-                                onAction: _clearSearch,
-                              ),
-                            )
-                          else
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                              sliver: SliverList.separated(
-                                itemCount: filteredBranches.length,
-                                itemBuilder: (context, index) {
-                                  final branch = filteredBranches[index];
-                                  final isSelecting =
-                                      _selectingBranchId == branch.id;
-                                  final isSelected =
-                                      provider.selectedBranch?.id == branch.id;
-
-                                  return BranchCard(
-                                    branch: branch,
-                                    isSelecting: isSelecting,
-                                    isSelected: isSelected,
-                                    onTap: () =>
-                                        _handleSelectBranch(provider, branch),
-                                  );
-                                },
-                                separatorBuilder: (context, index) =>
-                                    const SizedBox(height: 10),
-                              ),
-                            ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-            ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: () => provider.getBranchesByZoneId(),
+                    child: CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                          sliver: SliverToBoxAdapter(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                BranchesHeader(
+                                  user: provider.user,
+                                  totalCount: allBranches.length,
+                                  filteredCount: filteredBranches.length,
+                                  isSearching: isSearching,
+                                ),
+                                if (allBranches.isNotEmpty) ...[
+                                  const SizedBox(height: 16),
+                                  BranchSearchBar(
+                                    controller: _searchController,
+                                    onChanged: _onSearchChanged,
+                                    onClear: _clearSearch,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (allBranches.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: BranchesEmptyState(
+                              isFiltered: false,
+                              onAction: () => provider.getBranchesByZoneId(),
+                            ),
+                          )
+                        else if (filteredBranches.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: BranchesEmptyState(
+                              isFiltered: true,
+                              searchQuery: _searchController.text,
+                              onAction: _clearSearch,
+                            ),
+                          )
+                        else
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                            sliver: SliverList.separated(
+                              itemCount: filteredBranches.length,
+                              itemBuilder: (context, index) {
+                                final branch = filteredBranches[index];
+                                final isSelecting =
+                                    _selectingBranchId == branch.id;
+                                final isSelected =
+                                    provider.selectedBranch?.id == branch.id;
+
+                                return BranchCard(
+                                  branch: branch,
+                                  isSelecting: isSelecting,
+                                  isSelected: isSelected,
+                                  onTap: () =>
+                                      _handleSelectBranch(provider, branch),
+                                );
+                              },
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(height: 10),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
           ),
         ),
       ),

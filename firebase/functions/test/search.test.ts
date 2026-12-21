@@ -1,7 +1,13 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyItemChange, projectBalance } from '../src/inventory/search';
-import { prefixText, projectCatalogue, projectFine, projectIncident, projectMember } from '../src/library/search';
+import {
+  prefixText,
+  projectCatalogue,
+  projectFine,
+  projectIncident,
+  projectMember,
+} from '../src/library/search';
 import { searchDb } from '../src/shared/searchMirror';
 import { clearFirestore } from './setup';
 
@@ -52,7 +58,14 @@ describe('balance search projection', () => {
   it('keeps the identity and filter fields with the item name', () => {
     expect(
       projectBalance(
-        { storeId: 's1', itemId: 'i1', batchNumber: 'B-7', isBelowReorderLevel: true, quantityAvailable: 4, value: 80 },
+        {
+          storeId: 's1',
+          itemId: 'i1',
+          batchNumber: 'B-7',
+          isBelowReorderLevel: true,
+          quantityAvailable: 4,
+          value: 80,
+        },
         'Blue Pen',
       ),
     ).toEqual({
@@ -92,7 +105,9 @@ describe('incident search projection', () => {
       createdAt,
       prefixText: 'win wing fir ash',
     });
-    expect(projectIncident({ status: 'open', type: 'damaged' }).memberName).toBeNull();
+    expect(projectIncident({ status: 'open', type: 'damaged' })).toMatchObject({
+      memberName: null,
+    });
   });
 });
 
@@ -130,6 +145,12 @@ describe('catalogue prefix text', () => {
     expect(prefixText('Garden, Garden')).toBe('gar gard garde');
   });
 
+  it('never writes `language`, which the text index treats as its language override', () => {
+    const row = projectCatalogue({ title: 'Panchatantra', language: 'Telugu' });
+    expect(row).not.toHaveProperty('language');
+    expect(row).toHaveProperty('bookLanguage', 'Telugu');
+  });
+
   it('covers title, authors and keywords', () => {
     const { prefixText: text } = projectCatalogue({
       title: 'Marigold',
@@ -137,6 +158,16 @@ describe('catalogue prefix text', () => {
       keywords: ['flowers'],
     });
     expect(text.split(' ')).toEqual(expect.arrayContaining(['mari', 'tag', 'flow']));
+  });
+
+  it('puts the DDC number in the text the index reads', () => {
+    const text = (ddc?: string) =>
+      projectCatalogue({ title: 'A', keywords: ['flowers'], ddc }).keywordsText;
+    // Whole and in parts, so the search finds it however the index splits at the dot.
+    expect(text('891.443')).toBe('flowers 891.443 891 443');
+    expect(text('823.914 KAL')).toBe('flowers 823.914 KAL 823 914 KAL');
+    expect(text('891')).toBe('flowers 891');
+    expect(projectCatalogue({ title: 'A' }).keywordsText).toBe('');
   });
 });
 

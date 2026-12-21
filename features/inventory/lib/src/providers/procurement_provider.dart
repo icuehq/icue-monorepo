@@ -35,6 +35,15 @@ class ProcurementProvider extends LoadingProvider {
     ),
   );
 
+  /// Forgets everything loaded for the previous user or branch (sign-out or branch change).
+  void clearSession() {
+    items.clear();
+    variants.clear();
+    purchaseRequests.reset();
+    errorMessage = null;
+    notifyListeners();
+  }
+
   String itemName(String id) => items[id]?.name ?? id;
 
   /// Item name with its variant, e.g. `T-shirt · Blue · M`.

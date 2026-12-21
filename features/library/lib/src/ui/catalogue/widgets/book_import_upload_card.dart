@@ -9,6 +9,7 @@ class BookImportUploadCard extends StatelessWidget {
     required this.isImporting,
     required this.onChoose,
     this.enabled = true,
+    this.disabledMessage,
     super.key,
   });
 
@@ -19,6 +20,9 @@ class BookImportUploadCard extends StatelessWidget {
 
   /// False until a library is chosen.
   final bool enabled;
+
+  /// Why the file cannot be chosen yet, shown under the button while [enabled] is false.
+  final String? disabledMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +78,7 @@ class BookImportUploadCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Choose an Excel (.xlsx) or CSV (.csv) file up to 5,000 rows',
+                    'Choose an Excel (.xlsx) or CSV (.csv) file up to 50,000 rows',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -85,8 +89,18 @@ class BookImportUploadCard extends StatelessWidget {
                     label: 'Browse Files',
                     leadingIcon: Icons.folder_open_rounded,
                     size: IcueButtonSize.small,
-                    onPressed: isImporting ? null : onChoose,
+                    onPressed: isImporting || !enabled ? null : onChoose,
                   ),
+                  if (!enabled && disabledMessage != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      disabledMessage!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -144,7 +158,7 @@ class BookImportUploadCard extends StatelessWidget {
                   leadingIcon: Icons.swap_horiz_rounded,
                   variant: IcueButtonVariant.outline,
                   size: IcueButtonSize.small,
-                  onPressed: isImporting ? null : onChoose,
+                  onPressed: isImporting || !enabled ? null : onChoose,
                 ),
               ],
             ),

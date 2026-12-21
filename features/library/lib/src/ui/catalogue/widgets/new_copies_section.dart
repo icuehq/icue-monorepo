@@ -4,11 +4,33 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_library/school_library.dart';
 
-/// Fields for new copies of a title: how many, in which library, and their barcodes.
+/// The code fields of `LibraryWrites.addCopies` for what [NewCopiesSection] collected: the scanned
+/// barcodes, else the accession numbers when every copy has one (they become the barcodes), else none
+/// (the system issues them).
+Map<String, Object?> newCopyCodes({
+  required bool generate,
+  required List<String> barcodes,
+  required List<String> accessionNumbers,
+}) {
+  final accessions = [for (final code in accessionNumbers) code.trim()];
+  return {
+    if (!generate)
+      'barcodes': [for (final code in barcodes) code.trim()]
+    else if (accessions.isNotEmpty &&
+        accessions.every((code) => code.isNotEmpty))
+      'barcodes': accessions,
+    if (accessions.any((code) => code.isNotEmpty))
+      'accessionNumbers': accessions,
+  };
+}
+
+/// Fields for new copies of a title: how many, in which library, and their barcodes and accession numbers.
 class NewCopiesSection extends StatefulWidget {
   const NewCopiesSection({
     required this.copies,
     required this.barcodes,
+    required this.accessionNumbers,
+    this.fieldError,
     required this.libraries,
     this.showLibrary = true,
     required this.libraryId,
@@ -23,7 +45,13 @@ class NewCopiesSection extends StatefulWidget {
 
   /// One controller per copy, grown and shrunk here; the owner disposes them.
   final List<TextEditingController> barcodes;
+
+  /// Optional, one controller per copy like [barcodes].
+  final List<TextEditingController> accessionNumbers;
   final List<SchoolLibrary> libraries;
+
+  /// A save failure about one input (`copies`, `barcode-N`, `accession-N`), marked on that field.
+  final ({String field, String message})? fieldError;
 
   /// False when the form already asks for the library elsewhere.
   final bool showLibrary;
@@ -67,14 +95,15 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
 
   void _sync() {
     final count = (int.tryParse(widget.copies.text.trim()) ?? 0).clamp(0, 100);
-    final barcodes = widget.barcodes;
-    if (count == barcodes.length) return;
+    if (count == widget.barcodes.length) return;
     final removed = <TextEditingController>[];
-    while (barcodes.length > count) {
-      removed.add(barcodes.removeLast());
-    }
-    while (barcodes.length < count) {
-      barcodes.add(TextEditingController());
+    for (final controllers in [widget.barcodes, widget.accessionNumbers]) {
+      while (controllers.length > count) {
+        removed.add(controllers.removeLast());
+      }
+      while (controllers.length < count) {
+        controllers.add(TextEditingController());
+      }
     }
     // Fields still use the removed controllers until the next frame builds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -84,6 +113,9 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
       if (mounted) setState(() {});
     });
   }
+
+  String? _errorOf(String field) =>
+      widget.fieldError?.field == field ? widget.fieldError!.message : null;
 
   String? _unique(String? value, int index) {
     final code = value?.trim().toLowerCase() ?? '';
@@ -98,6 +130,71 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
           other,
     ];
     return repeated.isEmpty ? null : 'Same as copy ${repeated.first + 1}';
+  }
+
+  /// Accession numbers only track the book: optional, but either every copy has one or none does (without
+  /// scanned barcodes they are the barcodes), and no two copies share one.
+  String? _accessionError(String? value, int index) {
+    final code = value?.trim() ?? '';
+    if (code.isEmpty) {
+      final others = widget.accessionNumbers.any(
+        (controller) => controller.text.trim().isNotEmpty,
+      );
+      return others && widget.generate
+          ? 'Enter one for every copy, or none'
+          : null;
+    }
+    if (code.length > 64) {
+      return 'Use up to 64 characters';
+    }
+    if (widget.generate &&
+        RegExp(r'^lb\d{6,}$', caseSensitive: false).hasMatch(code)) {
+      return 'LB numbers are issued by the system';
+    }
+    if (widget.generate && _taken.contains(code)) {
+      return 'This number is already a barcode';
+    }
+    final repeated = [
+      for (final (other, controller) in widget.accessionNumbers.indexed)
+        if (other != index &&
+            controller.text.trim().toLowerCase() == code.toLowerCase())
+          other,
+    ];
+    return repeated.isEmpty ? null : 'Same as copy ${repeated.first + 1}';
+  }
+
+  Widget _barcodeField(int index) {
+    final controller = widget.barcodes[index];
+    return IcueTextField(
+      key: ObjectKey(controller),
+      controller: controller,
+      textInputAction: TextInputAction.next,
+      validator: (value) => _unique(value, index),
+      errorText: _errorOf('barcode-$index'),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      onFieldSubmitted: _checkTaken,
+      label: 'Copy ${index + 1} barcode *',
+      icon: Icons.qr_code_scanner_rounded,
+    );
+  }
+
+  Widget _accessionField(int index) {
+    final controller = widget.accessionNumbers[index];
+    return IcueTextField(
+      key: ObjectKey(controller),
+      controller: controller,
+      label: 'Copy ${index + 1} accession number',
+      hintText: 'Optional',
+      helperText: index == 0 && widget.generate
+          ? 'Without barcode stickers it is also the barcode; leave all empty to have the system issue barcodes.'
+          : null,
+      textInputAction: index < widget.barcodes.length - 1
+          ? TextInputAction.next
+          : TextInputAction.done,
+      onFieldSubmitted: widget.generate ? _checkTaken : null,
+      validator: (value) => _accessionError(value, index),
+      errorText: _errorOf('accession-$index'),
+    );
   }
 
   Widget _row(BuildContext context, List<Widget> fields) => context.isWide
@@ -140,6 +237,7 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
                   : null;
             },
             label: 'Number of copies *',
+            errorText: _errorOf('copies'),
             hintText: 'e.g. 1',
             icon: Icons.copy_rounded,
             helperText: widget.allowNone ? '0 adds the title only' : null,
@@ -165,22 +263,17 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
               helperText: libraries.isEmpty ? 'No active library found' : null,
             ),
         ]),
-        if (widget.barcodes.isNotEmpty)
+        if (widget.barcodes.isNotEmpty) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: widget.generate,
             onChanged: widget.onGenerateChanged,
-            title: const Text('Generate barcodes'),
+            title: const Text('Books have no barcode stickers'),
             subtitle: Text(
               widget.generate
-                  ? 'LB… barcodes are assigned on save and their labels open for printing.'
-                  : 'Scan the barcodes already on the books.',
+                  ? 'The accession number is the barcode, or LB… barcodes are assigned on save. Labels open for printing.'
+                  : 'Scan the barcode of each copy, then enter its accession number if it has one.',
             ),
-          ),
-        if (widget.barcodes.isNotEmpty && !widget.generate) ...[
-          Text(
-            'Scan the barcode of each copy; it moves to the next field automatically.',
-            style: Theme.of(context).textTheme.bodySmall,
           ),
           // Own focus group: otherwise "next" follows screen position and jumps
           // to the neighbouring column (e.g. Pages) on wide layouts.
@@ -188,21 +281,14 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
             policy: ReadingOrderTraversalPolicy(),
             child: Column(
               children: [
-                for (final (index, controller) in widget.barcodes.indexed)
+                for (var index = 0; index < widget.barcodes.length; index++)
                   Padding(
                     padding: EdgeInsets.only(top: index == 0 ? 0 : 14),
-                    child: IcueTextField(
-                      key: ObjectKey(controller),
-                      controller: controller,
-                      textInputAction: index == widget.barcodes.length - 1
-                          ? TextInputAction.done
-                          : TextInputAction.next,
-                      validator: (value) => _unique(value, index),
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
-                      onFieldSubmitted: _checkTaken,
-                      label: 'Copy ${index + 1} barcode *',
-                      icon: Icons.qr_code_scanner_rounded,
-                    ),
+                    // Scanning: the barcode and the accession number of a copy sit side by side.
+                    child: _row(context, [
+                      if (!widget.generate) _barcodeField(index),
+                      _accessionField(index),
+                    ]),
                   ),
               ],
             ),

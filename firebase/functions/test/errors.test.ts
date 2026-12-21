@@ -33,7 +33,7 @@ describe('logged', () => {
 
   it('treats server-side HttpsErrors as our fault', async () => {
     await logged('fn', {}, () => Promise.reject(new HttpsError('unavailable', 'x'))).catch(
-      () => {},
+      () => undefined,
     );
     expect(reports[0].severity).toBe('error');
   });
@@ -48,5 +48,6 @@ describe('invalidInput', () => {
   });
 });
 
-it('exports the default reporter for tests and wrappers', () =>
-  expect(cloudLoggingReporter.report).toBeTypeOf('function'));
+it('exports the default reporter for tests and wrappers', () => {
+  expect(cloudLoggingReporter).toHaveProperty('report', expect.any(Function));
+});

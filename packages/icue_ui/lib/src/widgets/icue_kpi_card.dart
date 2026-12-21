@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:icue_ui/icue_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One headline figure on a module overview: value, label and a context line.
@@ -15,7 +16,9 @@ class IcueKpiCard extends StatelessWidget {
   });
 
   final String label;
-  final String value;
+
+  /// Null while the figure is loading (shows a placeholder).
+  final String? value;
   final IconData icon;
   final double width;
 
@@ -72,18 +75,24 @@ class IcueKpiCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                      color: color,
+                if (value case final value?)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.5,
+                        color: color,
+                      ),
                     ),
+                  )
+                else
+                  // As tall as the figure, so the tile does not jump when it arrives.
+                  const IcueSkeletonPulse(
+                    child: IcueSkeletonBox(width: 64, height: 36),
                   ),
-                ),
                 const SizedBox(height: 2),
                 Text(
                   label,

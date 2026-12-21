@@ -3,7 +3,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-/// Thermal roll label, one per page; the same size as the Library book labels.
+/// Thermal roll label, one per page.
 const _labelFormat = PdfPageFormat(
   50 * PdfPageFormat.mm,
   25 * PdfPageFormat.mm,

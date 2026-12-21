@@ -127,6 +127,19 @@ Never writeFail(String message, [String code = 'failed-precondition']) =>
       message: message,
     );
 
+/// Like [writeFail] for a message about one input: [field] names it so a form can mark it ([fieldOfError]).
+Never fieldFail(String field, String message) =>
+    writeFail(message, 'field-$field');
+
+/// The input a failed write named with [fieldFail], if any. It survives the text form web transactions turn errors into.
+String? fieldOfError(Object error) {
+  final code = switch (error) {
+    FirebaseException(:final code) => 'x/$code',
+    _ => error.toString(),
+  };
+  return RegExp(r'/field-([\w-]+)').firstMatch(code)?.group(1);
+}
+
 /// The `lastWrite` stamp `firestore.rules` demands on audited documents and the audit triggers turn into a log entry.
 Map<String, Object?> writeStamp(String action, [String? reason]) => {
   'by': FirebaseAuth.instance.currentUser!.uid,

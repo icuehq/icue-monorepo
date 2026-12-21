@@ -32,6 +32,7 @@ const Map<String, String> _iconsMap = {
   'layout.classattendance': 'packages/icue_ui/assets/dashboard/reports.png',
   'layout.classattendancestats':
       'packages/icue_ui/assets/dashboard/reports.png',
+  'layout.invite': 'assets/dashboard/gate-pass.png',
   'layout.inventory': 'packages/inventory/assets/dashboard/inventory.png',
   'layout.Library': 'packages/school_library/assets/dashboard/library.png',
   'layout.request_items':
@@ -57,6 +58,7 @@ const Map<String, String> dashboardRoutePaths = {
   'layout.attendance': AppRoutes.attendance,
   'layout.classattendance': AppRoutes.classAttendanceStats,
   'layout.classattendancestats': AppRoutes.classAttendanceStats,
+  'layout.invite': AppRoutes.invites,
   'layout.inventory': InventoryRoutes.inventory,
   'layout.Library': LibraryRoutes.library,
   'layout.request_items': AppRoutes.requestItem,

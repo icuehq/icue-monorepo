@@ -154,6 +154,37 @@ void main() {
     });
 
     test(
+      'fetches the branch logo once per branch, retrying failures',
+      () async {
+        final fakeStorage = _FakeUserLocalStorage();
+        final fakeService = _FakeAuthService(fakeStorage)
+          ..errorToThrow = const UnknownApiException();
+        final provider = AuthProvider(
+          fakeService,
+          fakeStorage,
+          SessionTokenProvider(fakeStorage),
+        );
+
+        expect(await provider.branchLogo(), isNull);
+        fakeService.errorToThrow = null;
+        expect((await provider.branchLogo())?.name, 'Branch A');
+        await provider.branchLogo();
+        expect(fakeService.logoCalls, 2);
+
+        await provider.clearSelectedBranch();
+        await provider.branchLogo();
+        expect(fakeService.logoCalls, 3);
+
+        final logo = BranchLogo.fromJson(const {
+          'Id': 427,
+          'Logo': 'data:image/png;base64,iVBORw==',
+        });
+        expect(logo.bytes, [0x89, 0x50, 0x4E, 0x47]);
+        expect(BranchLogo.fromJson(const {'Logo': ''}).bytes, isNull);
+      },
+    );
+
+    test(
       'sets friendly message when login throws UnauthorizedException',
       () async {
         final fakeStorage = _FakeUserLocalStorage();
@@ -512,6 +543,14 @@ class _FakeAuthService extends AuthService {
 
   Exception? errorToThrow;
   UserInfo? mockUser;
+  int logoCalls = 0;
+
+  @override
+  Future<BranchLogo> getBranchLogo() async {
+    logoCalls++;
+    if (errorToThrow != null) throw errorToThrow!;
+    return const BranchLogo(id: 1, name: 'Branch A');
+  }
 
   @override
   Future<UserInfo> login({

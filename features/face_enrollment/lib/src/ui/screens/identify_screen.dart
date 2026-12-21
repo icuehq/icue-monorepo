@@ -380,25 +380,22 @@ class _IdentifyScreenState extends State<IdentifyScreen> {
         onRefreshRoster: _isPreparing ? null : _initAndLoadRoster,
       ),
       body: AmbientBackground(
-        child: SafeArea(
-          top: false,
-          child: _isPreparing
-              ? PreparingState(progress: _prepProgress, statusText: _statusText)
-              : _faceProfiles.isEmpty
-              ? EmptyRosterState(
-                  statusText: _statusText,
-                  onBack: () => Navigator.of(context).pop(),
-                  onSync: _initAndLoadRoster,
-                )
-              : ScanHub(
-                  isScanning: _isScanning,
-                  attendanceResult: _lastAttendanceResult,
-                  identifiedStudents: _identifiedStudents,
-                  onLiveAttendance: _startLiveAttendance,
-                  onMultiPhoto: _startMultiPhotoAttendance,
-                  onSinglePhoto: _startSinglePhotoScan,
-                ),
-        ),
+        child: _isPreparing
+            ? PreparingState(progress: _prepProgress, statusText: _statusText)
+            : _faceProfiles.isEmpty
+            ? EmptyRosterState(
+                statusText: _statusText,
+                onBack: () => Navigator.of(context).pop(),
+                onSync: _initAndLoadRoster,
+              )
+            : ScanHub(
+                isScanning: _isScanning,
+                attendanceResult: _lastAttendanceResult,
+                identifiedStudents: _identifiedStudents,
+                onLiveAttendance: _startLiveAttendance,
+                onMultiPhoto: _startMultiPhotoAttendance,
+                onSinglePhoto: _startSinglePhotoScan,
+              ),
       ),
     );
   }

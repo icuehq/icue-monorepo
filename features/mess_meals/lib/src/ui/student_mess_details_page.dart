@@ -51,15 +51,13 @@ class _StudentMessDetailsPageState extends State<StudentMessDetailsPage> {
       bottomNavigationBar: canContinue && !meals.loading
           ? ColoredBox(
               color: Colors.white,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: IcueButton(
-                    label: l10n.next,
-                    isFullWidth: true,
-                    size: IcueButtonSize.large,
-                    onPressed: () => context.push(MessMealsRoutes.optionsPath),
-                  ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: IcueButton(
+                  label: l10n.next,
+                  isFullWidth: true,
+                  size: IcueButtonSize.large,
+                  onPressed: () => context.push(MessMealsRoutes.optionsPath),
                 ),
               ),
             )

@@ -154,6 +154,12 @@ class _BookScanDialogState extends State<BookScanDialog> {
                         avatar: const Icon(Icons.qr_code_2_rounded, size: 18),
                         label: Text(widget.copy.barcode),
                       ),
+                      if (widget.copy.accessionNumber case final accession?)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          avatar: const Icon(Icons.numbers, size: 18),
+                          label: Text('Accession $accession'),
+                        ),
                       LibraryStatusChip(
                         onLoan
                             ? (overdue > 0 ? 'overdue' : 'issued')

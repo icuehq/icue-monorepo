@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_library/school_library.dart';
 import 'package:school_library/src/ui/catalogue/widgets/catalogue_filter_header.dart';
+import 'package:school_library/src/ui/catalogue/widgets/delete_book.dart';
 import 'package:school_library/src/ui/shared/library_filter.dart';
 import 'package:school_library/src/ui/shared/library_status_chip.dart';
 
@@ -18,6 +19,8 @@ class CatalogueTable extends StatelessWidget {
     required this.onStatusChanged,
     required this.onOpen,
     required this.onClearFilters,
+    required this.onDownload,
+    required this.onPrintLabels,
     super.key,
   });
 
@@ -26,6 +29,12 @@ class CatalogueTable extends StatelessWidget {
   final ValueChanged<CatalogueStatusFilter> onStatusChanged;
   final void Function(LibraryBook book) onOpen;
   final VoidCallback onClearFilters;
+
+  /// Saves the matching titles as Excel; null while a download runs.
+  final VoidCallback? onDownload;
+
+  /// Prints a library's barcode stickers.
+  final VoidCallback onPrintLabels;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +56,7 @@ class CatalogueTable extends StatelessWidget {
       onRetry: pager.retry,
       pagination: IcueTablePagination.pager(pager),
       onRowTap: onOpen,
-      searchHint: 'Search title, author, or publisher...',
+      searchHint: 'Search title, author, publisher, or DDC...',
       initialSearch: provider.bookSearch,
       searchDebounce: const Duration(milliseconds: 400),
       onSearchChanged: textSearchSupported
@@ -121,6 +130,18 @@ class CatalogueTable extends StatelessWidget {
           provider.bookLibraryId != null ||
           statusFilter != CatalogueStatusFilter.all,
       onClearFilters: onClearFilters,
+      extraActions: [
+        IcueTableAction(
+          label: 'Print barcodes',
+          icon: Icons.print_outlined,
+          onPressed: onPrintLabels,
+        ),
+        IcueTableAction(
+          label: 'Download Excel',
+          icon: Icons.download_rounded,
+          onPressed: onDownload,
+        ),
+      ],
       secondaryAction: IcueTableAction(
         label: 'Import',
         icon: Icons.upload_file_rounded,
@@ -145,6 +166,12 @@ class CatalogueTable extends StatelessWidget {
           inline: true,
           onPressed: (book) =>
               context.pushNamed(LibraryRoutes.libraryBookFormName, extra: book),
+        ),
+        IcueTableRowAction(
+          label: 'Delete',
+          icon: Icons.delete_outline_rounded,
+          destructive: true,
+          onPressed: (book) => confirmDeleteBook(context, book),
         ),
       ],
       columns: [

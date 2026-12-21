@@ -10,6 +10,7 @@ class IcueDropdown<T> extends StatelessWidget {
     this.label,
     this.hintText,
     this.helperText,
+    this.errorText,
     this.icon,
     this.validator,
     super.key,
@@ -21,6 +22,7 @@ class IcueDropdown<T> extends StatelessWidget {
   final String? label;
   final String? hintText;
   final String? helperText;
+  final String? errorText;
   final IconData? icon;
   final FormFieldValidator<T>? validator;
 
@@ -35,6 +37,7 @@ class IcueDropdown<T> extends StatelessWidget {
       label: label,
       hintText: hintText,
       helperText: helperText,
+      errorText: errorText,
       icon: icon,
     ),
   );

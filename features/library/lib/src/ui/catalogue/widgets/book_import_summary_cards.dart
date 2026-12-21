@@ -24,6 +24,11 @@ class BookImportSummaryCards extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     final hasErrors = plan.issues.isNotEmpty;
+    final toMatch =
+        plan.unmatchedCount +
+        plan.columnProblems.length +
+        plan.duplicates.length;
+    final isBlocked = !plan.isReady;
     final successCount = resultsCount - failedCount;
 
     return LayoutBuilder(
@@ -41,7 +46,9 @@ class BookImportSummaryCards extends StatelessWidget {
               icon: Icons.menu_book_rounded,
               label: 'Unique titles',
               value: '${plan.books.length}',
-              caption: 'Books to add or update',
+              caption: plan.catalogueBookCount > 0
+                  ? '${plan.catalogueBookCount} already in catalogue'
+                  : 'New books to add',
               accentColor: scheme.primary,
             ),
             _MetricCard(
@@ -49,7 +56,9 @@ class BookImportSummaryCards extends StatelessWidget {
               icon: Icons.copy_rounded,
               label: 'Total copies',
               value: '${plan.copyCount}',
-              caption: 'Accession barcodes',
+              caption: plan.alreadyAvailable.isNotEmpty
+                  ? '${plan.alreadyAvailable.length} rows already in library'
+                  : 'New copies to add',
               accentColor: Colors.blue.shade700,
             ),
             _MetricCard(
@@ -58,11 +67,21 @@ class BookImportSummaryCards extends StatelessWidget {
                   ? Icons.error_outline_rounded
                   : Icons.check_circle_outline_rounded,
               label: 'Validation',
-              value: hasErrors ? '${plan.issues.length} errors' : 'All valid',
+              value: hasErrors
+                  ? '${plan.issues.length} errors'
+                  : toMatch > 0
+                  ? '$toMatch to choose'
+                  : 'All valid',
               caption: hasErrors
                   ? 'Resolve issues to import'
+                  : toMatch > 0
+                  ? 'Choose above to continue'
                   : 'Ready for catalogue',
-              accentColor: hasErrors ? scheme.error : Colors.green.shade700,
+              accentColor: hasErrors
+                  ? scheme.error
+                  : toMatch > 0
+                  ? Colors.orange.shade800
+                  : Colors.green.shade700,
             ),
             _MetricCard(
               width: cardWidth,
@@ -78,7 +97,7 @@ class BookImportSummaryCards extends StatelessWidget {
                   ? '$successCount done'
                   : isImporting
                   ? '$resultsCount/${plan.books.length}'
-                  : hasErrors
+                  : isBlocked
                   ? 'Blocked'
                   : 'Ready',
               caption: isFinished
@@ -89,10 +108,12 @@ class BookImportSummaryCards extends StatelessWidget {
                   ? 'Importing books...'
                   : hasErrors
                   ? 'Fix rows in spreadsheet'
+                  : isBlocked
+                  ? 'Make the choices above'
                   : 'Click import below',
               accentColor: isFinished
                   ? (failedCount == 0 ? Colors.green.shade700 : scheme.error)
-                  : (hasErrors ? scheme.error : scheme.primary),
+                  : (isBlocked ? scheme.error : scheme.primary),
             ),
           ],
         );

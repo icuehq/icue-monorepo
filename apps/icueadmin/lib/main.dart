@@ -18,6 +18,7 @@ import 'package:icueadmin/di/injection.dart';
 import 'package:icueadmin/features/splash/app_bootstrap.dart';
 import 'package:icueadmin/routing/app_router.dart';
 import 'package:inventory/inventory.dart';
+import 'package:invites/invites.dart';
 import 'package:logbook/logbook.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -72,6 +73,7 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
   late final LogBookProvider _logBookProvider;
   late final ReportsProvider _reportsProvider;
   late final GatePassProvider _gatePassProvider;
+  late final InvitesProvider _invitesProvider;
   late final TrackingProvider _trackingProvider;
   late final DropBoardingProvider _dropBoardingProvider;
   late final AttendanceProvider _attendanceProvider;
@@ -99,6 +101,7 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
     _logBookProvider = getIt<LogBookProvider>();
     _reportsProvider = getIt<ReportsProvider>();
     _gatePassProvider = getIt<GatePassProvider>();
+    _invitesProvider = getIt<InvitesProvider>();
     _trackingProvider = getIt<TrackingProvider>();
     _dropBoardingProvider = getIt<DropBoardingProvider>();
     _attendanceProvider = getIt<AttendanceProvider>();
@@ -153,7 +156,14 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
     final branch = _authProvider.selectedBranch;
     if (user?.id != _trackedUserId ||
         (branch != null && branch.id != _trackedBranchId)) {
+      // Another user or branch: drop everything loaded for the previous one.
       _libraryProvider.clearSession();
+      _inventoryProvider.clearSession();
+      _stockProvider.clearSession();
+      _procurementProvider.clearSession();
+      _assetsProvider.clearSession();
+      _insightsProvider.clearSession();
+      _invitesProvider.clearSession();
     }
     if (user?.id != _trackedUserId) {
       if (user == null) {
@@ -228,6 +238,7 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
         ChangeNotifierProvider<GatePassProvider>.value(
           value: _gatePassProvider,
         ),
+        ChangeNotifierProvider<InvitesProvider>.value(value: _invitesProvider),
         ChangeNotifierProvider<TrackingProvider>.value(
           value: _trackingProvider,
         ),
@@ -243,10 +254,12 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
         debugShowCheckedModeBanner: false,
         theme: IcueTheme.forEnvironment(isProd: widget.environment.isProd),
         routerConfig: _router,
-        builder: (context, child) => _SelectableApp(
-          child: IcueConnectivityBanner(
-            service: widget.connectivity,
-            child: child!,
+        builder: (context, child) => IcueAppSafeArea(
+          child: _SelectableApp(
+            child: IcueConnectivityBanner(
+              service: widget.connectivity,
+              child: child!,
+            ),
           ),
         ),
       ),

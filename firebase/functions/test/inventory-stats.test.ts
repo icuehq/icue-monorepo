@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase-admin/firestore';
+import type { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { recordStats } from '../src/inventory/stats';
 import { dayTimestamp } from '../src/shared/dates';

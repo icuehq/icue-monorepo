@@ -157,7 +157,12 @@ class IssueScanItemCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              record.barcode,
+                              [
+                                record.barcode,
+                                if (record.copy?.accessionNumber
+                                    case final accession?)
+                                  'Acc. $accession',
+                              ].join(' · '),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontFamily: 'monospace',

@@ -7,10 +7,12 @@ class BookImportTemplateCard extends StatelessWidget {
 
   final Future<void> Function(String format) onDownload;
 
-  static const _requiredColumns = ['Title', 'Authors', 'Category'];
+  static const _requiredColumns = ['Title', 'Category'];
 
   static const _optionalColumns = [
     'Barcode',
+    'Accession number',
+    'Authors',
     'Shelf',
     'Condition',
     'Price',
@@ -21,6 +23,7 @@ class BookImportTemplateCard extends StatelessWidget {
     'Year',
     'Language',
     'Pages',
+    'DDC',
     'Classes',
     'Keywords',
   ];
@@ -36,7 +39,7 @@ class BookImportTemplateCard extends StatelessWidget {
       children: [
         Text(
           'Fill in book details using our official spreadsheet template. '
-          'Each row represents one physical copy with its unique barcode (leave it empty to have the system issue one). '
+          'Each row represents one physical copy with its barcode and accession number (both optional; with no barcode the accession number is the barcode, and with neither the system issues one). '
           'Copies with matching title, first author, edition, publisher, and year '
           'are automatically grouped into one book catalogue record.',
           style: theme.textTheme.bodyMedium?.copyWith(

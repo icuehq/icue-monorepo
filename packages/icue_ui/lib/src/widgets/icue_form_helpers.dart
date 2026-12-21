@@ -104,7 +104,7 @@ Future<T?> pushFormPage<T>(
     MaterialPageRoute(
       builder: (_) => Scaffold(
         appBar: AppBar(),
-        body: SafeArea(child: wrapBody(const EdgeInsets.all(20), form())),
+        body: wrapBody(const EdgeInsets.all(20), form()),
       ),
     ),
   );

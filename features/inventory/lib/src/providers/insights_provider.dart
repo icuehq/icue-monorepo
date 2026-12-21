@@ -17,6 +17,15 @@ class InsightsProvider extends LoadingProvider {
   List<Map<String, dynamic>> balances = [];
   Map<String, InventoryItem> items = {};
 
+  /// Forgets the previous user's or branch's report (sign-out or branch change).
+  void clearSession() {
+    documents = [];
+    balances = [];
+    items = {};
+    errorMessage = null;
+    notifyListeners();
+  }
+
   /// Live overview figures; the caller listens for as long as it is on screen.
   Stream<Map<String, num?>> watchDashboard({InventoryStore? store}) =>
       _service.dashboard(store: store);

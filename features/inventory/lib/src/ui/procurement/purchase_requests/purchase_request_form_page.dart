@@ -420,14 +420,12 @@ class _PurchaseRequestFormPageState extends State<PurchaseRequestFormPage> {
       ),
       bottomNavigationBar: Material(
         elevation: 8,
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: isWide ? 24 : 16,
-              vertical: 12,
-            ),
-            child: footerButtons,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: isWide ? 24 : 16,
+            vertical: 12,
           ),
+          child: footerButtons,
         ),
       ),
     );

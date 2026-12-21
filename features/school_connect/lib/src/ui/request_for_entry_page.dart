@@ -4,7 +4,6 @@ import 'package:icue_ui/icue_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:school_connect/src/providers/events_provider.dart';
 
 /// QR code the parent shows at the school gate.
@@ -41,13 +40,7 @@ class _RequestForEntryPageState extends State<RequestForEntryPage> {
         loading: provider.loading,
         hasData: code != null,
         emptyTitle: l10n.noDataFound,
-        child: Center(
-          child: QrImageView(
-            data: code ?? '',
-            size: 500,
-            padding: const EdgeInsets.all(20),
-          ),
-        ),
+        child: Center(child: IcueQrCode(data: code ?? '', size: 500)),
       ),
     );
   }

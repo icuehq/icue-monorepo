@@ -37,7 +37,10 @@ export async function saveMaster(
     id?: string;
     code?: string;
     codeless?: boolean;
-    build: (before: DocumentData | undefined, code: string | undefined) => Promise<Record<string, unknown>>;
+    build: (
+      before: DocumentData | undefined,
+      code: string | undefined,
+    ) => Promise<Record<string, unknown>>;
   },
 ): Promise<{ id: string }> {
   const now = serverTimestamp();

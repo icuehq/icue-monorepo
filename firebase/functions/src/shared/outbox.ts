@@ -52,8 +52,9 @@ export async function post(
   }
 }
 
-const IN_LIMIT = 30;
-const chunks = <T>(items: T[], size: number) =>
+/** Most values one Firestore `in` filter takes. */
+export const IN_LIMIT = 30;
+export const chunks = <T>(items: T[], size: number) =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
     items.slice(i * size, i * size + size),
   );
@@ -66,9 +67,7 @@ export async function resolveRecipients(
   const access = db.collection(`${branchPath}/userAccess`);
   const uids = new Set(recipients.uids ?? []);
   if (recipients.inventoryStaff) {
-    const holders = await access
-      .where('inventoryAccess', '==', true)
-      .get();
+    const holders = await access.where('inventoryAccess', '==', true).get();
     for (const holder of holders.docs) uids.add(holder.id);
   }
   for (const part of chunks(recipients.personErpIds ?? [], IN_LIMIT)) {

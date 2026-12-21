@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { addDoc, collection, getAggregateFromServer, sum, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, getAggregateFromServer, sum, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { getBytes, ref, uploadString } from 'firebase/storage';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -337,6 +337,11 @@ describe('library (staff gate)', () => {
       await assertFails(setDoc(doc(db('4'), `orgs/8/zones/147/branches/427/${documentPath}`), { name: 'x' }));
  });
 
+  it('titles, copies and acquisitions are deleted only by the library.book.delete callable, never by a client', async () => {
+    for (const documentPath of ['libraryCatalogue/a', 'libraryCopies/a', 'libraryBooks/a'])
+      await assertFails(deleteDoc(doc(db('4'), `orgs/8/zones/147/branches/427/${documentPath}`)));
+ });
+
   it('books, members and policies: staff read, never writable', async () => {
     for (const documentPath of ['libraryBooks/a', 'libraryMembers/a', 'libraryBorrowingPolicies/a']) {
       await assertSucceeds(getDoc(doc(db('4'), `orgs/8/zones/147/branches/427/${documentPath}`)));
@@ -402,6 +407,64 @@ describe('library client writes (no callable)', () => {
     await assertFails(setDoc(doc(db('p', parent), 'orgs/8/zones/147/branches/427/libraryCatalogue/t3'), created));
     await assertSucceeds(updateDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryCatalogue/t1'), { title: 'New', identityKey: 'bib:y', lastWrite: stamp('libraryCatalogue.update') }));
     await assertSucceeds(updateDoc(doc(db('4'), 'orgs/8/zones/147/branches/427/libraryCatalogue/t1'), { status: 'inactive', lastWrite: stamp('libraryCatalogue.status') }));
+ });
+
+  it('adding copies: the acquisition record and its copies in one write; never overwrites a copy', async () => {
+    const base = 'orgs/8/zones/147/branches/427';
+    const add = (barcodes, { bookId = 'b1', libraryId = 'main', catalogueId = 't1', bookBarcodes = barcodes, copy = {}, uid = '4', claims } = {}) => {
+      const firestore = db(uid, claims);
+      const batch = writeBatch(firestore);
+      for (const barcode of barcodes)
+        batch.set(doc(firestore, `${base}/libraryCopies/${barcode}`), { catalogueId, libraryId, barcode, bookId, status: 'available', activeLoanId: null, createdBy: uid, ...copy });
+      batch.set(doc(firestore, `${base}/libraryBooks/${bookId}`), { catalogueId, libraryId, quantity: bookBarcodes.length, barcodes: bookBarcodes, createdBy: uid, lastWrite: stamp('libraryBook.create', uid) });
+      return batch.commit();
+    };
+    const many = Array.from({ length: 200 }, (_, index) => `BULK-${index}`);
+    await assertSucceeds(add(many));
+    await assertFails(add(['c1'], { bookId: 'b2' })); // existing copy
+    await assertFails(add(['n1'], { bookId: 'b3', bookBarcodes: ['n9'] })); // copy not on the record
+    await assertFails(add(['n1'], { bookId: 'b4', copy: { status: 'issued' } }));
+    await assertFails(add(['n1'], { bookId: 'b5', libraryId: 'other' })); // inactive library
+    await assertFails(add(['n1'], { bookId: 'b6', catalogueId: 'missing' }));
+    await assertFails(add(['n1'], { bookId: 'b7', claims: parent, uid: 'p' }));
+    await assertFails(add(['n1'], { bookId: 'b1' })); // record already exists
+    // A copy alone, without its acquisition record in the same write.
+    await assertFails(setDoc(doc(db('4'), `${base}/libraryCopies/n2`), { catalogueId: 't1', libraryId: 'main', barcode: 'n2', bookId: 'b1', status: 'available', activeLoanId: null, createdBy: '4' }));
+ });
+
+  it('bulk imports: own running import tags titles, copies and records; the tags never change afterwards', async () => {
+    const base = 'orgs/8/zones/147/branches/427';
+    const record = { fileName: 'books.xlsx', libraryId: 'main', status: 'running', createdBy: '4', createdAt: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db('4'), `${base}/libraryImports/i1`), record));
+    await assertFails(setDoc(doc(db('4'), `${base}/libraryImports/i2`), { ...record, status: 'done' }));
+    await assertFails(setDoc(doc(db('4'), `${base}/libraryImports/i2`), { ...record, titlesCreated: 5 }));
+    await assertFails(setDoc(doc(db('4'), `${base}/libraryImports/i2`), { ...record, libraryId: 'other' })); // inactive
+    await assertFails(setDoc(doc(db('p', parent), `${base}/libraryImports/i2`), record));
+    await assertFails(updateDoc(doc(db('4'), `${base}/libraryImports/i1`), { status: 'done' }));
+    await env.withSecurityRulesDisabled((context) =>
+      setDoc(doc(context.firestore(), `${base}/libraryImports/theirs`), { ...record, createdBy: '9' }));
+
+    const created = { ...title, lastWrite: stamp('libraryCatalogue.create') };
+    await assertSucceeds(setDoc(doc(db('4'), `${base}/libraryCatalogue/i1t`), { ...created, importId: 'i1' }));
+    await assertFails(setDoc(doc(db('4'), `${base}/libraryCatalogue/x1`), { ...created, importId: 'theirs' }));
+    await assertFails(setDoc(doc(db('4'), `${base}/libraryCatalogue/x2`), { ...created, importId: 'missing' }));
+    await assertFails(setDoc(doc(db('4'), `${base}/libraryCatalogue/x3`), { ...created, importFinishedBy: 'i1' }));
+    await assertFails(updateDoc(doc(db('4'), `${base}/libraryCatalogue/t1`), { importFinishedBy: 'i1', lastWrite: stamp('libraryCatalogue.update') }));
+    await assertFails(updateDoc(doc(db('4'), `${base}/libraryCatalogue/i1t`), { importId: 'i9', lastWrite: stamp('libraryCatalogue.update') }));
+    await assertSucceeds(updateDoc(doc(db('4'), `${base}/libraryCatalogue/i1t`), { title: 'Edited', lastWrite: stamp('libraryCatalogue.update') }));
+
+    const add = (barcode, bookId, { copyImport = 'i1', bookImport = 'i1', libraryId = 'main' } = {}) => {
+      const firestore = db('4');
+      const batch = writeBatch(firestore);
+      batch.set(doc(firestore, `${base}/libraryCopies/${barcode}`), { catalogueId: 't1', libraryId, barcode, bookId, status: 'available', activeLoanId: null, createdBy: '4', importId: copyImport });
+      batch.set(doc(firestore, `${base}/libraryBooks/${bookId}`), { catalogueId: 't1', libraryId, quantity: 1, barcodes: [barcode], createdBy: '4', importId: bookImport, lastWrite: stamp('libraryBook.create') });
+      return batch.commit();
+    };
+    await assertSucceeds(add('i1c', 'i1b'));
+    await assertFails(add('x4', 'xb4', { copyImport: 'theirs', bookImport: 'theirs' }));
+    await assertFails(add('x5', 'xb5', { copyImport: 'i1', bookImport: 'theirs' })); // copy and record disagree
+    await assertFails(add('x6', 'xb6', { libraryId: 'junior' })); // not the import's library
+    await assertFails(updateDoc(doc(db('4'), `${base}/libraryCopies/c1`), { condition: 'fair', shelf: null, remarks: null, importFinishedBy: 'i1', lastWrite: stamp('libraryCopy.update') }));
  });
 
   it('title keys: create-only (never overwritten), readable and deletable, library keys only', async () => {

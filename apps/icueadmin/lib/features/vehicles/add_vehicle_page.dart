@@ -245,115 +245,110 @@ class _AddVehiclePageState extends State<AddVehiclePage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(isEditing ? 'Update Vehicle' : 'Add Vehicle')),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                VehicleBasicInfoForm(
-                  numberController: _numberController,
-                  makeController: _makeController,
-                  modelController: _modelController,
-                  yearController: _yearController,
-                  capacityController: _capacityController,
-                  colourController: _colourController,
-                  chassisController: _chassisController,
-                  engineController: _engineController,
-                  selectedFuelType: _fuelType,
-                  onFuelTypeChanged: (val) {
-                    if (val != null) setState(() => _fuelType = val);
+      body: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              VehicleBasicInfoForm(
+                numberController: _numberController,
+                makeController: _makeController,
+                modelController: _modelController,
+                yearController: _yearController,
+                capacityController: _capacityController,
+                colourController: _colourController,
+                chassisController: _chassisController,
+                engineController: _engineController,
+                selectedFuelType: _fuelType,
+                onFuelTypeChanged: (val) {
+                  if (val != null) setState(() => _fuelType = val);
+                },
+                dashCamController: _dashCamController,
+                isAc: _isAc,
+                onAcChanged: (val) => setState(() => _isAc = val),
+              ),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 16),
+              VehicleComplianceForm(
+                dateOfRegController: _dateOfRegController,
+                rtaOfcController: _rtaOfcController,
+                claimedMileageController: _claimedMileageController,
+                expectedMileageController: _expectedMileageController,
+                fireExtNameController: _fireExtNameController,
+                fireExtInstallDateController: _fireExtInstallDateController,
+                fireExtExpiryDateController: _fireExtExpiryDateController,
+                firstAidDetailsController: _firstAidDetailsController,
+                firstAidExpiryDateController: _firstAidExpiryDateController,
+                serviceDateController: _serviceDateController,
+                onSelectServiceDate: () => _selectDate(
+                  context: context,
+                  initialDate: _serviceDate,
+                  allowFuture: true,
+                  onSelected: (date) {
+                    setState(() {
+                      _serviceDate = date;
+                      _serviceDateController.text = date.toNumericDate();
+                    });
                   },
-                  dashCamController: _dashCamController,
-                  isAc: _isAc,
-                  onAcChanged: (val) => setState(() => _isAc = val),
                 ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 16),
-                VehicleComplianceForm(
-                  dateOfRegController: _dateOfRegController,
-                  rtaOfcController: _rtaOfcController,
-                  claimedMileageController: _claimedMileageController,
-                  expectedMileageController: _expectedMileageController,
-                  fireExtNameController: _fireExtNameController,
-                  fireExtInstallDateController: _fireExtInstallDateController,
-                  fireExtExpiryDateController: _fireExtExpiryDateController,
-                  firstAidDetailsController: _firstAidDetailsController,
-                  firstAidExpiryDateController: _firstAidExpiryDateController,
-                  serviceDateController: _serviceDateController,
-                  onSelectServiceDate: () => _selectDate(
-                    context: context,
-                    initialDate: _serviceDate,
-                    allowFuture: true,
-                    onSelected: (date) {
-                      setState(() {
-                        _serviceDate = date;
-                        _serviceDateController.text = date.toNumericDate();
-                      });
-                    },
-                  ),
-                  onSelectRegDate: () => _selectDate(
-                    context: context,
-                    initialDate: _dateOfReg,
-                    allowFuture: false,
-                    onSelected: (date) {
-                      setState(() {
-                        _dateOfReg = date;
-                        _dateOfRegController.text = date.toNumericDate();
-                      });
-                    },
-                  ),
-                  onSelectFireExtInstallDate: () => _selectDate(
-                    context: context,
-                    initialDate: _fireExtInstallDate,
-                    allowFuture: false,
-                    onSelected: (date) {
-                      setState(() {
-                        _fireExtInstallDate = date;
-                        _fireExtInstallDateController.text = date
-                            .toNumericDate();
-                      });
-                    },
-                  ),
-                  onSelectFireExtExpiryDate: () => _selectDate(
-                    context: context,
-                    initialDate: _fireExtExpiryDate,
-                    allowFuture: true,
-                    onSelected: (date) {
-                      setState(() {
-                        _fireExtExpiryDate = date;
-                        _fireExtExpiryDateController.text = date
-                            .toNumericDate();
-                      });
-                    },
-                  ),
-                  onSelectFirstAidExpiryDate: () => _selectDate(
-                    context: context,
-                    initialDate: _firstAidExpiryDate,
-                    allowFuture: true,
-                    onSelected: (date) {
-                      setState(() {
-                        _firstAidExpiryDate = date;
-                        _firstAidExpiryDateController.text = date
-                            .toNumericDate();
-                      });
-                    },
-                  ),
-                  drivers: driverProvider.drivers,
-                  selectedDriver: _selectedDriver,
-                  onDriverSelected: (d) => setState(() => _selectedDriver = d),
+                onSelectRegDate: () => _selectDate(
+                  context: context,
+                  initialDate: _dateOfReg,
+                  allowFuture: false,
+                  onSelected: (date) {
+                    setState(() {
+                      _dateOfReg = date;
+                      _dateOfRegController.text = date.toNumericDate();
+                    });
+                  },
                 ),
-                const SizedBox(height: 32),
-                IcueButton(
-                  label: isEditing ? 'Update Vehicle' : 'Add Vehicle',
-                  onPressed: vehicleProvider.isLoading ? null : _onSubmit,
-                  isLoading: vehicleProvider.isLoading,
+                onSelectFireExtInstallDate: () => _selectDate(
+                  context: context,
+                  initialDate: _fireExtInstallDate,
+                  allowFuture: false,
+                  onSelected: (date) {
+                    setState(() {
+                      _fireExtInstallDate = date;
+                      _fireExtInstallDateController.text = date.toNumericDate();
+                    });
+                  },
                 ),
-              ],
-            ),
+                onSelectFireExtExpiryDate: () => _selectDate(
+                  context: context,
+                  initialDate: _fireExtExpiryDate,
+                  allowFuture: true,
+                  onSelected: (date) {
+                    setState(() {
+                      _fireExtExpiryDate = date;
+                      _fireExtExpiryDateController.text = date.toNumericDate();
+                    });
+                  },
+                ),
+                onSelectFirstAidExpiryDate: () => _selectDate(
+                  context: context,
+                  initialDate: _firstAidExpiryDate,
+                  allowFuture: true,
+                  onSelected: (date) {
+                    setState(() {
+                      _firstAidExpiryDate = date;
+                      _firstAidExpiryDateController.text = date.toNumericDate();
+                    });
+                  },
+                ),
+                drivers: driverProvider.drivers,
+                selectedDriver: _selectedDriver,
+                onDriverSelected: (d) => setState(() => _selectedDriver = d),
+              ),
+              const SizedBox(height: 32),
+              IcueButton(
+                label: isEditing ? 'Update Vehicle' : 'Add Vehicle',
+                onPressed: vehicleProvider.isLoading ? null : _onSubmit,
+                isLoading: vehicleProvider.isLoading,
+              ),
+            ],
           ),
         ),
       ),

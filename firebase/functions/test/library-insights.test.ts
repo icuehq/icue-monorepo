@@ -37,7 +37,7 @@ describe('library notifications', () => {
 
   it("issue and return tell the member (the student's parents)", async () => {
     const issued = loan(title, 7);
-    await noticeLoan({ branchPath: BRANCH, docId: 'l1', after: issued });
+    await noticeLoan({ branchPath: BRANCH, docId: 'l1', before: undefined, after: issued });
     expect((await outbox()).find((event) => event.id === 'library-issued__l1')).toMatchObject({
       to: { wardStudentIds: [501] },
       title: 'Book issued',

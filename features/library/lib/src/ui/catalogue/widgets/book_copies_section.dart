@@ -58,8 +58,8 @@ class _BookCopiesSectionState extends State<BookCopiesSection> {
           rowKey: (copy) => copy.id,
           rowLabel: (copy) => copy.barcode,
           searchText: (copy) =>
-              '${copy.barcode} ${libraryName(copy)} ${copy.shelf ?? ''}',
-          searchHint: 'Search barcode, library, or shelf...',
+              '${copy.barcode} ${copy.accessionNumber ?? ''} ${libraryName(copy)} ${copy.shelf ?? ''}',
+          searchHint: 'Search barcode, accession number, library, or shelf...',
           status: IcueTableStatus.of(
             failed: _error != null,
             loading: _copies == null && _error == null,
@@ -84,6 +84,13 @@ class _BookCopiesSectionState extends State<BookCopiesSection> {
               sortable: true,
               comparator: (copy) => copy.barcode,
               cellBuilder: (context, copy) => Text(copy.barcode),
+            ),
+            IcueTableColumn<LibraryCopy>(
+              id: 'accessionNumber',
+              label: 'Accession no.',
+              sortable: true,
+              comparator: (copy) => copy.accessionNumber ?? '',
+              cellBuilder: (context, copy) => Text(copy.accessionNumber ?? '—'),
             ),
             IcueTableColumn<LibraryCopy>(
               id: 'library',
@@ -126,9 +133,13 @@ class _BookCopiesSectionState extends State<BookCopiesSection> {
               : IcueTableAction(
                   label: 'Print labels',
                   icon: Icons.print_outlined,
-                  onPressed: () => shareCopyLabels(widget.book.title, [
+                  onPressed: () => shareCopyLabels([
                     for (final copy in copies)
-                      (barcode: copy.barcode, shelf: copy.shelf),
+                      (
+                        title: widget.book.title,
+                        barcode: copy.barcode,
+                        shelf: copy.shelf,
+                      ),
                   ]),
                 ),
           emptyTitle: 'No physical copies registered yet',

@@ -305,190 +305,184 @@ class _EmbeddingScreenState extends State<EmbeddingScreen>
         ),
       ),
       body: AmbientBackground(
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 14.0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Student Profile Card
-                StudentHeaderCard(
-                  student: widget.student,
-                  embeddingProvider: embeddingProvider,
-                ),
-                const SizedBox(height: 16),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Student Profile Card
+              StudentHeaderCard(
+                student: widget.student,
+                embeddingProvider: embeddingProvider,
+              ),
+              const SizedBox(height: 16),
 
-                // Biometric Camera Viewfinder Section
-                Center(
-                  child: Column(
-                    children: [
-                      BiometricScannerView(
-                        localImagePath: embeddingProvider.localImagePath,
-                        photoUrl: widget.student.photoUrl,
-                        imageSource: embeddingProvider.imageSource,
-                        isScanning: embeddingProvider.isScanning,
-                        scanAnimation: _scanAnimation,
-                        size: (size.width * 0.65).clamp(200.0, 260.0),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Status Badge Text
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _resolveStatusColor(embeddingProvider)
-                              .withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: _resolveStatusColor(embeddingProvider)
-                                .withValues(alpha: 0.3),
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (embeddingProvider.isScanning) ...[
-                              SizedBox(
-                                width: 12,
-                                height: 12,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    context.scheme.primary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                            ] else if (embeddingProvider.generatedEmbedding !=
-                                null) ...[
-                              const Icon(
-                                Icons.check_circle_rounded,
-                                size: 14,
-                                color: Color(0xFF10B981),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                            Flexible(
-                              child: Text(
-                                embeddingProvider.scanStatusText,
-                                style: TextStyle(
-                                  color: _resolveStatusColor(embeddingProvider),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Photo Source Selector Buttons
-                Row(
+              // Biometric Camera Viewfinder Section
+              Center(
+                child: Column(
                   children: [
-                    Expanded(
-                      child: IcueButton(
-                        label: 'Camera',
-                        onPressed:
-                            embeddingProvider.isScanning ||
-                                embeddingProvider.isDownloading
-                            ? null
-                            : () => _pickImage(ImageSource.camera),
-                        variant: IcueButtonVariant.outline,
-                        leadingIcon: Icons.camera_alt_outlined,
-                      ),
+                    BiometricScannerView(
+                      localImagePath: embeddingProvider.localImagePath,
+                      photoUrl: widget.student.photoUrl,
+                      imageSource: embeddingProvider.imageSource,
+                      isScanning: embeddingProvider.isScanning,
+                      scanAnimation: _scanAnimation,
+                      size: (size.width * 0.65).clamp(200.0, 260.0),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: IcueButton(
-                        label: 'Gallery',
-                        onPressed:
-                            embeddingProvider.isScanning ||
-                                embeddingProvider.isDownloading
-                            ? null
-                            : () => _pickImage(ImageSource.gallery),
-                        variant: IcueButtonVariant.outline,
-                        leadingIcon: Icons.photo_library_outlined,
+                    const SizedBox(height: 12),
+
+                    // Status Badge Text
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
                       ),
-                    ),
-                    if (embeddingProvider.imageSource != 'Server URL' &&
-                        widget.student.photoUrl != null &&
-                        widget.student.photoUrl!.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Tooltip(
-                        message: 'Reset to Server Photo',
-                        child: IconButton.outlined(
-                          onPressed:
-                              embeddingProvider.isScanning ||
-                                  embeddingProvider.isDownloading
-                              ? null
-                              : _downloadPhoto,
-                          icon: const Icon(Icons.restore_rounded, size: 18),
-                          style: IconButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
+                      decoration: BoxDecoration(
+                        color: _resolveStatusColor(embeddingProvider)
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _resolveStatusColor(embeddingProvider)
+                              .withValues(alpha: 0.3),
+                          width: 0.8,
                         ),
                       ),
-                    ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (embeddingProvider.isScanning) ...[
+                            SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  context.scheme.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ] else if (embeddingProvider.generatedEmbedding !=
+                              null) ...[
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 14,
+                              color: Color(0xFF10B981),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              embeddingProvider.scanStatusText,
+                              style: TextStyle(
+                                color: _resolveStatusColor(embeddingProvider),
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 16),
+              ),
+              const SizedBox(height: 16),
 
-                // Primary Action Button Flow
-                if (embeddingProvider.generatedEmbedding == null) ...[
-                  IcueButton(
-                    label: embeddingProvider.isScanning
-                        ? 'EXTRACTING 192-D VECTOR...'
-                        : 'GENERATE EMBEDDING',
-                    isLoading: embeddingProvider.isScanning,
-                    onPressed:
-                        embeddingProvider.isScanning ||
-                            embeddingProvider.isDownloading
-                        ? null
-                        : _triggerScan,
-                    leadingIcon: Icons.face_unlock_rounded,
-                    isFullWidth: true,
+              // Photo Source Selector Buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: IcueButton(
+                      label: 'Camera',
+                      onPressed:
+                          embeddingProvider.isScanning ||
+                              embeddingProvider.isDownloading
+                          ? null
+                          : () => _pickImage(ImageSource.camera),
+                      variant: IcueButtonVariant.outline,
+                      leadingIcon: Icons.camera_alt_outlined,
+                    ),
                   ),
-                ] else ...[
-                  IcueButton(
-                    label: 'UPLOAD EMBEDDING TO SERVER',
-                    isLoading: studentProvider.isUploadingEmbedding,
-                    onPressed: () => _handleUpload(studentProvider),
-                    leadingIcon: Icons.cloud_upload_outlined,
-                    isFullWidth: true,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: IcueButton(
+                      label: 'Gallery',
+                      onPressed:
+                          embeddingProvider.isScanning ||
+                              embeddingProvider.isDownloading
+                          ? null
+                          : () => _pickImage(ImageSource.gallery),
+                      variant: IcueButtonVariant.outline,
+                      leadingIcon: Icons.photo_library_outlined,
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  IcueButton(
-                    label: 'Re-generate Vector',
-                    variant: IcueButtonVariant.outline,
-                    leadingIcon: Icons.refresh_rounded,
-                    onPressed:
-                        embeddingProvider.isScanning ||
-                            studentProvider.isUploadingEmbedding
-                        ? null
-                        : _triggerScan,
-                    isFullWidth: true,
-                  ),
+                  if (embeddingProvider.imageSource != 'Server URL' &&
+                      widget.student.photoUrl != null &&
+                      widget.student.photoUrl!.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: 'Reset to Server Photo',
+                      child: IconButton.outlined(
+                        onPressed:
+                            embeddingProvider.isScanning ||
+                                embeddingProvider.isDownloading
+                            ? null
+                            : _downloadPhoto,
+                        icon: const Icon(Icons.restore_rounded, size: 18),
+                        style: IconButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
+              ),
+              const SizedBox(height: 16),
+
+              // Primary Action Button Flow
+              if (embeddingProvider.generatedEmbedding == null) ...[
+                IcueButton(
+                  label: embeddingProvider.isScanning
+                      ? 'EXTRACTING 192-D VECTOR...'
+                      : 'GENERATE EMBEDDING',
+                  isLoading: embeddingProvider.isScanning,
+                  onPressed:
+                      embeddingProvider.isScanning ||
+                          embeddingProvider.isDownloading
+                      ? null
+                      : _triggerScan,
+                  leadingIcon: Icons.face_unlock_rounded,
+                  isFullWidth: true,
+                ),
+              ] else ...[
+                IcueButton(
+                  label: 'UPLOAD EMBEDDING TO SERVER',
+                  isLoading: studentProvider.isUploadingEmbedding,
+                  onPressed: () => _handleUpload(studentProvider),
+                  leadingIcon: Icons.cloud_upload_outlined,
+                  isFullWidth: true,
+                ),
+                const SizedBox(height: 10),
+                IcueButton(
+                  label: 'Re-generate Vector',
+                  variant: IcueButtonVariant.outline,
+                  leadingIcon: Icons.refresh_rounded,
+                  onPressed:
+                      embeddingProvider.isScanning ||
+                          studentProvider.isUploadingEmbedding
+                      ? null
+                      : _triggerScan,
+                  isFullWidth: true,
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),

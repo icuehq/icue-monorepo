@@ -20,6 +20,7 @@ class IcueTableToolbar extends StatefulWidget {
     this.filters = const [],
     this.primaryAction,
     this.secondaryAction,
+    this.extraActions = const [],
     this.density = IcueTableDensity.spacious,
     this.onDensityChanged,
     this.hideableColumns = const [],
@@ -42,6 +43,9 @@ class IcueTableToolbar extends StatefulWidget {
   final List<IcueTableFilter> filters;
   final IcueTableAction? primaryAction;
   final IcueTableAction? secondaryAction;
+
+  /// More quiet buttons (e.g. downloads), shown before [secondaryAction].
+  final List<IcueTableAction> extraActions;
   final IcueTableDensity density;
   final ValueChanged<IcueTableDensity>? onDensityChanged;
   final List<IcueTableColumn<dynamic>> hideableColumns;
@@ -110,13 +114,30 @@ class _AdminTableToolbarState extends State<IcueTableToolbar> {
           if (bulk) return _bulkBar(tokens, width);
           final wide = width >= 900;
           final narrow = width < 600;
+          // Rough room needed, so buttons collapse to icons first and then
+          // filters to one menu. Title, search and main button take ~600.
+          final filtersWidth = 600 + widget.filters.length * 150;
+          final quietCount =
+              widget.extraActions.length +
+              (widget.secondaryAction == null ? 0 : 1);
+          final quietIcons = !wide || width < filtersWidth + quietCount * 140;
+          final chips =
+              wide &&
+              widget.filters.isNotEmpty &&
+              width >= filtersWidth + quietCount * 42;
           if (narrow && _searchOpen) return _expandedSearch();
           return Row(
             children: [
               Expanded(
                 child: Row(
                   children: [
-                    Flexible(child: _titleBlock(tokens)),
+                    if (chips)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: _titleBlock(tokens),
+                      )
+                    else
+                      Flexible(child: _titleBlock(tokens)),
                     const SizedBox(width: 12),
                     if (widget.onSearchChanged != null) ...[
                       if (narrow)
@@ -138,23 +159,37 @@ class _AdminTableToolbarState extends State<IcueTableToolbar> {
                         ),
                       const SizedBox(width: 8),
                     ],
-                    if (widget.filters.isNotEmpty)
-                      if (wide)
-                        for (final filter in widget.filters) ...[
-                          _FilterChip(filter: filter),
-                          const SizedBox(width: 6),
-                        ]
-                      else ...[
-                        _FilterMenu(filters: widget.filters, iconOnly: narrow),
-                        const SizedBox(width: 6),
-                      ],
+                    if (chips)
+                      // Scrolls if long values outgrow the estimate, so chips
+                      // never paint over the buttons.
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final filter in widget.filters) ...[
+                                _FilterChip(filter: filter),
+                                const SizedBox(width: 6),
+                              ],
+                            ],
+                          ),
+                        ),
+                      )
+                    else if (widget.filters.isNotEmpty) ...[
+                      _FilterMenu(filters: widget.filters, iconOnly: narrow),
+                      const SizedBox(width: 6),
+                    ],
                   ],
                 ),
               ),
+              for (final action in widget.extraActions) ...[
+                _Cta(action: action, iconOnly: quietIcons, quiet: true),
+                const SizedBox(width: 6),
+              ],
               if (widget.secondaryAction != null) ...[
                 _Cta(
                   action: widget.secondaryAction!,
-                  iconOnly: !wide,
+                  iconOnly: quietIcons,
                   quiet: true,
                 ),
                 const SizedBox(width: 6),

@@ -207,9 +207,10 @@ class BookImportPreviewSection extends StatelessWidget {
               final barcodes = book.copies
                   .map((copy) => copy.barcodeLabel)
                   .join(' ');
-              return '${book.title} $authors $barcodes';
+              return '${book.title} $authors $barcodes ${book.accessionNumbers.join(' ')} ${book.ddc ?? ''}';
             },
-            searchHint: 'Search title, author, barcode...',
+            searchHint:
+                'Search title, author, barcode, accession number, DDC...',
             columns: [
               IcueTableColumn<BookImportBook>(
                 id: 'row',
@@ -265,6 +266,12 @@ class BookImportPreviewSection extends StatelessWidget {
                 },
               ),
               IcueTableColumn<BookImportBook>(
+                id: 'ddc',
+                label: 'DDC',
+                width: 110,
+                cellBuilder: (context, book) => Text(book.ddc ?? '—'),
+              ),
+              IcueTableColumn<BookImportBook>(
                 id: 'copies',
                 label: 'Copies',
                 width: 90,
@@ -307,6 +314,14 @@ class BookImportPreviewSection extends StatelessWidget {
                 },
               ),
               IcueTableColumn<BookImportBook>(
+                id: 'accessionNumbers',
+                label: 'Accession numbers',
+                cellBuilder: (context, book) => Text(
+                  book.accessionLabel ?? '—',
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                ),
+              ),
+              IcueTableColumn<BookImportBook>(
                 id: 'status',
                 label: 'Status',
                 width: 150,
@@ -318,13 +333,44 @@ class BookImportPreviewSection extends StatelessWidget {
             ],
           )
         else
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: plan.books.length,
-            itemBuilder: (context, index) => BookImportBookTile(
-              book: plan.books[index],
-              result: results[plan.books[index].firstLine],
+          _PhoneBookList(books: plan.books, results: results),
+      ],
+    );
+  }
+}
+
+/// Phone list of the books, built a batch at a time: thousands of cards at once freeze the page.
+class _PhoneBookList extends StatefulWidget {
+  const _PhoneBookList({required this.books, required this.results});
+
+  final List<BookImportBook> books;
+  final Map<int, BookImportResult> results;
+
+  @override
+  State<_PhoneBookList> createState() => _PhoneBookListState();
+}
+
+class _PhoneBookListState extends State<_PhoneBookList> {
+  static const _batch = 50;
+  var _shown = _batch;
+
+  @override
+  Widget build(BuildContext context) {
+    final books = widget.books;
+    final rest = books.length - _shown;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final book in books.take(_shown))
+          BookImportBookTile(
+            book: book,
+            result: widget.results[book.firstLine],
+          ),
+        if (rest > 0)
+          TextButton(
+            onPressed: () => setState(() => _shown += _batch),
+            child: Text(
+              'Show ${rest < _batch ? rest : _batch} more of $rest books',
             ),
           ),
       ],

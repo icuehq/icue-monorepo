@@ -72,24 +72,21 @@ class _StudentListScreenState extends State<StudentListScreen> {
         onLogout: () => confirmLogout(context, _handleLogout),
       ),
       body: AmbientBackground(
-        child: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              const SizedBox(height: 6),
-              // Filter & Search Hub
-              StudentFilterBar(
-                studentProvider: studentProvider,
-                searchController: _searchController,
-              ),
+        child: Column(
+          children: [
+            const SizedBox(height: 6),
+            // Filter & Search Hub
+            StudentFilterBar(
+              studentProvider: studentProvider,
+              searchController: _searchController,
+            ),
 
-              // Student Directory List Content
-              Expanded(child: _buildListContent(studentProvider)),
+            // Student Directory List Content
+            Expanded(child: _buildListContent(studentProvider)),
 
-              // AI Batch Enrollment Dock
-              BatchActionDock(studentProvider: studentProvider),
-            ],
-          ),
+            // AI Batch Enrollment Dock
+            BatchActionDock(studentProvider: studentProvider),
+          ],
         ),
       ),
     );

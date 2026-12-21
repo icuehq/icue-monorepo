@@ -68,7 +68,7 @@ class LibraryCategory {
   final DateTime? createdAt;
 }
 
-/// A catalogue title (FRS 11.4). classIds are ERP class ids the book is meant for (no sections); empty means a general book for any class. libraryIds are the libraries holding copies (kept by the stats trigger with holdings, as are copyCount, all copies, and availableCopies, those on the shelf). Search rows carry only the list fields, so the detail-only ones (description, pages, class number, keywords) are empty there.
+/// A catalogue title (FRS 11.4). ddc is the Dewey Decimal Classification number. classIds are ERP class ids the book is meant for (no sections); empty means a general book for any class. libraryIds are the libraries holding copies (kept by the stats trigger with holdings, as are copyCount, all copies, and availableCopies, those on the shelf). Search rows carry only the list fields, so the detail-only ones (description, pages, DDC number, keywords) are empty there.
 class LibraryBook {
   const LibraryBook({
     required this.id,
@@ -86,6 +86,7 @@ class LibraryBook {
     required this.availableCopies,
     this.description,
     this.pages,
+    this.ddc,
     this.shelf,
     required this.keywords,
     required this.active,
@@ -110,6 +111,7 @@ class LibraryBook {
         availableCopies: (data['availableCopies'] as num? ?? 0).toInt(),
         description: data['description'] as String?,
         pages: (data['pages'] as num?)?.toInt(),
+        ddc: data['ddc'] as String?,
         shelf: data['shelf'] as String?,
         keywords: readList<String>(data['keywords']),
         active: data['status'] != 'inactive',
@@ -130,6 +132,7 @@ class LibraryBook {
   final int availableCopies;
   final String? description;
   final int? pages;
+  final String? ddc;
   final String? shelf;
   final List<String> keywords;
   final bool active;

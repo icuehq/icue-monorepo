@@ -69,32 +69,29 @@ class _ConnectivityBannerState extends State<IcueConnectivityBanner> {
                   color: offline
                       ? const Color(0xFFC62828)
                       : const Color(0xFF2E7D32),
-                  child: SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 6,
-                        horizontal: 16,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            offline ? Icons.wifi_off : Icons.wifi,
-                            size: 16,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 16,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          offline ? Icons.wifi_off : Icons.wifi,
+                          size: 16,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          offline ? 'No internet connection' : 'Back online',
+                          style: const TextStyle(
                             color: Colors.white,
+                            fontSize: 13,
+                            decoration: TextDecoration.none,
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            offline ? 'No internet connection' : 'Back online',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

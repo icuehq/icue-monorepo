@@ -7,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_library/school_library.dart';
 import 'package:school_library/src/ui/catalogue/mock_books.dart';
+import 'package:school_library/src/ui/catalogue/widgets/add_copies_form.dart';
 import 'package:school_library/src/ui/catalogue/widgets/book_class_section.dart';
 import 'package:school_library/src/ui/catalogue/widgets/book_form_sections.dart';
 import 'package:school_library/src/ui/catalogue/widgets/copy_labels.dart';
+import 'package:school_library/src/ui/catalogue/widgets/duplicate_book_banner.dart';
 import 'package:school_library/src/ui/catalogue/widgets/new_copies_section.dart';
 
 class BookFormPage extends StatefulWidget {
@@ -26,6 +28,7 @@ class _BookFormPageState extends State<BookFormPage> {
   final _copiesRequestId = newRequestId();
   final _copies = TextEditingController(text: '1');
   final _barcodes = <TextEditingController>[];
+  final _accessionNumbers = <TextEditingController>[];
   bool _generateBarcodes = true;
   String? _libraryId;
   late final LibraryBook? _existingBook = widget.book;
@@ -43,6 +46,7 @@ class _BookFormPageState extends State<BookFormPage> {
   late final _pages = TextEditingController(
     text: _existingBook?.pages?.toString(),
   );
+  late final _ddc = TextEditingController(text: _existingBook?.ddc);
   late final _shelf = TextEditingController(text: _existingBook?.shelf);
   late final _keywords = TextEditingController(
     text: _existingBook?.keywords.join(', '),
@@ -54,7 +58,14 @@ class _BookFormPageState extends State<BookFormPage> {
   late final Set<int> _classIds = {...?_existingBook?.classIds};
   bool _busy = false;
   bool _dirty = false;
-  bool _duplicate = false;
+
+  /// The server's complaint about one input (`fieldFail`), shown on that field until it is edited.
+  ({String field, String message})? _fieldError;
+
+  /// The catalogue title the typed details already belong to, if any.
+  String? _duplicateId;
+
+  bool get _duplicate => _duplicateId != null;
   Timer? _duplicateTimer;
 
   List<TextEditingController> get _identityFields => [
@@ -77,11 +88,11 @@ class _BookFormPageState extends State<BookFormPage> {
         'publisher': blankToNull(_publisher),
         'year': int.tryParse(_year.text.trim()),
       });
-      final duplicate =
-          existingId != null &&
-          existingId != (_existingBook?.id ?? _copiesRequestId);
-      if (mounted && duplicate != _duplicate) {
-        setState(() => _duplicate = duplicate);
+      final duplicateId = existingId != (_existingBook?.id ?? _copiesRequestId)
+          ? existingId
+          : null;
+      if (mounted && duplicateId != _duplicateId) {
+        setState(() => _duplicateId = duplicateId);
       }
     });
   }
@@ -121,6 +132,7 @@ class _BookFormPageState extends State<BookFormPage> {
       _year,
       _language,
       _pages,
+      _ddc,
       _shelf,
       _copies,
       _keywords,
@@ -128,7 +140,7 @@ class _BookFormPageState extends State<BookFormPage> {
     ]) {
       controller.dispose();
     }
-    for (final controller in _barcodes) {
+    for (final controller in [..._barcodes, ..._accessionNumbers]) {
       controller.dispose();
     }
     super.dispose();
@@ -191,12 +203,35 @@ class _BookFormPageState extends State<BookFormPage> {
     return {
       'libraryId': _libraryId,
       'quantity': quantity,
-      if (!_generateBarcodes)
-        'barcodes': [
-          for (final controller in _barcodes) controller.text.trim(),
+      ...newCopyCodes(
+        generate: _generateBarcodes,
+        barcodes: [for (final controller in _barcodes) controller.text],
+        accessionNumbers: [
+          for (final controller in _accessionNumbers) controller.text,
         ],
+      ),
       'shelf': blankToNull(_shelf),
     };
+  }
+
+  /// Adds the copies to the book that already exists, then leaves this form for that book.
+  Future<void> _addCopiesToExisting() async {
+    final libraryProvider = context.read<LibraryProvider>();
+    final book = await libraryProvider.service.book(_duplicateId!);
+    if (book == null || !mounted) return;
+    libraryProvider.createdBarcodes = const [];
+    await AddCopiesForm.show(context, book);
+    if (mounted && libraryProvider.createdBarcodes.isNotEmpty) {
+      _openExisting(book.id);
+    }
+  }
+
+  /// Closes this form (nothing of it is kept) and opens the catalogue title [id].
+  void _openExisting(String id) {
+    final router = GoRouter.of(context);
+    _dirty = false;
+    Navigator.of(context).pop();
+    unawaited(router.push('${LibraryRoutes.libraryBookDetails}?id=$id'));
   }
 
   Future<void> _save() async {
@@ -222,6 +257,7 @@ class _BookFormPageState extends State<BookFormPage> {
           'classIds': _classIds.toList(),
           'description': blankToNull(_description),
           'pages': int.tryParse(_pages.text.trim()),
+          'ddc': blankToNull(_ddc),
           'shelf': blankToNull(_shelf),
           'keywords': splitList(_keywords.text),
         },
@@ -233,8 +269,9 @@ class _BookFormPageState extends State<BookFormPage> {
     if (saved && created.isNotEmpty) {
       final shelf = blankToNull(_shelf);
       unawaited(
-        shareCopyLabels(title, [
-          for (final barcode in created) (barcode: barcode, shelf: shelf),
+        shareCopyLabels([
+          for (final barcode in created)
+            (title: title, barcode: barcode, shelf: shelf),
         ]),
       );
     }
@@ -249,12 +286,20 @@ class _BookFormPageState extends State<BookFormPage> {
         );
       }
     } else if (mounted) {
-      setState(() => _busy = false);
+      final field = libraryProvider.errorField;
+      setState(() {
+        _busy = false;
+        _fieldError = field == null
+            ? null
+            : (field: field, message: libraryProvider.errorMessage ?? '');
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    String? errorOf(String field) =>
+        _fieldError?.field == field ? _fieldError!.message : null;
     final libraryProvider = context.watch<LibraryProvider>();
     final editing = _existingBook != null;
     final libraries = [
@@ -279,6 +324,9 @@ class _BookFormPageState extends State<BookFormPage> {
         title: _title,
         subtitle: _subtitle,
         authors: _authors,
+        titleError: errorOf('title'),
+        authorsError: errorOf('authors'),
+        categoryError: errorOf('categoryId'),
         libraries: editing ? const [] : libraries,
         libraryId: _libraryId,
         onLibraryChanged: (value) => setState(() {
@@ -296,6 +344,7 @@ class _BookFormPageState extends State<BookFormPage> {
           _dirty = true;
         }),
       ),
+      BookDeweySection(number: _ddc, errorText: errorOf('ddc')),
       BookClassSection(
         standards: libraryProvider.standards,
         selectedIds: _classIds,
@@ -320,6 +369,8 @@ class _BookFormPageState extends State<BookFormPage> {
         NewCopiesSection(
           copies: _copies,
           barcodes: _barcodes,
+          accessionNumbers: _accessionNumbers,
+          fieldError: _fieldError,
           libraries: libraries,
           libraryId: _libraryId,
           onLibraryChanged: (value) => setState(() => _libraryId = value),
@@ -364,31 +415,27 @@ class _BookFormPageState extends State<BookFormPage> {
             ),
           ],
         ),
+        // Full width: the two columns of sections use the whole screen.
         body: IcueCenteredBody(
+          maxWidth: double.infinity,
           child: Form(
             key: _form,
             onChanged: () {
-              if (!_dirty) setState(() => _dirty = true);
+              if (!_dirty || _fieldError != null) {
+                setState(() {
+                  _dirty = true;
+                  _fieldError = null;
+                });
+              }
             },
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
                 if (_duplicate)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 16),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'This book already exists in the catalogue (same title, '
-                      'first author, edition, publisher and year).',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onErrorContainer,
-                      ),
-                    ),
+                  DuplicateBookBanner(
+                    onAddCopies: _addCopiesToExisting,
+                    onOpen: () => _openExisting(_duplicateId!),
                   ),
                 if (context.isWide)
                   Row(

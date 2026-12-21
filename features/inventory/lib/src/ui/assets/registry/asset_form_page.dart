@@ -262,41 +262,36 @@ class _AssetFormPageState extends State<AssetFormPage> {
       bottomNavigationBar: Material(
         elevation: 4,
         color: Theme.of(context).colorScheme.surface,
-        child: SafeArea(
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: IcueBreakpoints.contentMaxWidth,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: IcueButton(
-                        label: 'Cancel',
-                        variant: IcueButtonVariant.outline,
-                        onPressed: _busy
-                            ? null
-                            : () => Navigator.of(context).maybePop(),
-                      ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: IcueBreakpoints.contentMaxWidth,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: IcueButton(
+                      label: 'Cancel',
+                      variant: IcueButtonVariant.outline,
+                      onPressed: _busy
+                          ? null
+                          : () => Navigator.of(context).maybePop(),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: IcueButton(
-                        label: _busy ? 'Registering…' : 'Register asset',
-                        leadingIcon: Icons.check_circle_outline_rounded,
-                        isLoading: _busy,
-                        onPressed: _busy ? null : _save,
-                      ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: IcueButton(
+                      label: _busy ? 'Registering…' : 'Register asset',
+                      leadingIcon: Icons.check_circle_outline_rounded,
+                      isLoading: _busy,
+                      onPressed: _busy ? null : _save,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

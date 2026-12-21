@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:auth/src/models/app_settings.dart';
 import 'package:auth/src/models/assigned_entities.dart';
+import 'package:auth/src/models/branch_logo.dart';
 import 'package:auth/src/models/branches.dart';
 import 'package:auth/src/models/person_types.dart';
 import 'package:auth/src/models/role_actions.dart';
@@ -261,6 +262,8 @@ class AuthProvider extends ChangeNotifier {
       return;
     }
     await _authService.clearLocalSession();
+    // The previous session's branch, role actions and settings must not leak into the new one.
+    _clearBranchState();
     if (hostUser == null) {
       _handleSessionExpired();
       return;
@@ -281,6 +284,28 @@ class AuthProvider extends ChangeNotifier {
   /// Employees of the current branch assigned [roleId] (Node `listOrgEmployees`).
   Future<List<RoleUser>> orgEmployees(int roleId) =>
       _authService.listOrgEmployees(roleId);
+
+  /// Name of the school being worked in: the selected branch's, else the signed-in user's.
+  String? get schoolName => [
+    selectedBranch?.schoolName,
+    user?.schoolName,
+  ].firstWhere((name) => name != null && name.isNotEmpty, orElse: () => null);
+
+  Future<BranchLogo?>? _branchLogo;
+
+  /// The current branch's logo, fetched once per branch; null when it cannot be
+  /// loaded, and then asked for again next time.
+  Future<BranchLogo?> branchLogo() => _branchLogo ??= _loadBranchLogo();
+
+  Future<BranchLogo?> _loadBranchLogo() async {
+    try {
+      return await _authService.getBranchLogo();
+    } catch (error, stack) {
+      reportError(error, stack, 'AuthProvider.branchLogo');
+      _branchLogo = null;
+      return null;
+    }
+  }
 
   /// Node role ids of the signed-in user.
   List<int> get roleIds => [
@@ -342,6 +367,7 @@ class AuthProvider extends ChangeNotifier {
   /// Sets the active branch for a zonal admin/supervisor session.
   Future<void> selectZonalBranch(Branch branch) async {
     selectedBranch = branch;
+    _branchLogo = null;
     await _userLocalStorage.saveSelectedBranch(branch);
     await getRoleActions();
     notifyListeners();
@@ -351,6 +377,7 @@ class AuthProvider extends ChangeNotifier {
   Future<void> clearSelectedBranch() async {
     selectedBranch = null;
     appSettings = null;
+    _branchLogo = null;
     await _userLocalStorage.clearSelectedBranch();
     notifyListeners();
   }
@@ -410,35 +437,36 @@ class AuthProvider extends ChangeNotifier {
     try {
       await _authService.logout();
     } finally {
-      user = null;
-      _username = '';
-      _receivedPin = null;
-      otpSent = false;
-      selectedBranch = null;
-      appSettings = null;
-      roleActions = <RoleActions>[];
-      branches = <Branch>[];
-      personTypes = <PersonType>[];
-      assignedEntityClasses = <AssignedEntityClass>[];
-      _step = AuthStep.requestOtp;
+      _clearSessionState();
       _errorMessage = null;
       loading = false;
       notifyListeners();
     }
   }
 
-  void _handleSessionExpired() {
+  /// Forgets the signed-in user and everything loaded for their branch.
+  void _clearSessionState() {
     user = null;
     _username = '';
     _receivedPin = null;
     otpSent = false;
+    _clearBranchState();
+    _step = AuthStep.requestOtp;
+  }
+
+  /// Forgets what was loaded for the current branch (it may be another branch next).
+  void _clearBranchState() {
     selectedBranch = null;
     appSettings = null;
+    _branchLogo = null;
     roleActions = <RoleActions>[];
     branches = <Branch>[];
     personTypes = <PersonType>[];
     assignedEntityClasses = <AssignedEntityClass>[];
-    _step = AuthStep.requestOtp;
+  }
+
+  void _handleSessionExpired() {
+    _clearSessionState();
     _errorMessage = 'Session expired. Please log in again.';
     notifyListeners();
   }

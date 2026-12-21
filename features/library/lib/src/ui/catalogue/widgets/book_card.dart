@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:school_library/school_library.dart';
+import 'package:school_library/src/ui/catalogue/widgets/delete_book.dart';
 import 'package:school_library/src/ui/shared/library_record_card.dart';
 
 class BookCard extends StatelessWidget {
@@ -170,6 +171,12 @@ class BookCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              IcueButton(
+                label: 'Delete',
+                onPressed: () => confirmDeleteBook(context, book),
+                variant: IcueButtonVariant.ghost,
+                leadingIcon: Icons.delete_outline_rounded,
+              ),
               IcueButton(
                 label: 'Edit',
                 onPressed: () =>

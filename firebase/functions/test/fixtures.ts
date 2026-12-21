@@ -10,9 +10,7 @@ const audit = {
   updatedAt: FieldValue.serverTimestamp(),
 };
 
-export async function seedStore(fields: {
-  name: string;
-}): Promise<{ id: string }> {
+export async function seedStore(fields: { name: string }): Promise<{ id: string }> {
   const ref = db().collection(`${SCHOOL}/inventoryStores`).doc();
   await ref.set({ description: null, location: null, ...fields, ...audit });
   return { id: ref.id };

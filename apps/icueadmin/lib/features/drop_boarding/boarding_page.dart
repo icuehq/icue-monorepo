@@ -105,16 +105,14 @@ class _BoardingPageState extends State<BoardingPage> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: IcueButton(
-            label: 'Mark as Left (${_selectedRouteIds.length})',
-            onPressed: _selectedRouteIds.isEmpty || provider.isLoading
-                ? null
-                : _handleSubmit,
-            leadingIcon: Icons.exit_to_app_rounded,
-          ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(16),
+        child: IcueButton(
+          label: 'Mark as Left (${_selectedRouteIds.length})',
+          onPressed: _selectedRouteIds.isEmpty || provider.isLoading
+              ? null
+              : _handleSubmit,
+          leadingIcon: Icons.exit_to_app_rounded,
         ),
       ),
       body: provider.isLoading && vehicles.isEmpty

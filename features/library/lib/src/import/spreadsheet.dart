@@ -2,20 +2,28 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:school_library/src/import/import_pacer.dart';
 import 'package:xml/xml.dart';
+import 'package:xml/xml_events.dart';
 
-/// Rows (first row is the header) of a `.csv` or `.xlsx` file's first sheet, as text.
+/// Rows (first row is the header) of a `.csv` or `.xlsx` file's first sheet, as text. The sheet is
+/// read as a stream with breaks from [pacer], so a large file does not freeze the screen.
 /// Throws [FormatException] when the file is not readable.
-List<List<String>> readSheetRows(String fileName, List<int> bytes) {
-  if (fileName.toLowerCase().endsWith('.xlsx')) return _readXlsx(bytes);
-  final text = utf8.decode(bytes, allowMalformed: true).replaceAll('﻿', '');
+Future<List<List<String>>> readSheetRows(
+  String fileName,
+  List<int> bytes, {
+  ImportPacer? pacer,
+}) async {
+  if (fileName.toLowerCase().endsWith('.xlsx')) {
+    return _readXlsx(bytes, pacer ?? ImportPacer());
+  }
+  final text = utf8
+      .decode(bytes, allowMalformed: true)
+      .replaceAll('\uFEFF', '');
   return parseCsvRows(text);
 }
 
-String _text(XmlElement element) =>
-    element.findAllElements('t').map((node) => node.innerText).join();
-
-List<List<String>> _readXlsx(List<int> bytes) {
+Future<List<List<String>>> _readXlsx(List<int> bytes, ImportPacer pacer) async {
   final Archive archive;
   try {
     archive = ZipDecoder().decodeBytes(bytes);
@@ -46,36 +54,113 @@ List<List<String>> _readXlsx(List<int> bytes) {
   );
   if (sheet == null) throw const FormatException('The sheet is empty');
 
+  // Shared strings: the text of every <si>, joining its <t> runs.
+  final shared = <String>[];
   final sharedXml = read('xl/sharedStrings.xml');
-  final shared = sharedXml == null
-      ? const <String>[]
-      : [
-          for (final item in XmlDocument.parse(sharedXml).findAllElements('si'))
-            _text(item),
-        ];
+  if (sharedXml != null) {
+    StringBuffer? item;
+    var inText = false;
+    for (final event in parseEvents(sharedXml)) {
+      if (pacer.isDue) await pacer.pause();
+      switch (event) {
+        case XmlStartElementEvent(localName: 'si', :final isSelfClosing):
+          if (isSelfClosing) {
+            shared.add('');
+          } else {
+            item = StringBuffer();
+          }
+        case XmlStartElementEvent(localName: 't', :final isSelfClosing):
+          inText = !isSelfClosing;
+        case XmlEndElementEvent(localName: 't'):
+          inText = false;
+        case XmlEndElementEvent(localName: 'si'):
+          shared.add(item?.toString() ?? '');
+          item = null;
+        case XmlTextEvent(:final value) when inText:
+          item?.write(value);
+        case XmlCDATAEvent(:final value) when inText:
+          item?.write(value);
+        default:
+      }
+    }
+  }
 
   final rows = <List<String>>[];
-  for (final row in XmlDocument.parse(sheet).findAllElements('row')) {
-    final cells = <String>[];
-    for (final cell in row.findElements('c')) {
-      final column = _columnIndex(cell.getAttribute('r') ?? '');
-      while (cells.length < column) {
-        cells.add('');
-      }
-      final type = cell.getAttribute('t');
-      final value = cell.getElement('v')?.innerText ?? '';
-      var text = switch (type) {
-        's' => shared[int.parse(value)],
-        'inlineStr' => _text(cell),
-        _ => value,
-      };
-      // Excel stores whole numbers like 1999 as "1999", but a formula may give "1999.0".
-      if (type == null || type == 'n') {
-        text = text.replaceFirst(RegExp(r'\.0+$'), '');
-      }
-      cells.add(text.trim());
+  List<String>? cells;
+  var column = 0;
+  String? type;
+  final cellValue = StringBuffer();
+  final inlineText = StringBuffer();
+  var inValue = false;
+  var inText = false;
+
+  void finishCell() {
+    final row = cells;
+    if (row == null) return;
+    while (row.length < column) {
+      row.add('');
     }
-    rows.add(cells);
+    final value = cellValue.toString();
+    var text = switch (type) {
+      // An empty shared-string cell (`<c t="s"/>`) has no index: it is blank.
+      's' => switch (int.tryParse(value)) {
+        final index? when index >= 0 && index < shared.length => shared[index],
+        _ => '',
+      },
+      'inlineStr' => inlineText.toString(),
+      _ => value,
+    };
+    // Excel stores whole numbers like 1999 as "1999", but a formula may give "1999.0".
+    if (type == null || type == 'n') {
+      text = text.replaceFirst(RegExp(r'\.0+$'), '');
+    }
+    row.add(text.trim());
+  }
+
+  for (final event in parseEvents(sheet)) {
+    if (pacer.isDue) await pacer.pause();
+    switch (event) {
+      case XmlStartElementEvent(localName: 'row', :final isSelfClosing):
+        if (isSelfClosing) {
+          rows.add([]);
+        } else {
+          cells = [];
+        }
+      case XmlEndElementEvent(localName: 'row'):
+        if (cells != null) rows.add(cells);
+        cells = null;
+      case XmlStartElementEvent(
+        localName: 'c',
+        :final attributes,
+        :final isSelfClosing,
+      ):
+        String? attribute(String name) => attributes
+            .where((attribute) => attribute.localName == name)
+            .firstOrNull
+            ?.value;
+        column = _columnIndex(attribute('r') ?? '');
+        type = attribute('t');
+        cellValue.clear();
+        inlineText.clear();
+        if (isSelfClosing) finishCell();
+      case XmlEndElementEvent(localName: 'c'):
+        finishCell();
+      case XmlStartElementEvent(localName: 'v', :final isSelfClosing):
+        inValue = !isSelfClosing;
+      case XmlEndElementEvent(localName: 'v'):
+        inValue = false;
+      case XmlStartElementEvent(localName: 't', :final isSelfClosing):
+        inText = !isSelfClosing;
+      case XmlEndElementEvent(localName: 't'):
+        inText = false;
+      case XmlTextEvent(:final value):
+        if (inValue) cellValue.write(value);
+        if (inText) inlineText.write(value);
+      case XmlCDATAEvent(:final value):
+        if (inValue) cellValue.write(value);
+        if (inText) inlineText.write(value);
+      default:
+    }
   }
   return rows;
 }

@@ -19,6 +19,7 @@ abstract final class Collections {
   static const libraryCatalogue = 'libraryCatalogue';
   static const libraryCopies = 'libraryCopies';
   static const libraryFines = 'libraryFines';
+  static const libraryImports = 'libraryImports';
   static const libraryLoans = 'libraryLoans';
   static const libraryMembers = 'libraryMembers';
   static const libraryStats = 'libraryStats';
@@ -125,6 +126,13 @@ abstract final class MemberType {
   static const STUDENT = 'STUDENT';
   static const EMPLOYEE = 'EMPLOYEE';
   static const values = [STUDENT, EMPLOYEE];
+}
+
+/// A bulk book import: running while the client writes its titles and copies, done once library.import.finish has counted them.
+abstract final class LibraryImportStatus {
+  static const running = 'running';
+  static const done = 'done';
+  static const values = [running, done];
 }
 
 /// Goods may still be received (and the request closed) in these statuses.

@@ -87,12 +87,12 @@ class _LibraryScanListenerState extends State<LibraryScanListener> {
     _handling = true;
     try {
       final libraryProvider = context.read<LibraryProvider>();
-      final copy = await libraryProvider.service.findCopy(code);
+      final copy = await libraryProvider.service.findCopyByCode(code);
       if (!mounted) return;
       if (copy == null) {
         await IcueDialog.show<void>(
           context,
-          title: 'Invalid barcode',
+          title: 'Copy not found',
           description: 'No book copy found for "$code".',
           icon: Icons.error_outline_rounded,
           size: IcueDialogSize.small,

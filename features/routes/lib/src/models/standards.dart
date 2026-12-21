@@ -15,10 +15,14 @@ class Section {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Section && runtimeType == other.runtimeType && id == other.id;
+      other is Section &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name;
 
+  // The name is part of identity: sections can arrive without distinct ids.
   @override
-  int get hashCode => id.hashCode;
+  int get hashCode => Object.hash(id, name);
 }
 
 @immutable

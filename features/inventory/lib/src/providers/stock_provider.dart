@@ -53,6 +53,25 @@ class StockProvider extends LoadingProvider {
   );
   List<InventoryStore> allStores = [];
 
+  /// Forgets everything loaded for the previous user or branch (sign-out or branch change).
+  void clearSession() {
+    _balancesLoad++; // drops a balances page still loading
+    items.clear();
+    store = null;
+    balancesLoaded = false;
+    balanceSearch = '';
+    lowOnly = false;
+    _searchOffset = 0;
+    balances.clear();
+    hasMoreBalances = false;
+    _cursor = null;
+    issueRequests.reset();
+    unavailableRecords.reset();
+    allStores = [];
+    errorMessage = null;
+    notifyListeners();
+  }
+
   String get uid => _service.uid;
 
   String itemName(String id, [String? variantId]) => items[id]?.name ?? id;

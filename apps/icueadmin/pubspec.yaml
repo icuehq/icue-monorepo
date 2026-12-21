@@ -30,6 +30,7 @@ dependencies:
   icue_ui:
   injectable: ^2.5.0
   inventory:
+  invites:
   local_storage:
   logbook:
   material_ui: any

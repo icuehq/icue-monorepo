@@ -120,16 +120,14 @@ class _DropVehiclesPageState extends State<DropVehiclesPage> {
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: IcueButton(
-            label: 'Mark as Boarding (${_selectedRouteIds.length})',
-            onPressed: _selectedRouteIds.isEmpty || provider.isLoading
-                ? null
-                : _handleSubmit,
-            leadingIcon: Icons.check_circle_outline,
-          ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(16),
+        child: IcueButton(
+          label: 'Mark as Boarding (${_selectedRouteIds.length})',
+          onPressed: _selectedRouteIds.isEmpty || provider.isLoading
+              ? null
+              : _handleSubmit,
+          leadingIcon: Icons.check_circle_outline,
         ),
       ),
       body: provider.isLoading && routes.isEmpty

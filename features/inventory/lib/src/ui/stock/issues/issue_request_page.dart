@@ -400,17 +400,15 @@ class _ActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     elevation: 8,
-    child: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        child: Row(
-          children: [
-            for (final (index, child) in children.indexed) ...[
-              if (index > 0) const SizedBox(width: 12),
-              Expanded(child: child),
-            ],
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Row(
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) const SizedBox(width: 12),
+            Expanded(child: child),
           ],
-        ),
+        ],
       ),
     ),
   );

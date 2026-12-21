@@ -5,6 +5,7 @@ import {
   Timestamp,
 } from 'firebase-admin/firestore';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import type { Change } from './audit';
 import { BRANCH_TRIGGER, branchPathOf } from './branch';
 
 /**
@@ -44,7 +45,18 @@ export const sameProjection = (
   after: DocumentData | undefined,
 ) => !!before && !!after && JSON.stringify(project(before)) === JSON.stringify(project(after));
 
-/** Trigger that mirrors writes of `${BRANCH_TRIGGER}/<collection>/{id}` that change the projection. */
+/**
+ * Mirrors a write of [collection] that changes the projection, as an extra of the collection's one trigger
+ * (`auditClientWrites`), so a write starts one function rather than one for the audit and one for search.
+ */
+export const mirrorWrites =
+  (collection: string, project: (data: DocumentData) => DocumentData) =>
+  async ({ branchPath, docId, before, after, changedAt }: Change) => {
+    if (!sameProjection(project, before, after))
+      await applyChange(collection, project, branchPath, docId, after, changedAt);
+  };
+
+/** Trigger that mirrors writes of `${BRANCH_TRIGGER}/<collection>/{id}` that change the projection (collections without an audit trigger). */
 export const syncTrigger = (collection: string, project: (data: DocumentData) => DocumentData) =>
   onDocumentWritten(`${BRANCH_TRIGGER}/${collection}/{id}`, async (event) => {
     const after = event.data?.after.data();

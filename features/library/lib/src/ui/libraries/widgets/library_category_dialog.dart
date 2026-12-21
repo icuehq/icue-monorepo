@@ -5,15 +5,27 @@ import 'package:school_library/school_library.dart';
 import 'package:school_library/src/ui/catalogue/mock_books.dart';
 
 class LibraryCategoryDialog extends StatefulWidget {
-  const LibraryCategoryDialog({super.key, this.category, this.parentId});
+  const LibraryCategoryDialog({
+    super.key,
+    this.category,
+    this.parentId,
+    this.initialName,
+    this.libraryId,
+  });
 
   final LibraryCategory? category;
   final String? parentId;
+
+  /// Name and library a new category starts with (book import creates one a sheet names).
+  final String? initialName;
+  final String? libraryId;
 
   static Future<void> show(
     BuildContext context, {
     LibraryCategory? category,
     String? parentId,
+    String? initialName,
+    String? libraryId,
   }) => showDialog<void>(
     context: context,
     builder: (context) => Dialog(
@@ -24,7 +36,12 @@ class LibraryCategoryDialog extends StatefulWidget {
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: LibraryCategoryDialog(category: category, parentId: parentId),
+          child: LibraryCategoryDialog(
+            category: category,
+            parentId: parentId,
+            initialName: initialName,
+            libraryId: libraryId,
+          ),
         ),
       ),
     ),
@@ -36,7 +53,9 @@ class LibraryCategoryDialog extends StatefulWidget {
 
 class _LibraryCategoryDialogState extends State<LibraryCategoryDialog> {
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.category?.name);
+  late final _name = TextEditingController(
+    text: widget.category?.name ?? widget.initialName,
+  );
   late final _description = TextEditingController(
     text: widget.category?.description,
   );
@@ -44,7 +63,8 @@ class _LibraryCategoryDialogState extends State<LibraryCategoryDialog> {
   // A subcategory always belongs to its parent's library.
   late String? _libraryId =
       widget.category?.libraryId ??
-      context.read<LibraryProvider>().category(widget.parentId)?.libraryId;
+      context.read<LibraryProvider>().category(widget.parentId)?.libraryId ??
+      widget.libraryId;
   bool _busy = false;
   bool _submitted = false;
   String? _errorMessage;

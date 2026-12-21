@@ -59,7 +59,8 @@ export async function syncSession(db: Firestore, uid: string, token: TokenClaims
   const roleIds = numbers(token.roleIds);
   const personType = typeof token.personType === 'string' ? token.personType : null;
   const access = {
-    inventoryAccess: personType !== 'parent' && numbers(token.actionIds).includes(INVENTORY_ACTION_ID),
+    inventoryAccess:
+      personType !== 'parent' && numbers(token.actionIds).includes(INVENTORY_ACTION_ID),
     scope: typeof token.scope === 'string' ? token.scope : 'branch',
     roleIds,
     personType,

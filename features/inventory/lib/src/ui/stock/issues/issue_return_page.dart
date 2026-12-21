@@ -178,14 +178,12 @@ class _IssueReturnPageState extends State<IssueReturnPage> {
       ),
       bottomNavigationBar: Material(
         elevation: 8,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: IcueButton(
-              label: _busy ? 'Recording…' : 'Record return',
-              onPressed: _busy ? null : _save,
-              leadingIcon: Icons.assignment_return_rounded,
-            ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: IcueButton(
+            label: _busy ? 'Recording…' : 'Record return',
+            onPressed: _busy ? null : _save,
+            leadingIcon: Icons.assignment_return_rounded,
           ),
         ),
       ),

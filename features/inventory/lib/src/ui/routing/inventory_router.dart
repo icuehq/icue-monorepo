@@ -21,6 +21,9 @@ List<RouteBase> inventoryRoutes() => [
       return NoStoreAssignedGate(
         child: IcueModuleShell(
           title: 'Inventory',
+          subtitle: context.select<AuthProvider, String?>(
+            (auth) => auth.schoolName,
+          ),
           homePath: InventoryRoutes.inventory,
           // Store managers live in this module; there is no dashboard to go back to.
           exitPath: storeManager ? null : '/',

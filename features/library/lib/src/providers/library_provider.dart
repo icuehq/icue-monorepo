@@ -5,7 +5,9 @@ import 'package:icue_ui/icue_ui.dart' show IcueDatePreset;
 import 'package:injectable/injectable.dart';
 import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:routes/routes.dart';
+import 'package:school_library/src/import/book_import.dart';
 import 'package:school_library/src/models/library_fines.dart';
+import 'package:school_library/src/models/library_imports.dart';
 import 'package:school_library/src/models/library_incidents.dart';
 import 'package:school_library/src/models/library_insights.dart';
 import 'package:school_library/src/models/library_loans.dart';
@@ -195,10 +197,62 @@ class LibraryProvider extends LoadingProvider {
   /// The Library filter is pointless with a single library.
   bool get showLibraryFilter => libraries.length > 1;
 
-  /// Drops the cached ERP classes (sign-out or branch change).
+  /// Forgets everything loaded for the previous user or branch (sign-out or branch change), so no page shows
+  /// another branch's data; pages load again on open.
   void clearSession() {
     _people.clearCache();
+    _service.clearCache();
+    access = const ModuleAccess();
+    libraries = [];
+    categories = [];
+    policies = [];
     standards = [];
+    for (final pager in [
+      books,
+      members,
+      loans,
+      fines,
+      incidents,
+      reportLoans,
+    ]) {
+      pager
+        ..clear()
+        ..loading = true;
+    }
+    bookSearch = '';
+    bookCategoryId = null;
+    bookClassId = null;
+    bookLibraryId = null;
+    bookStatus = null;
+    memberKind = MemberKind.all;
+    memberLibraryId = null;
+    memberBlocked = null;
+    memberOnLoan = false;
+    memberSearch = '';
+    loanLibraryId = null;
+    loanClassId = null;
+    loanSection = null;
+    loanPeriod = null;
+    loanRange = null;
+    loanDue = null;
+    loanSearch = '';
+    dueNext = [];
+    dueNextError = null;
+    fineLibraryId = null;
+    fineStatus = null;
+    fineType = null;
+    fineSearch = '';
+    incidentLibraryId = null;
+    incidentStatus = null;
+    incidentType = null;
+    incidentSearch = '';
+    createdBarcodes = const [];
+    reportRows = [];
+    reportCapped = false;
+    _reportLoansQuery = null;
+    _titles.clear();
+    errorMessage = null;
+    isLoading = true; // as on first open: skeletons until loadMasters, not another branch's lists
     notifyListeners();
   }
 
@@ -391,6 +445,15 @@ class LibraryProvider extends LoadingProvider {
     return pager;
   }
 
+  /// Every title matching the catalogue's current search and filters, for a download.
+  Future<List<LibraryBook>> exportBooks() => _service.allBooks(
+    search: bookSearch,
+    libraryId: bookLibraryId,
+    categoryIds: categoryScope(bookCategoryId),
+    classId: bookClassId,
+    status: bookStatus,
+  );
+
   /// Loads the first page of fines and their totals for the current filters.
   Future<void> loadFines() => _loadSearchable(
     fines,
@@ -489,10 +552,10 @@ class LibraryProvider extends LoadingProvider {
     createdBarcodes = const [];
     final id = await _writes.saveBook(data);
     if (copies != null) {
-      createdBarcodes = await _service.createBook({
+      createdBarcodes = await _writes.addCopies({
         'catalogueId': id,
         ...copies,
-      }, requestId: copiesRequestId);
+      }, copiesRequestId!);
     }
   }, reload: loadBooks);
 
@@ -502,43 +565,122 @@ class LibraryProvider extends LoadingProvider {
     Map<String, Object?> copies, {
     required String requestId,
   }) => _write(() async {
-    createdBarcodes = await _service.createBook({
+    createdBarcodes = await _writes.addCopies({
       'catalogueId': catalogueId,
       ...copies,
-    }, requestId: requestId);
+    }, requestId);
   }, reload: loadBooks);
 
-  /// Imports one book of a checked sheet: the title (an existing one with the same details gets the
-  /// copies instead), then its copies in [copyBatches]. [requestId] names a new title and prefixes
-  /// each batch's request ID, so importing the same book again after a failure adds no duplicate.
-  /// The books list reloads with [loadBooks] afterwards.
+  /// The caller's bulk imports whose browser closed before they were finished ([loadUnfinishedImports]).
+  List<LibraryImport> unfinishedImports = const [];
+
+  Future<void> loadUnfinishedImports() async {
+    try {
+      unfinishedImports = await _service.unfinishedImports();
+    } on Object catch (error) {
+      errorMessage = callableErrorMessage(error);
+    }
+    notifyListeners();
+  }
+
+  /// Starts a bulk import into [libraryId]; [importBook] then tags every write with its ID.
+  Future<String> startImport({
+    required String fileName,
+    required String libraryId,
+  }) => _writes.startImport(fileName: fileName, libraryId: libraryId);
+
+  /// [batchesPerBook] with system barcodes reserved for every copy that has none, taken from the
+  /// counter in one go so the books' parallel writes never contend on it.
+  Future<List<List<Map<String, Object?>>>> reserveImportBarcodes(
+    List<List<Map<String, Object?>>> batchesPerBook,
+  ) async {
+    final count = awaitingBarcodes(batchesPerBook);
+    if (count == 0) return batchesPerBook;
+    final first = await _writes.reserveBarcodes(count);
+    return withReservedBarcodes(batchesPerBook, [
+      for (var index = 0; index < count; index++) systemBarcode(first + index),
+    ]);
+  }
+
+  /// Counts import [importId] once (titles, copies, Overview, search, audit); null with
+  /// [errorMessage] set when it failed, so the page can offer to finish it again.
+  Future<({int titlesCreated, int copiesAdded})?> finishImport(
+    String importId,
+  ) async {
+    try {
+      final totals = await _service.finishImport(importId);
+      unfinishedImports = [
+        for (final record in unfinishedImports)
+          if (record.id != importId) record,
+      ];
+      notifyListeners();
+      return totals;
+    } on Object catch (error) {
+      errorMessage = callableErrorMessage(error);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// Imports one book of a checked sheet into import [importId]: the title (an existing one with the
+  /// same details gets the copies instead), then its copies in [copyBatches]. [requestId] names a new
+  /// title and prefixes each batch's request ID, so importing the same book again after a failure adds
+  /// no duplicate. Every write carries [importId]; nothing is counted until [finishImport].
   Future<BookImportResult> importBook(
+    String importId,
     Map<String, Object?> book,
     List<Map<String, Object?>> copyBatches,
-    String requestId,
-  ) async {
+    String requestId, {
+    String? catalogueId,
+  }) async {
     var created = false;
     var added = 0;
-    try {
-      var id = await _writes.findTitleId(book);
-      if (id == null) {
-        id = await _writes.saveBook({'id': requestId, ...book});
-        created = true;
+    // A timed-out write may still have landed; every step is keyed by [requestId], so trying the
+    // whole book again finds what was written instead of writing it twice.
+    for (var attempt = 1; ; attempt++) {
+      try {
+        // The file check already looked the title up, so a first try skips that read; a retry looks
+        // again, since its first try may have created the title.
+        var id = attempt == 1 ? catalogueId : await _writes.findTitleId(book);
+        if (id == null) {
+          try {
+            id = await _writes.saveBook({
+              'id': requestId,
+              ...book,
+              'importId': importId,
+            });
+            created = true;
+          } on FirebaseException catch (error) {
+            // Added by someone else since the file check: the copies go to that title.
+            if (error.code != 'already-exists') rethrow;
+            id = await _writes.findTitleId(book);
+            if (id == null) rethrow;
+          }
+        }
+        added = 0;
+        for (var index = 0; index < copyBatches.length; index++) {
+          await _writes.addCopies({
+            'catalogueId': id,
+            ...copyBatches[index],
+            'importId': importId,
+          }, '$requestId-$index');
+          added += copyBatches[index]['quantity']! as int;
+        }
+        return BookImportResult(created: created, copiesAdded: added);
+      } on TimeoutException catch (error) {
+        if (attempt < 3) continue;
+        return BookImportResult(
+          created: created,
+          copiesAdded: added,
+          error: callableErrorMessage(error),
+        );
+      } on Object catch (error) {
+        return BookImportResult(
+          created: created,
+          copiesAdded: added,
+          error: callableErrorMessage(error),
+        );
       }
-      for (var index = 0; index < copyBatches.length; index++) {
-        await _service.createBook({
-          'catalogueId': id,
-          ...copyBatches[index],
-        }, requestId: '$requestId-$index');
-        added += copyBatches[index]['quantity']! as int;
-      }
-      return BookImportResult(created: created, copiesAdded: added);
-    } on Object catch (error) {
-      return BookImportResult(
-        created: created,
-        copiesAdded: added,
-        error: callableErrorMessage(error),
-      );
     }
   }
 
@@ -547,6 +689,17 @@ class LibraryProvider extends LoadingProvider {
 
   Future<bool> setBookActive(String id, {required bool active}) => _write(
     () => _writes.setBookActive(id, active: active),
+    reload: loadBooks,
+  );
+
+  /// Deletes a title added by mistake, with its copies, or only its copies in [libraryId];
+  /// refused (see [errorMessage]) once they were borrowed.
+  Future<bool> deleteBook(String id, {String? libraryId}) => _write(
+    () => _service.deleteBook(
+      id,
+      libraryId: libraryId,
+      requestId: newRequestId(),
+    ),
     reload: loadBooks,
   );
 
@@ -751,15 +904,20 @@ class LibraryProvider extends LoadingProvider {
     if (need.isNotEmpty) _titles.addAll(await _service.titlesByIds(need));
   }
 
+  /// The input the last failed write was about (`fieldFail`), e.g. `title` or `barcode-2`; null when it was none.
+  String? errorField;
+
   Future<bool> _write(
     Future<void> Function() call, {
     Future<void> Function()? reload,
   }) async {
     errorMessage = null;
+    errorField = null;
     try {
       await call();
     } catch (error) {
       errorMessage = callableErrorMessage(error);
+      errorField = fieldOfError(error);
       notifyListeners();
       return false;
     }

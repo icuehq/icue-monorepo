@@ -39,8 +39,6 @@ class _LibraryOverviewPageState extends State<LibraryOverviewPage> {
 
   Future<void> _load() async {
     final libraryProvider = context.read<LibraryProvider>();
-    if (libraryProvider.libraries.isEmpty) await libraryProvider.loadMasters();
-    if (!mounted) return;
     final library = libraryProvider.libraries
         .where((schoolLibrary) => schoolLibrary.id == _libraryId)
         .firstOrNull;
@@ -51,7 +49,12 @@ class _LibraryOverviewPageState extends State<LibraryOverviewPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+      // Only the Library filter needs these, so the figures do not wait for them.
+      final libraryProvider = context.read<LibraryProvider>();
+      if (libraryProvider.libraries.isEmpty) libraryProvider.loadMasters();
+    });
   }
 
   @override
@@ -99,7 +102,12 @@ class _LibraryOverviewPageState extends State<LibraryOverviewPage> {
       body: StreamBuilder<Map<String, num?>>(
         stream: _stats,
         builder: (context, snapshot) {
-          final stats = snapshot.data ?? const <String, num?>{};
+          // Also waiting right after the filter changes, when `data` is still the previous library's.
+          final loading =
+              snapshot.connectionState == ConnectionState.none ||
+              snapshot.connectionState == ConnectionState.waiting;
+          final stats = loading ? null : snapshot.data;
+          final failed = !loading && snapshot.hasError;
           final error = snapshot.error ?? libraryProvider.dueNextError;
           final attention = OverviewAttentionCard(
             stats: stats,
@@ -133,20 +141,24 @@ class _LibraryOverviewPageState extends State<LibraryOverviewPage> {
                   ),
                 ),
               const SizedBox(height: 20),
-              OverviewKpiGrid(stats: stats),
-              const SizedBox(height: 16),
+              // After a failure the error above stands alone: zeros would read as real figures.
+              if (!failed) ...[
+                OverviewKpiGrid(stats: stats),
+                const SizedBox(height: 16),
+              ],
               if (wide)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(flex: 3, child: dueNext),
-                    const SizedBox(width: 16),
-                    Expanded(flex: 2, child: attention),
+                    if (!failed) ...[
+                      const SizedBox(width: 16),
+                      Expanded(flex: 2, child: attention),
+                    ],
                   ],
                 )
               else ...[
-                attention,
-                const SizedBox(height: 16),
+                if (!failed) ...[attention, const SizedBox(height: 16)],
                 dueNext,
               ],
             ],

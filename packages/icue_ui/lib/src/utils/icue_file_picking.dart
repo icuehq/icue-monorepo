@@ -26,23 +26,21 @@ Future<IcuePickedFile?> pickFile(
 }) async {
   final choice = await showModalBottomSheet<String>(
     context: context,
-    builder: (sheetContext) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    builder: (sheetContext) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          leading: Icon(allowDocuments ? Icons.folder : Icons.photo),
+          title: Text(allowDocuments ? 'Choose file' : 'Gallery'),
+          onTap: () => Navigator.pop(sheetContext, 'gallery'),
+        ),
+        if (!kIsWeb)
           ListTile(
-            leading: Icon(allowDocuments ? Icons.folder : Icons.photo),
-            title: Text(allowDocuments ? 'Choose file' : 'Gallery'),
-            onTap: () => Navigator.pop(sheetContext, 'gallery'),
+            leading: const Icon(Icons.camera_alt),
+            title: const Text('Camera'),
+            onTap: () => Navigator.pop(sheetContext, 'camera'),
           ),
-          if (!kIsWeb)
-            ListTile(
-              leading: const Icon(Icons.camera_alt),
-              title: const Text('Camera'),
-              onTap: () => Navigator.pop(sheetContext, 'camera'),
-            ),
-        ],
-      ),
+      ],
     ),
   );
   if (choice == null) return null;

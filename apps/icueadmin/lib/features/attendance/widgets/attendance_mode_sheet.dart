@@ -33,98 +33,95 @@ class AttendanceModeSheet extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(10),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.how_to_reg_rounded,
+                  color: theme.colorScheme.primary,
+                  size: 24,
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    Icons.how_to_reg_rounded,
-                    color: theme.colorScheme.primary,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Select Attendance Mode',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Select Attendance Mode',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Choose how you want to record attendance',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey.shade600,
-                        ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Choose how you want to record attendance',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade600,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            if (settings?.allowsManual ?? true) ...[
-              _buildOptionCard(
-                context: context,
-                icon: Icons.swipe_rounded,
-                iconColor: theme.colorScheme.primary,
-                title: 'Manual Swiping',
-                subtitle:
-                    'Mark student-by-student with interactive card swipes',
-                option: AttendanceModeOption.manual,
               ),
-              const SizedBox(height: 12),
             ],
+          ),
+          const SizedBox(height: 20),
+          if (settings?.allowsManual ?? true) ...[
             _buildOptionCard(
               context: context,
-              icon: Icons.videocam_rounded,
-              iconColor: const Color(0xFF6366F1),
-              title: 'Live Camera Scan',
-              subtitle: 'Automated video sweep across classroom for real-time face matching',
-              option: AttendanceModeOption.sdkLive,
-              isBadge: true,
-              badgeText: 'AUTOMATED',
+              icon: Icons.swipe_rounded,
+              iconColor: theme.colorScheme.primary,
+              title: 'Manual Swiping',
+              subtitle: 'Mark student-by-student with interactive card swipes',
+              option: AttendanceModeOption.manual,
             ),
             const SizedBox(height: 12),
-            _buildOptionCard(
-              context: context,
-              icon: Icons.groups_rounded,
-              iconColor: const Color(0xFF0EA5E9),
-              title: 'Multi-Photo Group Scan',
-              subtitle:
-                  'Capture small group snapshot photos to identify clusters',
-              option: AttendanceModeOption.sdkPhoto,
-              isBadge: true,
-              badgeText: 'GROUP SCAN',
-            ),
           ],
-        ),
+          _buildOptionCard(
+            context: context,
+            icon: Icons.videocam_rounded,
+            iconColor: const Color(0xFF6366F1),
+            title: 'Live Camera Scan',
+            subtitle: 'Automated video sweep across classroom for real-time face matching',
+            option: AttendanceModeOption.sdkLive,
+            isBadge: true,
+            badgeText: 'AUTOMATED',
+          ),
+          const SizedBox(height: 12),
+          _buildOptionCard(
+            context: context,
+            icon: Icons.groups_rounded,
+            iconColor: const Color(0xFF0EA5E9),
+            title: 'Multi-Photo Group Scan',
+            subtitle:
+                'Capture small group snapshot photos to identify clusters',
+            option: AttendanceModeOption.sdkPhoto,
+            isBadge: true,
+            badgeText: 'GROUP SCAN',
+          ),
+        ],
       ),
     );
   }

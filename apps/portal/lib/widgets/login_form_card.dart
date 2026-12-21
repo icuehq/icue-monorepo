@@ -58,7 +58,7 @@ class LoginFormCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        'BRANCH ADMIN',
+                        'ICUE PORTAL',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
@@ -169,7 +169,7 @@ class LoginFormCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Only authorized branch administrators can sign in. If you need help or forgot your password, please contact your school administrator.',
+                          'If you need help or forgot your password, please contact your school administrator.',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: scheme.onSurface.withValues(alpha: 0.65),

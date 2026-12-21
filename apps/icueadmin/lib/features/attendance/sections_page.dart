@@ -87,15 +87,13 @@ class _SectionsPageState extends State<SectionsPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       appBar: AppBar(title: Text('${widget.standard.standard} Sections')),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: IcueButton(
-            label: 'Start Attendance',
-            onPressed: _selectedSection == null || _isChecking
-                ? null
-                : _handleStartAttendance,
-          ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(16),
+        child: IcueButton(
+          label: 'Start Attendance',
+          onPressed: _selectedSection == null || _isChecking
+              ? null
+              : _handleStartAttendance,
         ),
       ),
       body: _isChecking
