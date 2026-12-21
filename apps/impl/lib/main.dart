@@ -164,9 +164,11 @@ class _ParentAppState extends State<ParentApp> {
           locale: locale,
           localizationsDelegates: ParentLocalizations.localizationsDelegates,
           supportedLocales: ParentLocalizations.supportedLocales,
-          builder: (context, child) => IcueConnectivityBanner(
-            service: widget.connectivity,
-            child: child ?? const SizedBox.shrink(),
+          builder: (context, child) => IcueAppSafeArea(
+            child: IcueConnectivityBanner(
+              service: widget.connectivity,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),

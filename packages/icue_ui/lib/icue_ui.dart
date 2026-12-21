@@ -19,6 +19,7 @@ export 'src/utils/icue_date_time_formatting.dart';
 export 'src/utils/icue_file_picking.dart';
 export 'src/utils/icue_number_formatting.dart';
 export 'src/utils/icue_text_utils.dart';
+export 'src/widgets/icue_app_safe_area.dart';
 export 'src/widgets/icue_button.dart';
 export 'src/widgets/icue_coming_soon_page.dart';
 export 'src/widgets/icue_connectivity_banner.dart';

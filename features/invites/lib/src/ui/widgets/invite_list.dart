@@ -1,6 +1,7 @@
 import 'package:icue_ui/icue_ui.dart';
 import 'package:invites/src/models/invite.dart';
 import 'package:invites/src/providers/invites_provider.dart';
+import 'package:invites/src/ui/widgets/preview_pass_button.dart';
 import 'package:invites/src/ui/widgets/share_pass_button.dart';
 import 'package:invites/src/ui/widgets/visitor_pass.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,8 +132,10 @@ class _InviteCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (invitee.isActive && invitee.passcode.isNotEmpty)
+                    if (invitee.isActive && invitee.passcode.isNotEmpty) ...[
+                      PreviewPassButton(invite: invite, invitee: invitee),
                       SharePassButton(invite: invite, invitee: invitee),
+                    ],
                   ],
                 ),
               ),

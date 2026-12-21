@@ -285,30 +285,28 @@ class _IssueBooksPageState extends State<IssueBooksPage> {
             ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: isWide ? 24 : 16,
-            vertical: 16,
-          ),
-          child: isWide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 5, child: _buildBorrowerCard(context)),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 7, child: _buildBooksCard(person)),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildBorrowerCard(context),
-                    const SizedBox(height: 16),
-                    _buildBooksCard(person),
-                  ],
-                ),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: isWide ? 24 : 16,
+          vertical: 16,
         ),
+        child: isWide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 5, child: _buildBorrowerCard(context)),
+                  const SizedBox(width: 24),
+                  Expanded(flex: 7, child: _buildBooksCard(person)),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildBorrowerCard(context),
+                  const SizedBox(height: 16),
+                  _buildBooksCard(person),
+                ],
+              ),
       ),
     );
   }

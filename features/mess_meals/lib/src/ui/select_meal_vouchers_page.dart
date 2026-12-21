@@ -74,20 +74,18 @@ class _SelectMealVouchersPageState extends State<SelectMealVouchersPage> {
           label: context.watch<ParentAuthProvider>().selectedStudent?.name,
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: IcueButton(
-          label: hasSelection
-              ? l10n.continueLabel
-              : l10n.selectVouchersToContinue,
-          isFullWidth: true,
-          size: IcueButtonSize.large,
-          onPressed: hasSelection
-              ? () => context.push(
-                  MessMealsRoutes.summaryPath,
-                  extra: MealSelection(_dates),
-                )
-              : null,
-        ),
+      bottomNavigationBar: IcueButton(
+        label: hasSelection
+            ? l10n.continueLabel
+            : l10n.selectVouchersToContinue,
+        isFullWidth: true,
+        size: IcueButtonSize.large,
+        onPressed: hasSelection
+            ? () => context.push(
+                MessMealsRoutes.summaryPath,
+                extra: MealSelection(_dates),
+              )
+            : null,
       ),
       body: IcueSheetBody(
         child: Column(

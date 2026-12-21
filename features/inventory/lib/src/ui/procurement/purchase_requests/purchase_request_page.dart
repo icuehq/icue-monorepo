@@ -111,53 +111,51 @@ class _PurchaseRequestPageState extends State<PurchaseRequestPage> {
 
     return Material(
       elevation: 8,
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: isWide ? 24 : 16,
-            vertical: 12,
-          ),
-          child: isTabletOrWider
-              ? Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    closeButton,
-                    if (request.isEditable) ...[
-                      const SizedBox(width: 12),
-                      editButton,
-                    ],
-                    const SizedBox(width: 12),
-                    receiveButton,
-                  ],
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        if (request.isEditable) ...[
-                          Expanded(child: editButton),
-                          const SizedBox(width: 10),
-                        ] else ...[
-                          Expanded(child: closeButton),
-                          const SizedBox(width: 10),
-                        ],
-                        Expanded(child: receiveButton),
-                      ],
-                    ),
-                    if (request.isEditable) ...[
-                      const SizedBox(height: 8),
-                      IcueButton(
-                        label: 'Close request',
-                        onPressed: _busy ? null : _close,
-                        variant: IcueButtonVariant.outline,
-                        leadingIcon: Icons.block_rounded,
-                        isFullWidth: true,
-                      ),
-                    ],
-                  ],
-                ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: isWide ? 24 : 16,
+          vertical: 12,
         ),
+        child: isTabletOrWider
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  closeButton,
+                  if (request.isEditable) ...[
+                    const SizedBox(width: 12),
+                    editButton,
+                  ],
+                  const SizedBox(width: 12),
+                  receiveButton,
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      if (request.isEditable) ...[
+                        Expanded(child: editButton),
+                        const SizedBox(width: 10),
+                      ] else ...[
+                        Expanded(child: closeButton),
+                        const SizedBox(width: 10),
+                      ],
+                      Expanded(child: receiveButton),
+                    ],
+                  ),
+                  if (request.isEditable) ...[
+                    const SizedBox(height: 8),
+                    IcueButton(
+                      label: 'Close request',
+                      onPressed: _busy ? null : _close,
+                      variant: IcueButtonVariant.outline,
+                      leadingIcon: Icons.block_rounded,
+                      isFullWidth: true,
+                    ),
+                  ],
+                ],
+              ),
       ),
     );
   }

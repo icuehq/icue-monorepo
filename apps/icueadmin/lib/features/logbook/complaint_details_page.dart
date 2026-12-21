@@ -75,20 +75,18 @@ class _ComplaintDetailsPageState extends State<ComplaintDetailsPage> {
 
     return Scaffold(
       appBar: AppBar(title: Text('Complaint #${_complaint.complaintNo}')),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: IcueButton(
-            label: 'Update Status / Log Action',
-            onPressed: () {
-              UpdateComplaintModal.show(
-                context,
-                complaint: _complaint,
-                onSubmit: _handleUpdate,
-              );
-            },
-            leadingIcon: Icons.edit_note_rounded,
-          ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(16),
+        child: IcueButton(
+          label: 'Update Status / Log Action',
+          onPressed: () {
+            UpdateComplaintModal.show(
+              context,
+              complaint: _complaint,
+              onSubmit: _handleUpdate,
+            );
+          },
+          leadingIcon: Icons.edit_note_rounded,
         ),
       ),
       body: ListView(

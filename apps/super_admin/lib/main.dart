@@ -110,6 +110,7 @@ class _SuperAdminAppState extends State<SuperAdminApp> {
           isProd: ApiEnvironment.fromEnvironment().isProd,
         ),
         routerConfig: _router,
+        builder: (context, child) => IcueAppSafeArea(child: child!),
       ),
     );
   }

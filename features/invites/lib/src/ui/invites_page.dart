@@ -47,27 +47,24 @@ class _InvitesPageState extends State<InvitesPage>
         ],
       ),
     ),
-    body: SafeArea(
-      top: false,
-      child: TabBarView(
-        controller: _tabs,
-        children: [
-          const InviteList(),
-          NewInviteForm(
-            onSent: () {
-              final refreshed =
-                  context.read<InvitesProvider>().errorMessage == null;
-              IcueToast.success(
-                context,
-                refreshed
-                    ? 'Invite sent.'
-                    : 'Invite sent. Pull down to refresh the list.',
-              );
-              _tabs.animateTo(0);
-            },
-          ),
-        ],
-      ),
+    body: TabBarView(
+      controller: _tabs,
+      children: [
+        const InviteList(),
+        NewInviteForm(
+          onSent: () {
+            final refreshed =
+                context.read<InvitesProvider>().errorMessage == null;
+            IcueToast.success(
+              context,
+              refreshed
+                  ? 'Invite sent.'
+                  : 'Invite sent. Pull down to refresh the list.',
+            );
+            _tabs.animateTo(0);
+          },
+        ),
+      ],
     ),
   );
 }

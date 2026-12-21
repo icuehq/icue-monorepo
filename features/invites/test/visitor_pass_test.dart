@@ -34,12 +34,20 @@ void main() {
         );
       }
       await loader.load();
+      final icons = File(
+        '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/'
+        'material_fonts/MaterialIcons-Regular.otf',
+      );
+      await (FontLoader('MaterialIcons')..addFont(
+            Future.value(ByteData.sublistView(icons.readAsBytesSync())),
+          ))
+          .load();
     }
     final bytes = await visitorPassPng(
       invite: invite,
       invitee: invitee,
-      school: 'Greenfield Public School',
-      color: const Color(0xFF13967E),
+      school: 'Phoenix Greens International School',
+      color: const Color(0xFF570987),
     );
     expect(bytes.sublist(1, 4), 'PNG'.codeUnits);
     if (preview != null) File(preview).writeAsBytesSync(bytes);

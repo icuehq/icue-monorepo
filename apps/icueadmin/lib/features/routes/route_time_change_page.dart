@@ -120,18 +120,16 @@ class _RouteTimeChangePageState extends State<RouteTimeChangePage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Route Time Change')),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: IcueButton(
-            label: _selectedRouteIds.isEmpty
-                ? 'Select routes to update time'
-                : 'Update Time for ${_selectedRouteIds.length} routes',
-            onPressed: provider.isLoading || _selectedRouteIds.isEmpty
-                ? null
-                : () => _onPickTimeAndSubmit(filteredRoutes),
-            leadingIcon: Icons.schedule_rounded,
-          ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: IcueButton(
+          label: _selectedRouteIds.isEmpty
+              ? 'Select routes to update time'
+              : 'Update Time for ${_selectedRouteIds.length} routes',
+          onPressed: provider.isLoading || _selectedRouteIds.isEmpty
+              ? null
+              : () => _onPickTimeAndSubmit(filteredRoutes),
+          leadingIcon: Icons.schedule_rounded,
         ),
       ),
       body: Column(

@@ -198,139 +198,137 @@ class _AppDateFilterModalState extends State<IcueDateFilterModal> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 16),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Filter by Period',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SegmentedButton<IcueFilterMode>(
+            segments: IcueFilterMode.values.map((mode) {
+              return ButtonSegment<IcueFilterMode>(
+                value: mode,
+                label: Text(mode.label, style: const TextStyle(fontSize: 12)),
+              );
+            }).toList(),
+            selected: {_selectedMode},
+            onSelectionChanged: (newSelection) {
+              setState(() => _selectedMode = newSelection.first);
+            },
+          ),
+          const SizedBox(height: 20),
+          if (_selectedMode == IcueFilterMode.byDate) ...[
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: Colors.grey.shade300),
+              ),
+              leading: const Icon(Icons.calendar_today_rounded),
+              title: const Text('Selected Date'),
+              subtitle: Text(
+                _selectedDate != null
+                    ? _selectedDate!.toNumericDate()
+                    : 'Choose date',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              trailing: const Icon(Icons.edit_calendar_rounded),
+              onTap: _pickSingleDate,
+            ),
+          ] else if (_selectedMode == IcueFilterMode.byMonth) ...[
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Filter by Period',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _selectedMonth,
+                    decoration: const InputDecoration(
+                      labelText: 'Month',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                    items: _months.map((m) {
+                      return DropdownMenuItem(value: m, child: Text(m));
+                    }).toList(),
+                    onChanged: (val) => setState(() => _selectedMonth = val),
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _selectedYear,
+                    decoration: const InputDecoration(
+                      labelText: 'Year',
+                      border: OutlineInputBorder(),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                    items: _years.map((y) {
+                      return DropdownMenuItem(value: y, child: Text(y));
+                    }).toList(),
+                    onChanged: (val) => setState(() => _selectedYear = val),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            SegmentedButton<IcueFilterMode>(
-              segments: IcueFilterMode.values.map((mode) {
-                return ButtonSegment<IcueFilterMode>(
-                  value: mode,
-                  label: Text(mode.label, style: const TextStyle(fontSize: 12)),
-                );
-              }).toList(),
-              selected: {_selectedMode},
-              onSelectionChanged: (newSelection) {
-                setState(() => _selectedMode = newSelection.first);
-              },
-            ),
-            const SizedBox(height: 20),
-            if (_selectedMode == IcueFilterMode.byDate) ...[
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: Colors.grey.shade300),
-                ),
-                leading: const Icon(Icons.calendar_today_rounded),
-                title: const Text('Selected Date'),
-                subtitle: Text(
-                  _selectedDate != null
-                      ? _selectedDate!.toNumericDate()
-                      : 'Choose date',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                trailing: const Icon(Icons.edit_calendar_rounded),
-                onTap: _pickSingleDate,
+          ] else if (_selectedMode == IcueFilterMode.byRange) ...[
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: Colors.grey.shade300),
               ),
-            ] else if (_selectedMode == IcueFilterMode.byMonth) ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _selectedMonth,
-                      decoration: const InputDecoration(
-                        labelText: 'Month',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      items: _months.map((m) {
-                        return DropdownMenuItem(value: m, child: Text(m));
-                      }).toList(),
-                      onChanged: (val) => setState(() => _selectedMonth = val),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _selectedYear,
-                      decoration: const InputDecoration(
-                        labelText: 'Year',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      items: _years.map((y) {
-                        return DropdownMenuItem(value: y, child: Text(y));
-                      }).toList(),
-                      onChanged: (val) => setState(() => _selectedYear = val),
-                    ),
-                  ),
-                ],
+              leading: const Icon(Icons.date_range_rounded),
+              title: const Text('Date Range'),
+              subtitle: Text(
+                _selectedRange != null
+                    ? '${_selectedRange!.start.toNumericDate()} - ${_selectedRange!.end.toNumericDate()}'
+                    : 'Tap to select range',
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-            ] else if (_selectedMode == IcueFilterMode.byRange) ...[
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: Colors.grey.shade300),
-                ),
-                leading: const Icon(Icons.date_range_rounded),
-                title: const Text('Date Range'),
-                subtitle: Text(
-                  _selectedRange != null
-                      ? '${_selectedRange!.start.toNumericDate()} - ${_selectedRange!.end.toNumericDate()}'
-                      : 'Tap to select range',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                trailing: const Icon(Icons.edit_calendar_rounded),
-                onTap: _pickDateRange,
-              ),
-            ],
-            const SizedBox(height: 24),
-            IcueButton(
-              label: 'Apply Filter',
-              onPressed:
-                  (_selectedMode == IcueFilterMode.byRange &&
-                      _selectedRange == null)
-                  ? null
-                  : _applyFilter,
+              trailing: const Icon(Icons.edit_calendar_rounded),
+              onTap: _pickDateRange,
             ),
           ],
-        ),
+          const SizedBox(height: 24),
+          IcueButton(
+            label: 'Apply Filter',
+            onPressed:
+                (_selectedMode == IcueFilterMode.byRange &&
+                    _selectedRange == null)
+                ? null
+                : _applyFilter,
+          ),
+        ],
       ),
     );
   }

@@ -177,14 +177,12 @@ class _AttendanceConfirmationPageState extends State<AttendanceConfirmationPage>
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: IcueButton(
-            label: 'Submit Attendance',
-            onPressed: attendanceProvider.isLoading ? null : _handleSubmit,
-            leadingIcon: Icons.send_rounded,
-          ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(16),
+        child: IcueButton(
+          label: 'Submit Attendance',
+          onPressed: attendanceProvider.isLoading ? null : _handleSubmit,
+          leadingIcon: Icons.send_rounded,
         ),
       ),
       body: Column(

@@ -67,20 +67,18 @@ class _DriverDocsPageState extends State<DriverDocsPage> {
     if (docType != 'Profile') {
       final side = await showModalBottomSheet<String>(
         context: context,
-        builder: (ctx) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: const Text('Front side'),
-                onTap: () => Navigator.pop(ctx, 'FrontPhoto'),
-              ),
-              ListTile(
-                title: const Text('Back side'),
-                onTap: () => Navigator.pop(ctx, 'BackPhoto'),
-              ),
-            ],
-          ),
+        builder: (ctx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('Front side'),
+              onTap: () => Navigator.pop(ctx, 'FrontPhoto'),
+            ),
+            ListTile(
+              title: const Text('Back side'),
+              onTap: () => Navigator.pop(ctx, 'BackPhoto'),
+            ),
+          ],
         ),
       );
       if (side == null) return;

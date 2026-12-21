@@ -121,42 +121,40 @@ class _CleaningLogPageState extends State<CleaningLogPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Vehicle Cleaning Log')),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              if (_currentStep > 0)
-                Expanded(
-                  child: IcueButton(
-                    label: 'Back to Vehicles',
-                    onPressed: () => setState(() => _currentStep = 0),
-                    variant: IcueButtonVariant.outline,
-                  ),
-                ),
-              if (_currentStep > 0) const SizedBox(width: 12),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            if (_currentStep > 0)
               Expanded(
                 child: IcueButton(
-                  label: _currentStep == 0
-                      ? 'Next: Cleaning Checklist (${_selectedVehicleIds.length})'
-                      : 'Submit Inspection',
-                  onPressed: _currentStep == 0
-                      ? () {
-                          if (_selectedVehicleIds.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Select at least one vehicle'),
-                              ),
-                            );
-                            return;
-                          }
-                          setState(() => _currentStep = 1);
-                        }
-                      : () => _submitCleaning(allVehicles),
+                  label: 'Back to Vehicles',
+                  onPressed: () => setState(() => _currentStep = 0),
+                  variant: IcueButtonVariant.outline,
                 ),
               ),
-            ],
-          ),
+            if (_currentStep > 0) const SizedBox(width: 12),
+            Expanded(
+              child: IcueButton(
+                label: _currentStep == 0
+                    ? 'Next: Cleaning Checklist (${_selectedVehicleIds.length})'
+                    : 'Submit Inspection',
+                onPressed: _currentStep == 0
+                    ? () {
+                        if (_selectedVehicleIds.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Select at least one vehicle'),
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() => _currentStep = 1);
+                      }
+                    : () => _submitCleaning(allVehicles),
+              ),
+            ),
+          ],
         ),
       ),
       body: _currentStep == 0

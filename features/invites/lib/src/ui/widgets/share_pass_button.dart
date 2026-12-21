@@ -42,6 +42,48 @@ Future<bool> _sendOnWhatsApp(String mobile, Uint8List png, String text) async {
   return true;
 }
 
+/// The pass image, in the school's name and the app's colour.
+Future<Uint8List> passImage(
+  BuildContext context,
+  Invite invite,
+  Invitee invitee,
+) => visitorPassPng(
+  invite: invite,
+  invitee: invitee,
+  school: context.read<AuthProvider>().schoolName ?? '',
+  color: Theme.of(context).colorScheme.primary,
+);
+
+/// Shares one guest's visitor pass. [context] is the button's: iPad anchors the
+/// share sheet to it.
+Future<void> sharePass(
+  BuildContext context,
+  Invite invite,
+  Invitee invitee,
+) async {
+  final box = context.findRenderObject()! as RenderBox;
+  final origin = box.localToGlobal(Offset.zero) & box.size;
+  final school = context.read<AuthProvider>().schoolName ?? '';
+  try {
+    final png = await passImage(context, invite, invitee);
+    final message = visitorPassMessage(invite, invitee, school);
+    if (await _sendOnWhatsApp(invitee.mobile, png, message)) return;
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(png, mimeType: 'image/png')],
+        fileNameOverrides: const ['visitor-pass.png'],
+        text: message,
+        sharePositionOrigin: origin,
+      ),
+    );
+  } catch (e, stack) {
+    reportError(e, stack, 'sharePass');
+    if (context.mounted) {
+      IcueToast.error(context, 'Could not share the visitor pass.');
+    }
+  }
+}
+
 /// Shares one guest's visitor pass, with a QR code of their passcode.
 class SharePassButton extends StatelessWidget {
   const SharePassButton({
@@ -53,41 +95,10 @@ class SharePassButton extends StatelessWidget {
   final Invite invite;
   final Invitee invitee;
 
-  Future<void> _share(BuildContext context) async {
-    // iPad anchors the share sheet to the button.
-    final box = context.findRenderObject()! as RenderBox;
-    final origin = box.localToGlobal(Offset.zero) & box.size;
-    final school = context.read<AuthProvider>().schoolName ?? '';
-    final color = Theme.of(context).colorScheme.primary;
-    try {
-      final png = await visitorPassPng(
-        invite: invite,
-        invitee: invitee,
-        school: school,
-        color: color,
-      );
-      final message = visitorPassMessage(invite, invitee, school);
-      if (await _sendOnWhatsApp(invitee.mobile, png, message)) return;
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile.fromData(png, mimeType: 'image/png')],
-          fileNameOverrides: const ['visitor-pass.png'],
-          text: message,
-          sharePositionOrigin: origin,
-        ),
-      );
-    } catch (e, stack) {
-      reportError(e, stack, 'SharePassButton.share');
-      if (context.mounted) {
-        IcueToast.error(context, 'Could not share the visitor pass.');
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) => IconButton(
     icon: const Icon(Icons.share_rounded),
     tooltip: 'Share visitor pass',
-    onPressed: () => _share(context),
+    onPressed: () => sharePass(context, invite, invitee),
   );
 }

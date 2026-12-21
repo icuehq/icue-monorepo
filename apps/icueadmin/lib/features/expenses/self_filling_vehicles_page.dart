@@ -127,13 +127,11 @@ class _SelfFillingVehiclesPageState extends State<SelfFillingVehiclesPage> {
         ),
         bottomNavigationBar: filled.isEmpty
             ? null
-            : SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: IcueButton(
-                    label: 'End Filling',
-                    onPressed: _confirmEndFilling,
-                  ),
+            : Padding(
+                padding: const EdgeInsets.all(12),
+                child: IcueButton(
+                  label: 'End Filling',
+                  onPressed: _confirmEndFilling,
                 ),
               ),
         body:

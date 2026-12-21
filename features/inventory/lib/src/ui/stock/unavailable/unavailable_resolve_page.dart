@@ -235,11 +235,9 @@ class _UnavailableResolvePageState extends State<UnavailableResolvePage> {
           ? null
           : Material(
               elevation: 8,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                  child: submit,
-                ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: submit,
               ),
             ),
     );

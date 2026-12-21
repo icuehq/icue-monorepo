@@ -137,6 +137,7 @@ class _PortalAppState extends State<PortalApp> {
           isProd: ApiEnvironment.fromEnvironment().isProd,
         ),
         routerConfig: _router,
+        builder: (context, child) => IcueAppSafeArea(child: child!),
       ),
     );
   }

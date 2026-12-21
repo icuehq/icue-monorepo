@@ -248,10 +248,12 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
         debugShowCheckedModeBanner: false,
         theme: IcueTheme.forEnvironment(isProd: widget.environment.isProd),
         routerConfig: _router,
-        builder: (context, child) => _SelectableApp(
-          child: IcueConnectivityBanner(
-            service: widget.connectivity,
-            child: child!,
+        builder: (context, child) => IcueAppSafeArea(
+          child: _SelectableApp(
+            child: IcueConnectivityBanner(
+              service: widget.connectivity,
+              child: child!,
+            ),
           ),
         ),
       ),

@@ -67,13 +67,11 @@ class _MealPurchaseSummaryPageState extends State<MealPurchaseSummaryPage> {
           label: context.watch<ParentAuthProvider>().selectedStudent?.name,
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: IcueButton(
-          label: l10n.proceedToPay,
-          isFullWidth: true,
-          size: IcueButtonSize.large,
-          onPressed: meals.loading ? null : _pay,
-        ),
+      bottomNavigationBar: IcueButton(
+        label: l10n.proceedToPay,
+        isFullWidth: true,
+        size: IcueButtonSize.large,
+        onPressed: meals.loading ? null : _pay,
       ),
       body: IcueSheetBody(
         loading: meals.loading,

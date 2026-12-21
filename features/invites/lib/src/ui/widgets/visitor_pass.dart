@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -39,7 +40,8 @@ String visitorPassMessage(Invite invite, Invitee invitee, String school) => [
   'Please show the attached QR code at the entrance.',
 ].join('\n');
 
-/// The guest's pass as a PNG card: school, guest, QR code, passcode and event.
+/// The guest's pass as a PNG ticket: school, guest and event on top, and the QR
+/// code and passcode on the stub below the tear line.
 Future<Uint8List> visitorPassPng({
   required Invite invite,
   required Invitee invitee,
@@ -47,12 +49,13 @@ Future<Uint8List> visitorPassPng({
   required Color color,
 }) async {
   const width = 1080.0;
-  const side = 80.0;
+  const margin = 36.0; // around the ticket
+  const side = margin + 64; // where the ticket's text starts
+  const contentWidth = width - 2 * side;
   const muted = Color(0xFF6B6880);
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
-  final fill = Paint()..color = color;
-  var y = 0.0;
+  var y = margin;
 
   TextPainter layout(
     String text,
@@ -60,7 +63,7 @@ Future<Uint8List> visitorPassPng({
     FontWeight weight = FontWeight.w500,
     Color ink = IcueBrandColors.text,
     double spacing = 0,
-    double maxWidth = width - 2 * side,
+    double maxWidth = contentWidth,
   }) => TextPainter(
     text: TextSpan(
       text: text,
@@ -70,48 +73,113 @@ Future<Uint8List> visitorPassPng({
         color: ink,
       ).copyWith(letterSpacing: spacing),
     ),
-    textAlign: TextAlign.center,
     textDirection: TextDirection.ltr,
   )..layout(maxWidth: maxWidth);
 
-  // Draws a centred block and moves down past it.
-  void centred(TextPainter painter, {double gap = 0}) {
-    painter.paint(canvas, Offset((width - painter.width) / 2, y));
-    y += painter.height + gap;
-    painter.dispose();
+  void paint(TextPainter painter, double x, double top) {
+    painter
+      ..paint(canvas, Offset(x, top))
+      ..dispose();
   }
 
-  // White page; the image is cut to the final height below.
-  canvas.drawRect(
-    const Rect.fromLTWH(0, 0, width, 4000),
-    Paint()..color = Colors.white,
-  );
-
+  // Header: logo and school name.
+  const logo = 128.0;
+  const logoGap = 32.0;
   final title = layout(
-    school.isEmpty ? 'Visitor Pass' : school,
-    52,
+    school.isEmpty ? 'Our School' : school,
+    46,
     weight: FontWeight.w700,
     ink: Colors.white,
+    maxWidth: contentWidth - logo - logoGap,
   );
-  final subtitle = layout(
-    'VISITOR PASS',
-    28,
-    weight: FontWeight.w600,
-    ink: IcueBrandColors.prodSecondary,
-    spacing: 8,
+  final header = math.max(title.height, logo) + 112;
+  canvas.drawRect(Rect.fromLTWH(0, y, width, header), Paint()..color = color);
+  final middle = y + header / 2;
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(side, middle - logo / 2, logo, logo),
+      const Radius.circular(32),
+    ),
+    Paint()..color = Colors.white,
   );
-  final header = 56 + title.height + 14 + subtitle.height + 56;
-  canvas.drawRect(Rect.fromLTWH(0, 0, width, header), fill);
-  y = 56;
-  centred(title, gap: 14);
-  centred(subtitle);
-  y = header + 48;
+  // shortcut: a stand-in icon, draw the school's logo here once the app has one.
+  final icon = TextPainter(
+    text: TextSpan(
+      text: String.fromCharCode(Icons.school_rounded.codePoint),
+      style: TextStyle(
+        fontFamily: Icons.school_rounded.fontFamily,
+        fontSize: 84,
+        color: color,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  paint(icon, side + (logo - icon.width) / 2, middle - icon.height / 2);
+  paint(title, side + logo + logoGap, middle - title.height / 2);
+  y += header;
 
-  centred(layout(invitee.name, 56, weight: FontWeight.w700), gap: 8);
-  centred(
-    layout('${invite.visitorType} · ${invite.inviteType}', 32, ink: muted),
-    gap: 24,
+  // Gold strip: what this is.
+  final pass = layout('VISITOR PASS', 56, weight: FontWeight.w700, spacing: 4);
+  final strip = pass.height + 48;
+  canvas.drawRect(
+    Rect.fromLTWH(0, y, width, strip),
+    Paint()..color = IcueBrandColors.prodSecondary,
   );
+  paint(pass, (width - pass.width) / 2, y + 24);
+  y += strip + 56;
+
+  final name = layout(invitee.name, 68, weight: FontWeight.w700);
+  final nameHeight = name.height;
+  paint(name, side, y);
+  y += nameHeight + 6;
+  final event = layout(invite.inviteType, 38, ink: muted);
+  final eventHeight = event.height;
+  paint(event, side, y);
+  y += eventHeight + 48;
+
+  // Event details, two to a row; one left alone gets the full width.
+  const columnGap = 40.0;
+  const column = (contentWidth - columnGap) / 2;
+  final rows = _rows(invite);
+  for (var row = 0; row < rows.length; row += 2) {
+    final cells = rows.skip(row).take(2);
+    final cellWidth = cells.length == 1 ? contentWidth : column;
+    var rowHeight = 0.0;
+    for (final (index, (label, value)) in cells.indexed) {
+      final x = side + index * (column + columnGap);
+      final heading = layout(label, 28, ink: muted, maxWidth: cellWidth);
+      final text = layout(
+        value,
+        38,
+        weight: FontWeight.w600,
+        maxWidth: cellWidth,
+      );
+      final textTop = heading.height + 6;
+      rowHeight = math.max(rowHeight, textTop + text.height);
+      paint(heading, x, y);
+      paint(text, x, y + textTop);
+    }
+    y += rowHeight + 36;
+  }
+
+  // Tear line, between the two notches cut out of the ticket below.
+  y += 20;
+  final tear = y;
+  final dash = Paint()
+    ..color = const Color(0xFFCFCBDB)
+    ..strokeWidth = 4
+    ..strokeCap = StrokeCap.round;
+  for (var x = side; x < width - side; x += 28) {
+    canvas.drawLine(Offset(x, tear), Offset(x + 12, tear), dash);
+  }
+  y += 12;
+
+  // Draws a centred line and moves down past it.
+  void centred(TextPainter painter, {double gap = 0}) {
+    final height = painter.height;
+    paint(painter, (width - painter.width) / 2, y);
+    y += height + gap;
+  }
 
   final codec = await ui.instantiateImageCodec(
     await IcueQrCode.toPng(invitee.passcode),
@@ -121,49 +189,60 @@ Future<Uint8List> visitorPassPng({
   canvas.drawImage(qr, Offset((width - qr.width) / 2, y), Paint());
   y += qr.height;
   qr.dispose();
-  centred(layout('Show this QR code at the entrance', 30, ink: muted), gap: 32);
 
-  centred(layout('PASSCODE', 24, ink: muted, spacing: 6), gap: 6);
+  centred(layout('Passcode', 28, ink: muted), gap: 2);
   centred(
     layout(
       invitee.passcode,
-      64,
+      76,
       weight: FontWeight.w700,
       ink: color,
-      spacing: 10,
+      spacing: 12,
     ),
-    gap: 40,
+    gap: 16,
   );
+  centred(layout('Show this QR code at the entrance', 30, ink: muted), gap: 56);
 
-  canvas.drawRect(
-    Rect.fromLTWH(side, y, width - 2 * side, 2),
-    Paint()..color = const Color(0xFFE4E2EC),
-  );
-  y += 40;
-
-  const labelWidth = 200.0;
-  for (final (label, value) in _rows(invite)) {
-    final name = layout(label, 32, ink: muted, maxWidth: labelWidth);
-    final text = layout(
-      value,
-      34,
-      weight: FontWeight.w600,
-      maxWidth: width - 2 * side - labelWidth,
+  // The ticket is as tall as its content, so its shape is cut out last.
+  final content = recorder.endRecording();
+  final height = y + margin;
+  var ticket = Path()
+    ..addRRect(
+      RRect.fromLTRBR(
+        margin,
+        margin,
+        width - margin,
+        y,
+        const Radius.circular(48),
+      ),
     );
-    name.paint(canvas, Offset(side, y + 2));
-    text.paint(canvas, Offset(side + labelWidth, y));
-    y += text.height + 22;
-    name.dispose();
-    text.dispose();
+  for (final x in [margin, width - margin]) {
+    ticket = Path.combine(
+      PathOperation.difference,
+      ticket,
+      Path()..addOval(Rect.fromCircle(center: Offset(x, tear), radius: 32)),
+    );
   }
+  final cardRecorder = ui.PictureRecorder();
+  Canvas(cardRecorder)
+    ..drawRect(
+      Rect.fromLTWH(0, 0, width, height),
+      Paint()..color = Colors.white,
+    )
+    ..drawPath(
+      ticket.shift(const Offset(0, 8)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.2)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
+    )
+    ..drawPath(ticket, Paint()..color = Colors.white)
+    ..clipPath(ticket)
+    ..drawPicture(content);
 
-  y += 34;
-  canvas.drawRect(Rect.fromLTWH(0, y, width, 16), fill);
-  y += 16;
-
-  final picture = recorder.endRecording();
-  final image = await picture.toImage(width.toInt(), y.ceil());
+  final picture = cardRecorder.endRecording();
+  final image = await picture.toImage(width.toInt(), height.ceil());
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  content.dispose();
   picture.dispose();
   image.dispose();
   return bytes!.buffer.asUint8List();

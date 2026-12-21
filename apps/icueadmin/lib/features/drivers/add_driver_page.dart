@@ -218,99 +218,96 @@ class _AddDriverPageState extends State<AddDriverPage> {
 
     return Scaffold(
       appBar: AppBar(title: Text(isEditing ? 'Update Driver' : 'Add Driver')),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DriverPersonalInfoForm(
-                  firstNameController: _firstNameController,
-                  middleNameController: _middleNameController,
-                  lastNameController: _lastNameController,
-                  dobController: _dobController,
-                  dojController: _dojController,
-                  mobileController: _mobileController,
-                  altMobileController: _altMobileController,
-                  emailController: _emailController,
-                  aadharController: _aadharController,
-                  onSelectDob: () => _selectDate(
-                    context: context,
-                    initialDate: _dob,
-                    allowFuture: false,
-                    onSelected: (date) {
-                      setState(() {
-                        _dob = date;
-                        _dobController.text = date.toNumericDate();
-                      });
-                    },
-                  ),
-                  onSelectDoj: () => _selectDate(
-                    context: context,
-                    initialDate: _doj,
-                    allowFuture: false,
-                    onSelected: (date) {
-                      setState(() {
-                        _doj = date;
-                        _dojController.text = date.toNumericDate();
-                      });
-                    },
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Divider(),
-                const SizedBox(height: 16),
-                DriverLicenseInfoForm(
-                  licenseNumberController: _licenseNumberController,
-                  licenseIssueDateController: _licenseIssueDateController,
-                  licenseExpiryDateController: _licenseExpiryDateController,
-                  experienceController: _experienceController,
-                  addressLine1Controller: _addressLine1Controller,
-                  addressLine2Controller: _addressLine2Controller,
-                  cityController: _cityController,
-                  stateController: _stateController,
-                  countries: context.watch<DriverProvider>().countries,
-                  places: context.watch<DriverProvider>().places,
-                  onCountryChanged: (country) {
-                    _stateController.clear();
-                    context.read<DriverProvider>().fetchPlaces(country.id);
+      body: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DriverPersonalInfoForm(
+                firstNameController: _firstNameController,
+                middleNameController: _middleNameController,
+                lastNameController: _lastNameController,
+                dobController: _dobController,
+                dojController: _dojController,
+                mobileController: _mobileController,
+                altMobileController: _altMobileController,
+                emailController: _emailController,
+                aadharController: _aadharController,
+                onSelectDob: () => _selectDate(
+                  context: context,
+                  initialDate: _dob,
+                  allowFuture: false,
+                  onSelected: (date) {
+                    setState(() {
+                      _dob = date;
+                      _dobController.text = date.toNumericDate();
+                    });
                   },
-                  countryController: _countryController,
-                  pincodeController: _pincodeController,
-                  onSelectIssueDate: () => _selectDate(
-                    context: context,
-                    initialDate: _licenceIssueDate,
-                    allowFuture: false,
-                    onSelected: (date) {
-                      setState(() {
-                        _licenceIssueDate = date;
-                        _licenseIssueDateController.text = date.toNumericDate();
-                      });
-                    },
-                  ),
-                  onSelectExpiryDate: () => _selectDate(
-                    context: context,
-                    initialDate: _licenceExpiryDate,
-                    allowFuture: true,
-                    onSelected: (date) {
-                      setState(() {
-                        _licenceExpiryDate = date;
-                        _licenseExpiryDateController.text = date
-                            .toNumericDate();
-                      });
-                    },
-                  ),
                 ),
-                const SizedBox(height: 32),
-                IcueButton(
-                  label: isEditing ? 'Update Driver' : 'Add Driver',
-                  onPressed: provider.isLoading ? null : _onSubmit,
-                  isLoading: provider.isLoading,
+                onSelectDoj: () => _selectDate(
+                  context: context,
+                  initialDate: _doj,
+                  allowFuture: false,
+                  onSelected: (date) {
+                    setState(() {
+                      _doj = date;
+                      _dojController.text = date.toNumericDate();
+                    });
+                  },
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 24),
+              const Divider(),
+              const SizedBox(height: 16),
+              DriverLicenseInfoForm(
+                licenseNumberController: _licenseNumberController,
+                licenseIssueDateController: _licenseIssueDateController,
+                licenseExpiryDateController: _licenseExpiryDateController,
+                experienceController: _experienceController,
+                addressLine1Controller: _addressLine1Controller,
+                addressLine2Controller: _addressLine2Controller,
+                cityController: _cityController,
+                stateController: _stateController,
+                countries: context.watch<DriverProvider>().countries,
+                places: context.watch<DriverProvider>().places,
+                onCountryChanged: (country) {
+                  _stateController.clear();
+                  context.read<DriverProvider>().fetchPlaces(country.id);
+                },
+                countryController: _countryController,
+                pincodeController: _pincodeController,
+                onSelectIssueDate: () => _selectDate(
+                  context: context,
+                  initialDate: _licenceIssueDate,
+                  allowFuture: false,
+                  onSelected: (date) {
+                    setState(() {
+                      _licenceIssueDate = date;
+                      _licenseIssueDateController.text = date.toNumericDate();
+                    });
+                  },
+                ),
+                onSelectExpiryDate: () => _selectDate(
+                  context: context,
+                  initialDate: _licenceExpiryDate,
+                  allowFuture: true,
+                  onSelected: (date) {
+                    setState(() {
+                      _licenceExpiryDate = date;
+                      _licenseExpiryDateController.text = date.toNumericDate();
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(height: 32),
+              IcueButton(
+                label: isEditing ? 'Update Driver' : 'Add Driver',
+                onPressed: provider.isLoading ? null : _onSubmit,
+                isLoading: provider.isLoading,
+              ),
+            ],
           ),
         ),
       ),
