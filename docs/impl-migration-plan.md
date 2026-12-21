@@ -107,7 +107,7 @@ Built: parent announcements (`ParentAnnouncement*`, page with tappable links/pho
 Differences from legacy:
 - The internal `/notification-tap` page is gone; the tap handler does its work directly.
 - Route notifications history (`getRouteNotifications`, timeline dialog) moves to Phase 3 with live tracking, where it is opened from.
-- Foreground/background message display and the notification channel come from `icue_firebase` (`high_importance_channel`, same id as the manifest).
+- Foreground/background message display and the notification channel come from `icue_firebase` (`icue_default`, same id as the manifest).
 - Not device-tested: tapping a push from a terminated app.
 
 ### Phase 3 result
