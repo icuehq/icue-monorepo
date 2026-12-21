@@ -31,6 +31,7 @@ class _NewInviteFormState extends State<NewInviteForm> {
   String? _visitorType;
   String? _inviteType;
   String? _guestError;
+  bool _sending = false;
 
   @override
   void dispose() {
@@ -74,6 +75,7 @@ class _NewInviteFormState extends State<NewInviteForm> {
     if (!formOk || !guestOk || _guests.isEmpty) return;
     final provider = context.read<InvitesProvider>();
     final roleIds = context.read<AuthProvider>().roleIds;
+    setState(() => _sending = true);
     final sent = await provider.send(
       NewInvite(
         visitorType: _visitorType!,
@@ -90,6 +92,7 @@ class _NewInviteFormState extends State<NewInviteForm> {
       ),
     );
     if (!mounted) return;
+    setState(() => _sending = false);
     if (!sent) {
       IcueToast.error(
         context,
@@ -118,137 +121,140 @@ class _NewInviteFormState extends State<NewInviteForm> {
   Widget build(BuildContext context) {
     final provider = context.watch<InvitesProvider>();
     const gap = SizedBox(height: 16);
-    return Form(
-      key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const _Heading('Invite details', Icons.event_rounded),
-          ...[
-            IcueDropdown<String>(
-              label: 'Visitor Type *',
-              icon: Icons.groups_outlined,
-              value: _visitorType,
-              items: _items(provider.visitorTypes),
-              onChanged: (value) {
-                setState(() {
-                  _visitorType = value;
-                  _inviteType = null;
-                });
-                if (value != null) {
-                  context.read<InvitesProvider>().loadPurposeTypes(value);
-                }
-              },
-              validator: _required,
-            ),
-            gap,
-            IcueDropdown<String>(
-              label: 'Invite Type *',
-              icon: Icons.category_outlined,
-              value: _inviteType,
-              items: _items(provider.purposeTypes),
-              helperText: _visitorType == null
-                  ? 'Select a visitor type first'
-                  : null,
-              onChanged: _visitorType == null
-                  ? null
-                  : (value) => setState(() => _inviteType = value),
-              validator: _required,
-            ),
-            const SizedBox(height: 24),
-            GuestsEditor(
-              key: _guestsEditor,
-              guests: _guests,
-              error: _guestError,
-              onAdd: (guest) => setState(() {
-                _guests.add(guest);
-                _guestError = null;
-              }),
-              onRemove: (index) => setState(() => _guests.removeAt(index)),
-            ),
-            const SizedBox(height: 24),
-            IcueTextField(
-              controller: _venue,
-              label: 'Venue *',
-              icon: Icons.place_outlined,
-              validator: _required,
-            ),
-            gap,
-            IcueTextField(
-              controller: _note,
-              label: 'Note',
-              minLines: 3,
-              maxLines: 5,
-            ),
-          ],
-          const SizedBox(height: 24),
-          const _Heading('Schedule date & time', Icons.schedule_rounded),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: IcueDateField(
-                  controller: _date,
-                  label: 'Date *',
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
-                  validator: _required,
-                ),
+    return IcueLoadingOverlay(
+      message: _sending ? 'Sending invite…' : null,
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const _Heading('Invite details', Icons.event_rounded),
+            ...[
+              IcueDropdown<String>(
+                label: 'Visitor Type *',
+                icon: Icons.groups_outlined,
+                value: _visitorType,
+                items: _items(provider.visitorTypes),
+                onChanged: (value) {
+                  setState(() {
+                    _visitorType = value;
+                    _inviteType = null;
+                  });
+                  if (value != null) {
+                    context.read<InvitesProvider>().loadPurposeTypes(value);
+                  }
+                },
+                validator: _required,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: IcueTextField(
-                  controller: _timeDisplay,
-                  label: 'Time *',
-                  hintText: '04:30 PM',
-                  icon: Icons.schedule_rounded,
-                  readOnly: true,
-                  onTap: _pickTime,
-                  validator: _required,
-                ),
+              gap,
+              IcueDropdown<String>(
+                label: 'Invite Type *',
+                icon: Icons.category_outlined,
+                value: _inviteType,
+                items: _items(provider.purposeTypes),
+                helperText: _visitorType == null
+                    ? 'Select a visitor type first'
+                    : null,
+                onChanged: _visitorType == null
+                    ? null
+                    : (value) => setState(() => _inviteType = value),
+                validator: _required,
+              ),
+              const SizedBox(height: 24),
+              GuestsEditor(
+                key: _guestsEditor,
+                guests: _guests,
+                error: _guestError,
+                onAdd: (guest) => setState(() {
+                  _guests.add(guest);
+                  _guestError = null;
+                }),
+                onRemove: (index) => setState(() => _guests.removeAt(index)),
+              ),
+              const SizedBox(height: 24),
+              IcueTextField(
+                controller: _venue,
+                label: 'Venue *',
+                icon: Icons.place_outlined,
+                validator: _required,
+              ),
+              gap,
+              IcueTextField(
+                controller: _note,
+                label: 'Note',
+                minLines: 3,
+                maxLines: 5,
               ),
             ],
-          ),
-          const SizedBox(height: 24),
-          const _Heading(
-            'Invitor',
-            Icons.badge_outlined,
-            subtitle: 'Who is hosting this event.',
-          ),
-          ...[
-            IcueTextField(
-              controller: _inviterName,
-              label: 'Invitor Name',
-              icon: Icons.person_outline_rounded,
-              textCapitalization: TextCapitalization.words,
+            const SizedBox(height: 24),
+            const _Heading('Schedule date & time', Icons.schedule_rounded),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: IcueDateField(
+                    controller: _date,
+                    label: 'Date *',
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                    validator: _required,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: IcueTextField(
+                    controller: _timeDisplay,
+                    label: 'Time *',
+                    hintText: '04:30 PM',
+                    icon: Icons.schedule_rounded,
+                    readOnly: true,
+                    onTap: _pickTime,
+                    validator: _required,
+                  ),
+                ),
+              ],
             ),
-            gap,
-            IcueTextField(
-              controller: _inviterRole,
-              label: 'Invitor Role',
-              icon: Icons.work_outline_rounded,
+            const SizedBox(height: 24),
+            const _Heading(
+              'Invitor',
+              Icons.badge_outlined,
+              subtitle: 'Who is hosting this event.',
             ),
-            gap,
-            IcueTextField(
-              controller: _inviterMobile,
-              label: 'Invitor Mobile',
-              icon: Icons.phone_outlined,
-              keyboardType: TextInputType.phone,
-              maxLength: 10,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: (value) => value == null || value.isEmpty
-                  ? null
-                  : IndianPhoneValidator.validate(value),
+            ...[
+              IcueTextField(
+                controller: _inviterName,
+                label: 'Invitor Name',
+                icon: Icons.person_outline_rounded,
+                textCapitalization: TextCapitalization.words,
+              ),
+              gap,
+              IcueTextField(
+                controller: _inviterRole,
+                label: 'Invitor Role',
+                icon: Icons.work_outline_rounded,
+              ),
+              gap,
+              IcueTextField(
+                controller: _inviterMobile,
+                label: 'Invitor Mobile',
+                icon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+                maxLength: 10,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: (value) => value == null || value.isEmpty
+                    ? null
+                    : IndianPhoneValidator.validate(value),
+              ),
+            ],
+            const SizedBox(height: 24),
+            IcueButton(
+              label: 'Send Invite',
+              leadingIcon: Icons.send_rounded,
+              isLoading: provider.isLoading,
+              onPressed: _send,
             ),
           ],
-          const SizedBox(height: 24),
-          IcueButton(
-            label: 'Send Invite',
-            leadingIcon: Icons.send_rounded,
-            isLoading: provider.isLoading,
-            onPressed: _send,
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -37,6 +37,7 @@ export 'src/widgets/icue_kpi_card.dart';
 export 'src/widgets/icue_loading_overlay.dart';
 export 'src/widgets/icue_multi_autocomplete.dart';
 export 'src/widgets/icue_option_grid_card.dart';
+export 'src/widgets/icue_qr_code.dart';
 export 'src/widgets/icue_scan_field.dart';
 export 'src/widgets/icue_searchable_autocomplete.dart';
 export 'src/widgets/icue_sheet_body.dart';

@@ -19,7 +19,6 @@ dependencies:
   material_ui: any
   parent_l10n:
   provider: ^6.1.2
-  qr_flutter: ^4.1.0
 
 dev_dependencies:
   build_runner: ^2.4.13

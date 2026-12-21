@@ -1,6 +1,8 @@
 import 'package:icue_ui/icue_ui.dart';
 import 'package:invites/src/models/invite.dart';
 import 'package:invites/src/providers/invites_provider.dart';
+import 'package:invites/src/ui/widgets/share_pass_button.dart';
+import 'package:invites/src/ui/widgets/visitor_pass.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -36,14 +38,6 @@ class InviteList extends StatelessWidget {
             ),
     );
   }
-}
-
-/// `MM/dd/yyyy` from the server to the Indian display form.
-String _day(String usDate) {
-  final parts = usDate.split('/');
-  if (parts.length != 3) return usDate;
-  final date = DateTime.tryParse('${parts[2]}-${parts[0]}-${parts[1]}');
-  return date?.toNumericDate() ?? usDate;
 }
 
 class _InviteCard extends StatelessWidget {
@@ -87,7 +81,8 @@ class _InviteCard extends StatelessWidget {
             const SizedBox(height: 10),
             _Line(
               Icons.event_rounded,
-              '${_day(invite.eventDate)} · ${invite.eventTime.toDisplayTime()}',
+              '${inviteDay(invite.eventDate)} · '
+              '${invite.eventTime.toDisplayTime()}',
             ),
             _Line(Icons.place_outlined, invite.venue),
             if (invite.invitedBy.isNotEmpty)
@@ -128,6 +123,8 @@ class _InviteCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (invitee.isActive && invitee.passcode.isNotEmpty)
+                      SharePassButton(invite: invite, invitee: invitee),
                   ],
                 ),
               ),
