@@ -1897,6 +1897,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.2.0"
+  whatsapp_share_plus:
+    dependency: transitive
+    description:
+      name: whatsapp_share_plus
+      sha256: "662f2800102c3d8c056b4446ae9c3bbe54bec27d442bde918781b85665d5d3af"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.0"
   win32:
     dependency: transitive
     description:

@@ -160,6 +160,7 @@ class _IcueAdminAppState extends State<IcueAdminApp> {
       _procurementProvider.clearSession();
       _assetsProvider.clearSession();
       _insightsProvider.clearSession();
+      _invitesProvider.clearSession();
     }
     if (user?.id != _trackedUserId) {
       if (user == null) {

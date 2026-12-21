@@ -57,7 +57,14 @@ class _InvitesPageState extends State<InvitesPage>
           const InviteList(),
           NewInviteForm(
             onSent: () {
-              IcueToast.success(context, 'Invite sent.');
+              final refreshed =
+                  context.read<InvitesProvider>().errorMessage == null;
+              IcueToast.success(
+                context,
+                refreshed
+                    ? 'Invite sent.'
+                    : 'Invite sent. Pull down to refresh the list.',
+              );
               _tabs.animateTo(0);
             },
           ),

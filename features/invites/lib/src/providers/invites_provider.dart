@@ -22,54 +22,92 @@ class InvitesProvider extends ChangeNotifier {
   List<String> get purposeTypes => _purposeTypes;
   List<Invite> get invites => _invites;
 
-  /// Loads the invite list, and the two dropdown lists once.
+  /// Bumped on logout or branch switch so late replies are dropped.
+  int _session = 0;
+  String? _purposeVisitorType;
+
+  /// Drops everything loaded for the previous user or branch.
+  void clearSession() {
+    _session++;
+    _isLoading = false;
+    _errorMessage = null;
+    _visitorTypes = <String>[];
+    _purposeTypes = <String>[];
+    _purposeVisitorType = null;
+    _invites = <Invite>[];
+    notifyListeners();
+  }
+
+  /// Loads the invite list, and the visitor types once.
   Future<void> load() async {
+    final session = _session;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
     try {
       if (_visitorTypes.isEmpty) {
-        _visitorTypes = await _service.getVisitorTypes();
+        final types = await _service.getVisitorTypes();
+        if (session != _session) return;
+        _visitorTypes = types;
       }
-      _invites = await _service.getInvites();
+      final invites = await _service.getInvites();
+      if (session != _session) return;
+      _invites = invites;
     } catch (e, stack) {
       reportError(e, stack, 'InvitesProvider.load');
-      _errorMessage = e.toString();
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (session == _session) _errorMessage = _message(e);
     }
+    if (session != _session) return;
+    _isLoading = false;
+    notifyListeners();
   }
 
   /// Loads the invite types offered for [visitorType].
   Future<void> loadPurposeTypes(String visitorType) async {
+    final session = _session;
+    _purposeVisitorType = visitorType;
     _purposeTypes = <String>[];
     notifyListeners();
+    // A slower reply for an earlier selection is ignored.
+    bool stale() => session != _session || visitorType != _purposeVisitorType;
     try {
-      _purposeTypes = await _service.getPurposeTypes(visitorType);
+      final types = await _service.getPurposeTypes(visitorType);
+      if (stale()) return;
+      _purposeTypes = types;
     } catch (e, stack) {
       reportError(e, stack, 'InvitesProvider.loadPurposeTypes');
-      _errorMessage = e.toString();
+      if (stale()) return;
+      _errorMessage = _message(e);
     }
     notifyListeners();
   }
 
-  /// Sends the invite and refreshes the list. Returns true on success.
+  /// Sends the invite and refreshes the list. True once the invite is created,
+  /// even if the refresh fails, so that it is not sent twice.
   Future<bool> send(NewInvite invite) async {
+    final session = _session;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
+    var sent = false;
     try {
-      final ok = await _service.createInvite(invite);
-      if (ok) _invites = await _service.getInvites();
-      return ok;
+      sent = await _service.createInvite(invite);
+      if (sent) {
+        final invites = await _service.getInvites();
+        if (session == _session) _invites = invites;
+      }
     } catch (e, stack) {
       reportError(e, stack, 'InvitesProvider.send');
-      _errorMessage = e.toString();
-      return false;
-    } finally {
+      if (session == _session) _errorMessage = _message(e);
+    }
+    if (session == _session) {
       _isLoading = false;
       notifyListeners();
     }
+    return sent;
   }
+
+  static String _message(Object error) => error is ApiException
+      ? error.message
+      : 'Something went wrong. Please try again.';
 }
