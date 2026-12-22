@@ -17,6 +17,7 @@
     "library-ids:backfill": "tsx scripts/backfill-library-ids.ts",
     "search:backfill": "tsx scripts/backfill-search.ts",
     "member-type:migrate": "tsx scripts/migrate-member-type.ts",
+    "branch:delete": "tsx scripts/delete-branch.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
