@@ -61,8 +61,10 @@ class _CataloguePageState extends State<CataloguePage> {
     final libraryProvider = context.read<LibraryProvider>();
     setState(() => _downloading = true);
     final List<LibraryBook> books;
+    final Map<String, List<String>> accessionNumbers;
     try {
       books = await libraryProvider.exportBooks();
+      accessionNumbers = await libraryProvider.exportAccessionNumbers(books);
     } catch (error) {
       if (mounted) IcueToast.error(context, callableErrorMessage(error));
       return;
@@ -76,6 +78,7 @@ class _CataloguePageState extends State<CataloguePage> {
       categoryName: libraryProvider.categoryName,
       className: libraryProvider.className,
       libraryName: libraryProvider.libraryName,
+      accessionNumbers: accessionNumbers,
     );
     final saved = await saveFileBytes(
       'books-catalogue-${todayIST()}.xlsx',

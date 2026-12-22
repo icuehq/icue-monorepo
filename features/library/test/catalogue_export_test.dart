@@ -29,6 +29,9 @@ List<List<String>> _rows(List<LibraryBook> books) => catalogueExportRows(
   categoryName: (id) => id == 'category-1' ? 'Biography' : id,
   className: (id) => 'Class $id',
   libraryName: (id) => id == 'library-1' ? 'Main' : 'Junior',
+  accessionNumbers: const {
+    'book-1': ['101', '102'],
+  },
 );
 
 void main() {
@@ -51,6 +54,7 @@ void main() {
       'Class 5, Class 6',
       'Main, Junior',
       'B-2',
+      '101, 102',
       '4',
       '3',
       'Active',

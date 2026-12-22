@@ -15,6 +15,7 @@ const catalogueExportHeader = [
   'Classes',
   'Libraries',
   'Shelf',
+  'Accession numbers',
   'Total copies',
   'Available copies',
   'Status',
@@ -27,6 +28,7 @@ List<List<String>> catalogueExportRows(
   required String Function(String id) categoryName,
   required String Function(int id) className,
   required String Function(String id) libraryName,
+  required Map<String, List<String>> accessionNumbers,
 }) => [
   catalogueExportHeader,
   for (final book in books)
@@ -43,6 +45,7 @@ List<List<String>> catalogueExportRows(
       book.classIds.isEmpty ? 'All' : book.classIds.map(className).join(', '),
       book.libraryIds.map(libraryName).join(', '),
       book.shelf ?? '',
+      accessionNumbers[book.id]?.join(', ') ?? '',
       '${book.copyCount}',
       '${book.availableCopies}',
       if (book.active) 'Active' else 'Inactive',

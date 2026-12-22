@@ -1,6 +1,7 @@
 import { auditClientChanges, auditClientWrites } from '../shared/audit';
 import { noticeFine, noticeIncident, noticeLoan } from './notices';
 import {
+  mirrorAccessionNumber,
   mirrorCatalogue,
   mirrorFines,
   mirrorIncidents,
@@ -20,7 +21,11 @@ export const auditLibraryCatalogue = auditClientWrites(
   mirrorCatalogue,
 );
 // No trigger on copy creates: new copies are counted by `auditLibraryBooks`, once per acquisition record.
-const copyChanges = auditClientChanges('libraryCopies', withStats('libraryCopies'));
+const copyChanges = auditClientChanges(
+  'libraryCopies',
+  withStats('libraryCopies'),
+  mirrorAccessionNumber,
+);
 export const auditLibraryCopyUpdates = copyChanges.updated;
 export const auditLibraryCopyDeletes = copyChanges.deleted;
 export const auditLibraryBooks = auditClientWrites('libraryBooks', withStats('libraryBooks'));

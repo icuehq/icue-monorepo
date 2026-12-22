@@ -1,5 +1,6 @@
-import { type DocumentData } from 'firebase-admin/firestore';
-import { mirrorWrites, prefixText } from '../shared/searchMirror';
+import { type DocumentData, getFirestore, type Timestamp } from 'firebase-admin/firestore';
+import type { Change } from '../shared/audit';
+import { applyChange, mirrorWrites, prefixText, sameProjection } from '../shared/searchMirror';
 
 export { prefixText };
 
@@ -25,33 +26,97 @@ const ROW = [
 const projectRow = (catalogueDocument: DocumentData) =>
   Object.fromEntries(ROW.map((field) => [field, catalogueDocument[field] ?? null]));
 
-/** The list-row fields plus flat text copies of the array fields, which the text index needs. */
-export const projectCatalogue = (catalogueDocument: DocumentData) => {
+/** A code as the text index may see it: whole, and in parts (`823.914` and `823`, `914`; `ACC-12` and `ACC`, `12`). */
+const codeWords = (...codes: string[]) => [
+  ...new Set(codes.flatMap((code) => [code, ...code.split(/[^\p{L}\p{N}]+/u)]).filter(Boolean)),
+];
+
+/**
+ * The list-row fields plus flat text copies of the array fields, which the text index needs.
+ * [accessionNumbers] are those of the title's copies.
+ */
+export const projectCatalogue = (
+  catalogueDocument: DocumentData,
+  accessionNumbers: string[] = [],
+) => {
   const authorsText = (catalogueDocument.authors ?? []).join(' ');
-  // The DDC number rides in `keywordsText`, which the text index already reads (no index change), both whole
-  // and in parts (`823.914` and `823`, `914`), so a search finds it however the index splits at the dot.
-  const ddc = String(catalogueDocument.ddc ?? '').trim();
-  const ddcWords = [...new Set([ddc, ...ddc.split(/[^\p{L}\p{N}]+/u)])].filter(Boolean);
-  const keywordsText = [...(catalogueDocument.keywords ?? []), ...ddcWords].join(' ');
+  // The DDC and accession numbers ride in `keywordsText`, which the text index already reads (no index change).
+  // Accession numbers stay out of `prefixText`: 123 must not find 1234.
+  const keywords = [
+    ...(catalogueDocument.keywords ?? []),
+    ...codeWords(String(catalogueDocument.ddc ?? '').trim()),
+  ];
   return {
     ...projectRow(catalogueDocument),
     // Not `language`: the text index reads that field as its language override and rejects null.
     bookLanguage: catalogueDocument.language ?? null,
     authorsText,
-    keywordsText,
+    keywordsText: [...keywords, ...codeWords(...accessionNumbers)].join(' '),
     prefixText: prefixText(
       catalogueDocument.title ?? '',
       catalogueDocument.subtitle ?? '',
       authorsText,
       catalogueDocument.publisher ?? '',
-      keywordsText,
+      keywords.join(' '),
     ),
   };
 };
 
-// Each library collection's search mirror runs inside its one trigger (`audit.ts`), not a trigger of its own.
-export const mirrorCatalogue = mirrorWrites(COLL, projectCatalogue);
+/** The accession numbers of each title's copies, for up to 30 titles (one `in` query). */
+export async function accessionNumbersByTitle(branchPath: string, titleIds: string[]) {
+  const copies = await getFirestore()
+    .collection(`${branchPath}/libraryCopies`)
+    .where('catalogueId', 'in', titleIds)
+    .select('catalogueId', 'accessionNumber')
+    .get();
+  return groupAccessionNumbers(copies.docs);
+}
 
+export function groupAccessionNumbers(copies: FirebaseFirestore.QueryDocumentSnapshot[]) {
+  const numbers = new Map<string, string[]>();
+  for (const copy of copies) {
+    const number = copy.get('accessionNumber') as string | undefined;
+    if (!number) continue;
+    const titleId = copy.get('catalogueId') as string;
+    numbers.set(titleId, [...(numbers.get(titleId) ?? []), number]);
+  }
+  return numbers;
+}
+
+async function mirrorTitle(
+  branchPath: string,
+  titleId: string,
+  title: DocumentData | undefined,
+  changedAt: Timestamp | undefined,
+) {
+  const numbers = title
+    ? (await accessionNumbersByTitle(branchPath, [titleId])).get(titleId)
+    : undefined;
+  await applyChange(
+    COLL,
+    (data) => projectCatalogue(data, numbers),
+    branchPath,
+    titleId,
+    title,
+    changedAt,
+  );
+}
+
+/** A title write; added and deleted copies arrive here too, as they change its `copyCount`. */
+export async function mirrorCatalogue({ branchPath, docId, before, after, changedAt }: Change) {
+  if (!sameProjection(projectCatalogue, before, after))
+    await mirrorTitle(branchPath, docId, after, changedAt);
+}
+
+/** An edited accession number changes the copy only, so its title is mirrored again from here. */
+export async function mirrorAccessionNumber({ branchPath, before, after, changedAt }: Change) {
+  if (!after || before?.accessionNumber === after.accessionNumber) return;
+  const titleId = after.catalogueId as string;
+  const title = await getFirestore().doc(`${branchPath}/${COLL}/${titleId}`).get();
+  await mirrorTitle(branchPath, titleId, title.data(), changedAt);
+}
+
+// Each library collection's search mirror runs inside its one trigger (`audit.ts`), not a trigger of its own.
 /** Issue Books search mirror (loans): whole words of the book title, member name or admission number. */
 const LOANS = 'libraryLoans';
 const LOAN_TEXT = ['bookTitle', 'memberName', 'admissionNumber'];

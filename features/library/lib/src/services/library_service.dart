@@ -165,7 +165,7 @@ class LibraryService {
     return query.orderBy('createdAt', descending: true);
   }
 
-  /// Whole-word search by title, author, publisher or keyword (`search` database, web only).
+  /// Whole-word search by title, author, publisher, keyword or accession number (`search` database, web only).
   Future<({List<LibraryBook> items, bool hasMore})> searchBooks(
     String query, {
     String? libraryId,
@@ -198,6 +198,35 @@ class LibraryService {
       ],
       hasMore: page.hasMore,
     );
+  }
+
+  /// Each title's accession numbers, in number order, only those in [libraryId] when set.
+  Future<Map<String, List<String>>> accessionNumbers(
+    List<String> catalogueIds, {
+    String? libraryId,
+  }) async {
+    libraryId = await _scopedLibraryId(libraryId);
+    final numbers = <String, List<String>>{};
+    for (final document in await _whereIn(
+      'libraryCopies',
+      'catalogueId',
+      catalogueIds,
+    )) {
+      final copy = LibraryCopy.fromMap(document.id, document.data());
+      final number = copy.accessionNumber ?? '';
+      if (number.isEmpty) continue;
+      if (libraryId != null && copy.libraryId != libraryId) continue;
+      (numbers[copy.catalogueId] ??= []).add(number);
+    }
+    for (final list in numbers.values) {
+      // Shorter first, so 9 comes before 10.
+      list.sort(
+        (left, right) => left.length != right.length
+            ? left.length - right.length
+            : left.compareTo(right),
+      );
+    }
+    return numbers;
   }
 
   /// Most titles one catalogue download holds.

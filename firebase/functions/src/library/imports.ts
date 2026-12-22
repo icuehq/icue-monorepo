@@ -6,7 +6,7 @@ import { Collections, LibraryImportStatus } from '../shared/contracts';
 import { invalidInput, logged } from '../shared/errors';
 import { serverTimestamp } from '../shared/firestore';
 import { searchDb } from '../shared/searchMirror';
-import { projectCatalogue } from './search';
+import { accessionNumbersByTitle, projectCatalogue } from './search';
 import { holdingsUpdate, Tally } from './stats';
 
 /**
@@ -18,8 +18,8 @@ import { holdingsUpdate, Tally } from './stats';
 
 /** Titles updated in one transaction: their updates, the summary and the import record stay under 500 writes. */
 const CHUNK = 200;
-/** Search entries read and written per round. */
-const SEARCH_CHUNK = 300;
+/** Search entries read and written per round; the most one `in` query of their copies takes. */
+const SEARCH_CHUNK = 30;
 /** An import still running after this long was left by its browser; the daily job finishes it. */
 export const STALE_IMPORT_MS = 6 * 60 * 60 * 1000;
 
@@ -109,12 +109,16 @@ export async function finishImport(branchPath: string, importId: string): Promis
   const search = searchDb().bulkWriter();
   const written: Promise<unknown>[] = [];
   for (let start = 0; start < titleIds.length; start += SEARCH_CHUNK) {
-    const titles = await db.getAll(...titleIds.slice(start, start + SEARCH_CHUNK).map(titleRef));
+    const ids = titleIds.slice(start, start + SEARCH_CHUNK);
+    const [titles, numbers] = await Promise.all([
+      db.getAll(...ids.map(titleRef)),
+      accessionNumbersByTitle(branchPath, ids),
+    ]);
     for (const title of titles) {
       if (!title.exists) continue;
       written.push(
         search.set(searchDb().doc(`${branchPath}/${Collections.libraryCatalogue}/${title.id}`), {
-          ...projectCatalogue(title.data()!),
+          ...projectCatalogue(title.data()!, numbers.get(title.id)),
           srcUpdatedAt: title.updateTime,
         }),
       );
