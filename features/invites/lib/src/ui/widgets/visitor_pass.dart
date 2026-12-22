@@ -51,13 +51,12 @@ Future<Uint8List> visitorPassPng({
   Uint8List? logo,
 }) async {
   const width = 1080.0;
-  const margin = 36.0; // around the ticket
-  const side = margin + 64; // where the ticket's text starts
+  const side = 64.0; // where the ticket's text starts
   const contentWidth = width - 2 * side;
   const muted = Color(0xFF6B6880);
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
-  var y = margin;
+  var y = 0.0;
 
   TextPainter layout(
     String text,
@@ -193,15 +192,14 @@ Future<Uint8List> visitorPassPng({
     y += rowHeight + 36;
   }
 
-  // Tear line, between the two notches cut out of the ticket below.
+  // Tear line.
   y += 20;
-  final tear = y;
   final dash = Paint()
     ..color = const Color(0xFFCFCBDB)
     ..strokeWidth = 4
     ..strokeCap = StrokeCap.round;
   for (var x = side; x < width - side; x += 28) {
-    canvas.drawLine(Offset(x, tear), Offset(x + 12, tear), dash);
+    canvas.drawLine(Offset(x, y), Offset(x + 12, y), dash);
   }
   y += 12;
 
@@ -234,40 +232,16 @@ Future<Uint8List> visitorPassPng({
   );
   centred(layout('Show this QR code at the entrance', 30, ink: muted), gap: 56);
 
-  // The ticket is as tall as its content, so its shape is cut out last.
+  // The pass is as tall as its content, so its white is drawn under it last.
+  // Square and edge to edge: transparent corners turn black once re-encoded.
   final content = recorder.endRecording();
-  final height = y + margin;
-  var ticket = Path()
-    ..addRRect(
-      RRect.fromLTRBR(
-        margin,
-        margin,
-        width - margin,
-        y,
-        const Radius.circular(48),
-      ),
-    );
-  for (final x in [margin, width - margin]) {
-    ticket = Path.combine(
-      PathOperation.difference,
-      ticket,
-      Path()..addOval(Rect.fromCircle(center: Offset(x, tear), radius: 32)),
-    );
-  }
+  final height = y;
   final cardRecorder = ui.PictureRecorder();
   Canvas(cardRecorder)
     ..drawRect(
       Rect.fromLTWH(0, 0, width, height),
       Paint()..color = Colors.white,
     )
-    ..drawPath(
-      ticket.shift(const Offset(0, 8)),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.2)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
-    )
-    ..drawPath(ticket, Paint()..color = Colors.white)
-    ..clipPath(ticket)
     ..drawPicture(content);
 
   final picture = cardRecorder.endRecording();

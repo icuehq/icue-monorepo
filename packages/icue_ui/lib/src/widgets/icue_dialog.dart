@@ -47,6 +47,7 @@ class IcueDialog extends StatelessWidget {
     this.secondaryAction,
     this.size = IcueDialogSize.medium,
     this.icon,
+    this.contentPadding = _contentPadding,
   });
 
   final String title;
@@ -59,6 +60,11 @@ class IcueDialog extends StatelessWidget {
   final IcueDialogSize size;
   final IconData? icon;
 
+  /// Around [description] and [content]; zero lets an image reach the edges.
+  final EdgeInsets contentPadding;
+
+  static const _contentPadding = EdgeInsets.fromLTRB(24, 12, 24, 12);
+
   static Future<T?> show<T>(
     BuildContext context, {
     required String title,
@@ -69,6 +75,7 @@ class IcueDialog extends StatelessWidget {
     IcueDialogSize size = IcueDialogSize.medium,
     IconData? icon,
     bool dismissible = true,
+    EdgeInsets contentPadding = _contentPadding,
   }) {
     return showDialog<T>(
       context: context,
@@ -81,6 +88,7 @@ class IcueDialog extends StatelessWidget {
         secondaryAction: secondaryAction,
         size: size,
         icon: icon,
+        contentPadding: contentPadding,
       ),
     );
   }
@@ -149,7 +157,7 @@ class IcueDialog extends StatelessWidget {
             if (description != null || content != null)
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+                  padding: contentPadding,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

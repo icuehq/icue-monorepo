@@ -22,12 +22,10 @@ class PreviewPassButton extends StatelessWidget {
       await IcueDialog.show<void>(
         context,
         title: 'Visitor Pass',
-        content: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.memory(
-            png,
-            semanticLabel: 'Visitor pass for ${invitee.name}',
-          ),
+        contentPadding: EdgeInsets.zero,
+        content: Image.memory(
+          png,
+          semanticLabel: 'Visitor pass for ${invitee.name}',
         ),
         primaryAction: IcueDialogAction(
           label: 'Share',
