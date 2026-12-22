@@ -698,7 +698,7 @@ class LibraryService {
       data: {'catalogueId': catalogueId, 'libraryId': ?libraryId},
       requestId: requestId,
     ) as Map<Object?, Object?>;
-    return result['copiesDeleted']! as int;
+    return (result['copiesDeleted']! as num).toInt();
   }
 
   // ---- Dashboard and reports (Lib-8) ----
