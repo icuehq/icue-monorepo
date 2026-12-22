@@ -69,6 +69,8 @@ must be listed under `workspace:` and use `resolution: workspace`.
 
 Run from the repo root (`dart pub get` first; `melos bootstrap` is not needed with workspaces):
 
+**Do not build Android, iOS or web apps (`flutter build`, `flutter run`, Gradle, Xcode) after making changes. Build only when the user asks.** Verify with analyze and tests.
+
 - `melos run lint` — `flutter analyze` on every package (must pass with no errors/warnings).
 - `melos run format` / `melos run format:check` — Dart formatting.
 - `melos run test` — tests in every package with a `test/` dir.

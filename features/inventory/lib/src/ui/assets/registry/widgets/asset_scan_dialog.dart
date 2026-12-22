@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/assets/registry/widgets/asset_camera_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Looks up an asset by ID or RFID tag using a scanner or manual entry, returning the matched [InventoryAsset].
+/// Looks up an asset by ID or RFID tag using a scanner, the camera or manual entry, returning the matched [InventoryAsset].
 class AssetScanDialog extends StatefulWidget {
   const AssetScanDialog({super.key});
 
@@ -40,6 +42,17 @@ class _AssetScanDialogState extends State<AssetScanDialog> {
     });
   }
 
+  // Apps only: browsers on phones are excluded too.
+  static final _hasCamera =
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  Future<void> _scanWithCamera() async {
+    final code = await AssetCameraPage.show(context);
+    if (code != null && mounted) await _lookup(code);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -72,6 +85,15 @@ class _AssetScanDialogState extends State<AssetScanDialog> {
               },
               onScan: _lookup,
             ),
+            if (_hasCamera) ...[
+              const SizedBox(height: 10),
+              IcueButton(
+                label: 'Use camera',
+                leadingIcon: Icons.photo_camera_outlined,
+                variant: IcueButtonVariant.outline,
+                onPressed: _scanWithCamera,
+              ),
+            ],
             if (_searching) ...[
               const SizedBox(height: 12),
               const LinearProgressIndicator(),
