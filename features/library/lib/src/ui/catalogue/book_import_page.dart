@@ -15,6 +15,7 @@ import 'package:school_library/src/ui/catalogue/widgets/book_import_review_card.
 import 'package:school_library/src/ui/catalogue/widgets/book_import_template_card.dart';
 import 'package:school_library/src/ui/catalogue/widgets/book_import_unfinished_card.dart';
 import 'package:school_library/src/ui/catalogue/widgets/book_import_upload_card.dart';
+import 'package:school_library/src/ui/catalogue/widgets/last_copy_number.dart';
 import 'package:school_library/src/ui/libraries/widgets/library_category_dialog.dart';
 
 /// Adds many books (and their copies) from a filled-in CSV or Excel template.
@@ -490,6 +491,8 @@ class _BookImportPageState extends State<BookImportPage> {
               ],
               // With several libraries, nothing else shows until one is chosen.
               if (libraries.length < 2 || _libraryId != null) ...[
+                // Rebuilt when an import starts or ends, so it reads the new number.
+                LastCopyNumber(key: ValueKey(_importing)),
                 if (isWide)
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

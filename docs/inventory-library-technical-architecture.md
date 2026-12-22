@@ -138,7 +138,7 @@ Common fields on every document: `createdAt`, `createdBy` (uid), `updatedAt`, `s
 | `libraries` | code, name, location, staffIds, contact, hours, status | |
 | `libraryCategories` | code, name, parentId, status | Defaults seeded (FRS 11.3) |
 | `libraryCatalogue` | title, subtitle, authors[], isbn10, isbn13, publisher, edition, year, language, categoryId, classIds[], classificationNumber, ddc, keywords, coverPath, status, identityKey | School-wide; shared across libraries |
-| `libraryCopies` | catalogueId, libraryId, shelf, barcode, accessionNumber (optional, tracking only), rfidTag, bookId, price, source, condition, status (FRS 11.5), activeLoanId | One doc per physical book |
+| `libraryCopies` | catalogueId, libraryId, shelf, barcode, accessionNumber (optional; plain numbers continue from `counters/libraryAccession`), rfidTag, bookId, price, source, condition, status (FRS 11.5), activeLoanId | One doc per physical book |
 | `libraryBooks` | type, catalogueId, quantity, libraryId, price, totalPrice, reference, barcodes | |
 | `libraryMembers/{personErpId}` | memberType `STUDENT \| EMPLOYEE`, personErpId, classId (students), category (policy key), libraryIds, start, end, status, activeLoans, blocked | Document ID is the ERP ID (unique across students and staff) → no duplicate members |
 | `libraryBorrowingPolicies` | libraryId, memberType, categoryIds, maxBooks, loanDays, maxRenewals, fineType, fineAmount, graceDays, maxFine, status | Several per library and person type; a book's category (else its parent, else the catch-all with empty `categoryIds`) picks one; a category belongs to one active policy. |

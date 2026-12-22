@@ -66,7 +66,8 @@ int _distance(String first, String second, int limit) {
 
 /// Groups of [books] whose titles differ only by punctuation, spacing or a typing slip, and
 /// whose author, edition, publisher and year match or nearly match. Groups in [keptApart] (by
-/// [BookImportDuplicate.key]) are left out. Only books sharing the first or last four letters of
+/// [BookImportDuplicate.key]) are left out, as are groups whose every copy has its own number
+/// (barcode or accession number): those rows are taken as the sheet has them. Only books sharing the first or last four letters of
 /// the title are compared, which catches nearly every slip without comparing every pair.
 Future<List<BookImportDuplicate>> findLikelyDuplicates(
   List<BookImportBook> books,
@@ -141,7 +142,8 @@ Future<List<BookImportDuplicate>> findLikelyDuplicates(
   }
   return [
     for (final group in groups.values)
-      if (group.length > 1)
+      if (group.length > 1 &&
+          group.any((book) => book.copies.any((copy) => copy.barcode == null)))
         BookImportDuplicate(
           group..sort(
             (first, second) => second.copies.length != first.copies.length

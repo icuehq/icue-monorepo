@@ -3,6 +3,7 @@ import 'package:icue_ui/icue_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:school_library/school_library.dart';
+import 'package:school_library/src/ui/catalogue/widgets/last_copy_number.dart';
 
 /// The code fields of `LibraryWrites.addCopies` for what [NewCopiesSection] collected: the scanned
 /// barcodes, else the accession numbers when every copy has one (they become the barcodes), else none
@@ -58,7 +59,7 @@ class NewCopiesSection extends StatefulWidget {
   final String? libraryId;
   final ValueChanged<String?> onLibraryChanged;
 
-  /// The system issues the barcodes; off, the librarian scans existing ones.
+  /// One number per copy (automatic or typed); off, the barcode differs from the accession number.
   final bool generate;
   final ValueChanged<bool> onGenerateChanged;
 
@@ -72,6 +73,29 @@ class NewCopiesSection extends StatefulWidget {
 class _NewCopiesSectionState extends State<NewCopiesSection> {
   /// Barcodes already found in the library, so they show as invalid right after the scan.
   final _taken = <String>{};
+
+  /// With one number per copy: typed or scanned here, else the system gives it.
+  bool _typing = false;
+
+  _Numbering get _numbering => !widget.generate
+      ? _Numbering.separate
+      : _typing
+      ? _Numbering.typed
+      : _Numbering.automatic;
+
+  void _choose(_Numbering numbering) {
+    // Hidden fields must not be saved.
+    if (numbering == _Numbering.automatic) {
+      for (final controller in [
+        ...widget.barcodes,
+        ...widget.accessionNumbers,
+      ]) {
+        controller.clear();
+      }
+    }
+    setState(() => _typing = numbering == _Numbering.typed);
+    widget.onGenerateChanged(numbering != _Numbering.separate);
+  }
 
   Future<void> _checkTaken(String value) async {
     final code = value.trim();
@@ -132,17 +156,12 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
     return repeated.isEmpty ? null : 'Same as copy ${repeated.first + 1}';
   }
 
-  /// Accession numbers only track the book: optional, but either every copy has one or none does (without
-  /// scanned barcodes they are the barcodes), and no two copies share one.
+  /// Required when it is the copy's only number; beside a separate barcode it is optional. No two
+  /// copies share one.
   String? _accessionError(String? value, int index) {
     final code = value?.trim() ?? '';
     if (code.isEmpty) {
-      final others = widget.accessionNumbers.any(
-        (controller) => controller.text.trim().isNotEmpty,
-      );
-      return others && widget.generate
-          ? 'Enter one for every copy, or none'
-          : null;
+      return widget.generate ? 'Scan or enter the number' : null;
     }
     if (code.length > 64) {
       return 'Use up to 64 characters';
@@ -180,20 +199,23 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
 
   Widget _accessionField(int index) {
     final controller = widget.accessionNumbers[index];
+    final single = widget.generate;
     return IcueTextField(
       key: ObjectKey(controller),
       controller: controller,
-      label: 'Copy ${index + 1} accession number',
-      hintText: 'Optional',
-      helperText: index == 0 && widget.generate
-          ? 'Without barcode stickers it is also the barcode; leave all empty to have the system issue barcodes.'
-          : null,
+      label: single
+          ? 'Copy ${index + 1} number *'
+          : 'Copy ${index + 1} accession number',
+      icon: single ? Icons.qr_code_scanner_rounded : null,
+      hintText: single ? 'Scan or type' : 'Optional',
       textInputAction: index < widget.barcodes.length - 1
           ? TextInputAction.next
           : TextInputAction.done,
-      onFieldSubmitted: widget.generate ? _checkTaken : null,
+      onFieldSubmitted: single ? _checkTaken : null,
       validator: (value) => _accessionError(value, index),
-      errorText: _errorOf('accession-$index'),
+      errorText:
+          _errorOf('accession-$index') ??
+          (single ? _errorOf('barcode-$index') : null),
     );
   }
 
@@ -264,37 +286,52 @@ class _NewCopiesSectionState extends State<NewCopiesSection> {
             ),
         ]),
         if (widget.barcodes.isNotEmpty) ...[
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: widget.generate,
-            onChanged: widget.onGenerateChanged,
-            title: const Text('Books have no barcode stickers'),
-            subtitle: Text(
-              widget.generate
-                  ? 'The accession number is the barcode, or LB… barcodes are assigned on save. Labels open for printing.'
-                  : 'Scan the barcode of each copy, then enter its accession number if it has one.',
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final numbering in _Numbering.values)
+                ChoiceChip(
+                  label: Text(numbering.label),
+                  selected: numbering == _numbering,
+                  onSelected: (_) => _choose(numbering),
+                ),
+            ],
           ),
+          const SizedBox(height: 12),
+          if (_numbering == _Numbering.automatic)
+            LastCopyNumber(newCopies: widget.barcodes.length),
           // Own focus group: otherwise "next" follows screen position and jumps
           // to the neighbouring column (e.g. Pages) on wide layouts.
-          FocusTraversalGroup(
-            policy: ReadingOrderTraversalPolicy(),
-            child: Column(
-              children: [
-                for (var index = 0; index < widget.barcodes.length; index++)
-                  Padding(
-                    padding: EdgeInsets.only(top: index == 0 ? 0 : 14),
-                    // Scanning: the barcode and the accession number of a copy sit side by side.
-                    child: _row(context, [
-                      if (!widget.generate) _barcodeField(index),
-                      _accessionField(index),
-                    ]),
-                  ),
-              ],
+          if (_numbering != _Numbering.automatic)
+            FocusTraversalGroup(
+              policy: ReadingOrderTraversalPolicy(),
+              child: Column(
+                children: [
+                  for (var index = 0; index < widget.barcodes.length; index++)
+                    Padding(
+                      padding: EdgeInsets.only(top: index == 0 ? 0 : 14),
+                      // A copy's barcode and accession number sit side by side.
+                      child: _row(context, [
+                        if (!widget.generate) _barcodeField(index),
+                        _accessionField(index),
+                      ]),
+                    ),
+                ],
+              ),
             ),
-          ),
         ],
       ],
     );
   }
+}
+
+enum _Numbering {
+  automatic('Number automatically'),
+  typed('Scan or type the number'),
+  separate('Barcode differs from accession no.');
+
+  const _Numbering(this.label);
+
+  final String label;
 }

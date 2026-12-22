@@ -67,6 +67,18 @@ void main() {
     expect(plan.duplicates, isEmpty);
   });
 
+  test('suggests nothing when every row has its own number', () async {
+    for (final column in ['Barcode', 'Accession number']) {
+      final plan = await planBookImport([
+        [column, 'Title', 'Category'],
+        ['0001', "LET'S MEASURE THINGS", 'Maths'],
+        ['0002', 'LETS MEASURE THINGS', 'Maths'],
+      ], _lookups);
+      expect(plan.duplicates, isEmpty, reason: column);
+      expect(plan.books, hasLength(2));
+    }
+  });
+
   test('merging makes one book with every copy', () async {
     final titles = ["LET'S MEASURE THINGS", 'LETS MEASURE THINGS'];
     final first = await planBookImport(_sheet(titles), _lookups);

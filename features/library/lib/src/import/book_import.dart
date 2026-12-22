@@ -576,6 +576,18 @@ List<String> _list(String value) => [
     if (part.trim().isNotEmpty) part.trim(),
 ];
 
+/// What schools type for "nothing": NA, N.A, N/A or dashes, also mixed as -NA-.
+final _emptyMarker = RegExp(
+  r'^[-_–—]*(n[./]?a\.?)?[-_–—]*$',
+  caseSensitive: false,
+);
+
+/// A cell's text, with [_emptyMarker] read as empty.
+String _cell(String value) {
+  final text = value.trim();
+  return _emptyMarker.hasMatch(text) ? '' : text;
+}
+
 /// `yyyy-MM-dd` of a date typed as `31/03/2024`, `31-03-2024`, `2024-03-31` or an Excel day
 /// number; null when it is none of those or not a real day.
 String? parseImportDate(String text) {
@@ -715,11 +727,11 @@ Future<BookImportPlan> planBookImport(
     if (slices.isDue) await slices.pause();
     String value(String key) {
       final typed = choices.cells[cellChoiceKey(index + 1, key)];
-      if (typed != null) return typed.trim();
+      if (typed != null) return _cell(typed);
       final column = indexes[key];
       return column == null || column >= rows[index].length
           ? ''
-          : rows[index][column].trim();
+          : _cell(rows[index][column]);
     }
 
     final errors = <BookImportError>[];

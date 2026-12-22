@@ -1,6 +1,7 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:injectable/injectable.dart';
+import 'package:school_library/src/models/library_copies.dart';
 import 'package:school_library/src/services/title_identity.dart';
 import 'package:school_library/src/services/write_support.dart';
 
@@ -147,11 +148,14 @@ class LibraryWrites {
 
   /// Records books entering a library and creates one copy per unit, keyed by its barcode, in one
   /// transaction. `data`: `catalogueId`, `libraryId`, `quantity`, optional `barcodes` (scanned, in copy
-  /// order; omitted: `LB000123` codes from `counters/libraryCopy`, or `reservedBarcodes` taken from it
-  /// beforehand with [reserveBarcodes]), `shelf`, `condition`, `price`, optional `accessionNumbers` (per copy,
+  /// order; omitted: `LB000123` codes from `counters/libraryCopy`, or `reservedBarcodes` taken
+  /// beforehand with [reserveImportNumbers]), `shelf`, `condition`, `price`, optional `accessionNumbers` (per copy,
   /// empty: none; they only track the book and must be different on every copy),
   /// `date` (`yyyy-MM-dd`), `reference`, `remarks`, per-copy `details` overriding them, and `importId`
   /// when a bulk import writes them ([startImport]).
+  /// Once a branch has plain-number accession numbers, copies given none continue from the highest one
+  /// (`counters/libraryAccession`), which is also their barcode. A scanned barcode that is a plain
+  /// number is the accession number of a copy given none ([accessionsFor]).
   /// The acquisition record's ID is [requestId], so a retry returns the copies it already made.
   /// Returns the barcodes.
   Future<List<String>> addCopies(
@@ -161,7 +165,10 @@ class LibraryWrites {
     final quantity = data['quantity']! as int;
     final scanned = (data['barcodes'] as List?)?.cast<String>();
     final reserved = (data['reservedBarcodes'] as List?)?.cast<String>();
-    final accessions = (data['accessionNumbers'] as List?)?.cast<String>();
+    final accessions = accessionsFor(
+      scanned,
+      (data['accessionNumbers'] as List?)?.cast<String>(),
+    );
     if (reserved != null && reserved.length != quantity) {
       writeFail('Enter one barcode per copy');
     }
@@ -225,16 +232,26 @@ class LibraryWrites {
     final importId = data['importId'] as String?;
     final book = await schoolDocument('libraryBooks', requestId);
     final counter = await schoolDocument('counters', 'libraryCopy');
+    final accessionCounter = await schoolDocument(
+      'counters',
+      'libraryAccession',
+    );
     final library = await schoolDocument('libraries', libraryId);
     final title = await schoolDocument('libraryCatalogue', catalogueId);
     final copies = await branchCollection('libraryCopies');
     final date = dayTimestamp(data['date'] as String? ?? todayIST());
     return FirebaseFirestore.instance.runTransaction((transaction) async {
       // All reads at once: one round trip instead of three.
-      final [done, librarySnapshot, titleSnapshot] = await Future.wait([
+      final [
+        done,
+        librarySnapshot,
+        titleSnapshot,
+        accessionSnapshot,
+      ] = await Future.wait([
         transaction.get(book),
         transaction.get(library),
         transaction.get(title),
+        transaction.get(accessionCounter),
       ]);
       if (done.exists) {
         return (done.data()!['barcodes']! as List).cast<String>();
@@ -248,10 +265,36 @@ class LibraryWrites {
           writeFail('$what is inactive');
         }
       }
+      // A bulk import takes its numbers once up front ([reserveImportNumbers]), not per book.
+      final last = accessionSnapshot.data()?['last'] as int?;
+      var issued = accessionNumbers;
+      var highest = highestAccession(accessionNumbers);
+      if (importId == null &&
+          scanned == null &&
+          accessionNumbers.isEmpty &&
+          last != null) {
+        issued = [
+          for (var number = last + 1; number <= last + quantity; number++)
+            '$number',
+        ];
+        highest = last + quantity;
+      }
+      final isContinued = issued != accessionNumbers;
       final List<String> barcodes;
-      if (reserved != null) {
-        // Taken from the counter already ([reserveBarcodes]), so no copy has them.
-        barcodes = reserved;
+      final numbered = reserved ?? (isContinued ? issued : null);
+      if (numbered != null) {
+        // A scanned barcode may already be this plain number; never write over that copy.
+        final existing = await Future.wait([
+          for (final code in numbered) transaction.get(copies.doc(code)),
+        ]);
+        for (final snapshot in existing) {
+          if (snapshot.exists) {
+            writeFail(
+              'Number ${snapshot.id} is already a barcode. Enter the accession numbers yourself.',
+            );
+          }
+        }
+        barcodes = numbered;
       } else if (scanned != null) {
         barcodes = scanned;
         final existing = await Future.wait([
@@ -277,6 +320,12 @@ class LibraryWrites {
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
+      if (importId == null && highest > (last ?? 0)) {
+        transaction.set(accessionCounter, {
+          'last': highest,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
       final uid = FirebaseAuth.instance.currentUser!.uid;
       num totalPrice = 0;
       for (var index = 0; index < quantity; index++) {
@@ -289,7 +338,9 @@ class LibraryWrites {
           'libraryId': libraryId,
           'shelf': detail?['shelf'] ?? data['shelf'],
           'barcode': barcodes[index],
-          if (accessions != null && accessions[index].isNotEmpty)
+          if (isContinued)
+            'accessionNumber': issued[index]
+          else if (accessions != null && accessions[index].isNotEmpty)
             'accessionNumber': accessions[index],
           'bookId': book.id,
           'importId': ?importId,
@@ -351,20 +402,70 @@ class LibraryWrites {
     }
   }
 
-  /// Takes [count] system barcode numbers from `counters/libraryCopy` at once and returns the first.
-  /// A bulk import reserves all it needs before writing, so its parallel transactions never contend on
-  /// the counter. Numbers of copies that then fail are skipped, never reused.
-  Future<int> reserveBarcodes(int count) async {
-    final counter = await schoolDocument('counters', 'libraryCopy');
+  /// Takes the numbers for [count] copies of a bulk import at once, so its parallel transactions never
+  /// contend on a counter: accession numbers after the branch's highest and the sheet's [highest], else
+  /// system `LB` barcodes. Numbers of copies that then fail are skipped, never reused.
+  Future<({List<String> codes, bool areAccessionNumbers})> reserveImportNumbers(
+    int count, {
+    required int highest,
+  }) async {
+    final accession = await schoolDocument('counters', 'libraryAccession');
+    final barcode = await schoolDocument('counters', 'libraryCopy');
     return FirebaseFirestore.instance.runTransaction((transaction) async {
+      final last =
+          (await transaction.get(accession)).data()?['last'] as int? ?? 0;
+      final from = last > highest ? last : highest;
+      if (from > 0) {
+        if (from + count > last) {
+          transaction.set(accession, {
+            'last': from + count,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+        return (
+          codes: [
+            for (var number = from + 1; number <= from + count; number++)
+              '$number',
+          ],
+          areAccessionNumbers: true,
+        );
+      }
+      if (count == 0) {
+        return (codes: <String>[], areAccessionNumbers: false);
+      }
       final next =
-          ((await transaction.get(counter)).data()?['next'] as int?) ?? 0;
-      transaction.set(counter, {
+          (await transaction.get(barcode)).data()?['next'] as int? ?? 0;
+      transaction.set(barcode, {
         'next': next + count,
         'updatedAt': FieldValue.serverTimestamp(),
       });
-      return next + 1;
+      return (
+        codes: [
+          for (var number = next + 1; number <= next + count; number++)
+            systemBarcode(number),
+        ],
+        areAccessionNumbers: false,
+      );
     });
+  }
+
+  /// The number last given to a copy: the accession number, else the system barcode, else null.
+  Future<({String number, bool isAccession})?> lastCopyNumber() async {
+    final accession = await (await schoolDocument(
+      'counters',
+      'libraryAccession',
+    )).get();
+    if (accession.data()?['last'] case final int last) {
+      return (number: '$last', isAccession: true);
+    }
+    final barcode = await (await schoolDocument(
+      'counters',
+      'libraryCopy',
+    )).get();
+    if (barcode.data()?['next'] case final int next when next > 0) {
+      return (number: systemBarcode(next), isAccession: false);
+    }
+    return null;
   }
 
   /// Starts a bulk import of [fileName] into [libraryId]; returns its ID. The titles, copies and

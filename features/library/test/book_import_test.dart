@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_library/src/import/book_import.dart';
 import 'package:school_library/src/import/book_import_matching.dart';
+import 'package:school_library/src/models/library_copies.dart';
 
 const _lookups = BookImportLookups(
   libraryId: 'library-1',
@@ -74,7 +75,35 @@ void main() {
     });
   });
 
+  test('numbering continues from the highest plain accession number', () {
+    expect(highestAccession(['0001', '5684', 'ACC-9999', '2024/001']), 5684);
+    expect(highestAccession(['ACC-1']), 0);
+  });
+
+  test('a plain-number barcode is the accession number when none is given', () {
+    expect(accessionsFor(['5690', 'BC-1'], null), ['5690', '']);
+    expect(accessionsFor(['5690', 'BC-1'], ['12', 'A-2']), ['12', 'A-2']);
+    expect(accessionsFor(['9780140461190'], null), isNull);
+    expect(accessionsFor(null, ['7']), ['7']);
+  });
+
   group('values', () {
+    test('reads NA and dashes as empty', () async {
+      final plan = await planBookImport(
+        _sheet([
+          ['', 'Wings of Fire', 'NA', '-NA-', 'Biography', '-'],
+          ['', 'N.A', 'Na Kim', '', 'Biography', 'good'],
+        ]),
+        _lookups,
+      );
+      final book = plan.books.single;
+      expect(plan.unknownAuthorLines, [2]);
+      expect(book.book['publisher'], isNull);
+      expect(book.copies.single.condition, 'good');
+      expect(plan.issues.single.line, 3);
+      expect(plan.issues.single.errors.single.column, 'title');
+    });
+
     test('suggests a condition for a known word', () async {
       final plan = await planBookImport(
         _sheet([

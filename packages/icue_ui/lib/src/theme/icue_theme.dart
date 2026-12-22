@@ -185,6 +185,18 @@ abstract final class IcueTheme {
         ),
       ),
 
+      // Material 3 paints a hovered "on" thumb with primaryContainer, which here is a dark
+      // brand colour that disappears into the track.
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected) &&
+                  !states.contains(WidgetState.disabled)
+              ? scheme.onPrimary
+              : null,
+        ),
+      ),
+
       // Icon defaults
       iconTheme: IconThemeData(color: scheme.onSurface),
       visualDensity: VisualDensity.standard,

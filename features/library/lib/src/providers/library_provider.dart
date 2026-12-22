@@ -6,6 +6,7 @@ import 'package:injectable/injectable.dart';
 import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:routes/routes.dart';
 import 'package:school_library/src/import/book_import.dart';
+import 'package:school_library/src/models/library_copies.dart';
 import 'package:school_library/src/models/library_fines.dart';
 import 'package:school_library/src/models/library_imports.dart';
 import 'package:school_library/src/models/library_incidents.dart';
@@ -589,18 +590,39 @@ class LibraryProvider extends LoadingProvider {
     required String libraryId,
   }) => _writes.startImport(fileName: fileName, libraryId: libraryId);
 
-  /// [batchesPerBook] with system barcodes reserved for every copy that has none, taken from the
-  /// counter in one go so the books' parallel writes never contend on it.
+  /// [batchesPerBook] with numbers reserved for every copy that has no barcode
+  /// ([LibraryWrites.reserveImportNumbers]).
   Future<List<List<Map<String, Object?>>>> reserveImportBarcodes(
     List<List<Map<String, Object?>>> batchesPerBook,
   ) async {
-    final count = awaitingBarcodes(batchesPerBook);
-    if (count == 0) return batchesPerBook;
-    final first = await _writes.reserveBarcodes(count);
-    return withReservedBarcodes(batchesPerBook, [
-      for (var index = 0; index < count; index++) systemBarcode(first + index),
-    ]);
+    final reserved = await _writes.reserveImportNumbers(
+      awaitingBarcodes(batchesPerBook),
+      highest: highestAccession([
+        for (final batches in batchesPerBook)
+          for (final batch in batches)
+            ...?accessionsFor(
+              (batch['barcodes'] as List?)?.cast<String>(),
+              (batch['accessionNumbers'] as List?)?.cast<String>(),
+            ),
+      ]),
+    );
+    final numbered = withReservedBarcodes(batchesPerBook, reserved.codes);
+    if (!reserved.areAccessionNumbers) return numbered;
+    return [
+      for (final batches in numbered)
+        [
+          for (final batch in batches)
+            {
+              ...batch,
+              if (batch['reservedBarcodes'] != null)
+                'accessionNumbers': batch['reservedBarcodes'],
+            },
+        ],
+    ];
   }
+
+  Future<({String number, bool isAccession})?> lastCopyNumber() =>
+      _writes.lastCopyNumber();
 
   /// Counts import [importId] once (titles, copies, Overview, search, audit); null with
   /// [errorMessage] set when it failed, so the page can offer to finish it again.
