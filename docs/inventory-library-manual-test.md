@@ -31,7 +31,6 @@ For emulator testing:
 - **Full Admin / Testing Access**: Sign in through the app. In the Emulator UI (<http://localhost:4000/firestore>), locate `schools/<schoolId>/userAccess/<your uid>`. Ensure `permissions` contains the required keys (or all permissions below), `campusIds: [31, 32]`, and `hasAllCampuses: true`:
   - Inventory: `inventory.settings`, `inventory.items.manage`, `inventory.items.view`, `inventory.stock.view`, `inventory.stock.operate`, `inventory.issue.request`, `inventory.issue.approve`, `inventory.adjustment.approve`, `inventory.purchaseRequest.request`, `inventory.purchaseRequest.approve`, `inventory.procure.operate`, `inventory.assets.manage`, `inventory.assets.view`, `inventory.reports.view`.
   - Library: none; any non-parent staff user with the Library tile can do everything.
-- **Role Verification (Part 1.7 / 2.9)**: To simulate specific roles (e.g. `storekeeper`, `procurement`, `teacher`, `librarian`), edit the `permissions` array directly in the Emulator UI document or sign in as a user with that role.
 
 ### 0.3 Run the app
 
@@ -58,7 +57,7 @@ Launch config **icueadmin [Dev + Emulators · Android]** (or iOS). It signs in w
 
 ## Part 1 – Inventory
 
-Open **Inventory** from the dashboard. The Inventory hub shows 12 option grid tiles: Dashboard, Import, Reports, Items, Categories, Units, Stock, My requests, Issue requests, Purchase requests, Assets, Stores.
+Open **Inventory** from the dashboard. The Inventory hub shows these option tiles: Dashboard, Reports, Items, Categories, Units, Stock, My requests, Issue requests, Purchase requests, Assets, Stores.
 
 ### 1.1 Masters (Inv-1)
 
@@ -245,43 +244,6 @@ Open **Stock** from Inventory tiles.
 - [ ] On the return screen again, try to return Usable: `20` units (remaining outstanding is only 15).
 - [ ] **Expect** blocked: only 15 can still be returned.
 
-#### 1.2.13 Inter-Store Transfer Request
-
-- [ ] Open **Transfers** (from tile or Stock quick-action chip) → tap FAB **New Transfer**:
-  - Source store: `Central Main Store` (Campus 31)
-  - Destination store: `Science Lab Store` (Campus 32)
-  - Remarks: `Transfer surplus stationery to science faculty`
-  - Tap **+ Add item**: select `PEN-BLU-01`, Quantity: `20`.
-  - Tap **Submit Request** (or **Request Transfer**).
-- [ ] **Expect** transfer card created with number `TRF/<year>/<seq>`. Status is `Requested` (amber). Displays route `Central Main Store ➔ Science Lab Store` and `Inter-campus` badge.
-
-#### 1.2.14 Negative: Same Source and Destination Store
-
-- [ ] In **New Transfer**, select `Central Main Store` for both Source and Destination stores. Tap Request.
-- [ ] **Expect** blocked with error: "Source and destination stores must differ".
-
-#### 1.2.15 Transfer Dispatch
-
-- [ ] As Storekeeper for `Central Main Store`, the transfer card shows `Ready to dispatch`. Tap it to open the transfer screen.
-- [ ] Tap **Dispatch transfer** and confirm in the dialog. (A user on another campus sees only "Waiting for the source store to dispatch the stock" and no button.)
-- [ ] **Expect**:
-  - Transfer status updates to `In Transit` (blue).
-  - `PEN-BLU-01` Available balance in `Central Main Store` drops from `80` to `60` (deducted immediately upon dispatch).
-  - `Science Lab Store` balance remains `0` (stock is in transit).
-
-#### 1.2.16 Transfer Partial Receipt & Shortfall Discrepancy Recording
-
-- [ ] Switch Store selector to `Science Lab Store` (or open transfer as receiving storekeeper).
-- [ ] Open the transfer card (`Confirm receipt on arrival`). In the Items card:
-  - Enter `25` for **Receive now**. **Expect** it is refused: at most 20 can be received. Then enter `15` (5 units short / damaged in transit).
-  - Switch ON **"Close transfer after this receipt"** (anything not received is recorded as a permanent shortfall).
-  - Tap **Confirm receipt** and confirm the shortfall dialog.
-- [ ] **Expect**:
-  - Transfer status updates to `Received` (green).
-  - `PEN-BLU-01` Available balance in `Science Lab Store` increases from `0` to `15`.
-  - Transfer card displays red shortfall badge: *"Shortfall: 5 units"*.
-  - Discrepancy of 5 units is logged permanently in transfer audit records.
-
 #### 1.2.17 Stock Adjustment with Reason
 
 - [ ] In `Central Main Store`, tap `PEN-BLU-01` balance card → select **Adjust quantity**:
@@ -467,34 +429,9 @@ Open **Assets** from Inventory tiles.
 
 ---
 
-### 1.5 Scanning & Import (Inv-8)
+### 1.5 Scanning (Inv-8)
 
 #### Barcode & Code Scanning
-
-#### Data Import (Inv-8)
-
-- [ ] 1.5.7 **Catalog CSV Import**:
-  - Open **Import** from Inventory tiles.
-  - Select import kind: **Items**.
-  - In the CSV text area, paste CSV with header:
-
-    ```csv
-    code,name,categoryCode,stockUnit,tracking,reorderLevel,defaultPrice
-    NOTE-RULE-01,Ruled Notebook (200 pages),STA,pcs,quantity,20,45.00
-    CALC-SCI-01,Scientific Calculator,INVALID_CAT,pcs,quantity,5,650.00
-    PEN-BLU-01,Duplicate Blue Pen,STA,pcs,quantity,10,15.00
-    ```
-
-  - Tap **Run import**.
-  - **Expect** row-level summary:
-    - Row 1: `Success` (created in catalog).
-    - Row 2: `Error: Category with code "INVALID_CAT" does not exist`.
-    - Row 3: `Error: Item code "PEN-BLU-01" already exists`.
-- [ ] 1.5.8 Negative: Idempotent Re-Import:
-  - Tap Run import again with the same data.
-  - **Expect** 0 imported; Row 1 now fails with duplicate code error; no duplicates created.
-
----
 
 ### 1.6 Dashboard and Reports (Inv-7)
 
@@ -527,30 +464,9 @@ Open **Assets** from Inventory tiles.
 
 ---
 
-### 1.7 Permissions & Cross-Campus Security (Inventory)
-
-Edit permissions in `schools/<schoolId>/userAccess/<uid>` via Emulator UI (or sign in as matching role):
-
-- [ ] 1.7.1 **Role: `teacher`**:
-  - Set permissions: `inventory.issue.request`, `inventory.purchaseRequest.request`, `inventory.assets.view`.
-  - Restart / reload app.
-  - **Expect**: Only My requests, Purchase requests, and Assets tiles are visible. Stores, Stock management and Reports are hidden.
-- [ ] 1.7.2 **Role: `storekeeper`**:
-  - Set permissions: `inventory.items.view`, `inventory.stock.view`, `inventory.stock.operate`, `inventory.issue.request`, `inventory.purchaseRequest.request`, `inventory.assets.manage`, `inventory.assets.view`.
-  - **Expect**: Full operational access to Stock (Receive, Issue, Transfers, Damaged/Expired).
-- [ ] 1.7.3 **Role: `procurement`**:
-  - Set permissions: `inventory.items.view`, `inventory.stock.view`, `inventory.purchaseRequest.request`, `inventory.procure.operate`, `inventory.assets.view`.
-  - **Expect**: Full access to Purchase requests. Prohibited from executing physical store receipts, stock issues, or manual balance adjustments.
-- [ ] 1.7.4 **Campus Isolation**:
-  - In `userAccess/<uid>`, set `campusIds: [32]` (Campus 32 only) and `hasAllCampuses: false`.
-  - Open Stock Overview.
-  - **Expect**: Only Campus 32 stores (`Science Lab Store`) and records are visible. Campus 31 stores (`Central Main Store`) are excluded.
-
----
-
 ## Part 2 – Library
 
-Open **Library** from the dashboard. The Library hub displays 15 option grid tiles: Dashboard, Catalogue, Copies, Categories, Libraries, Circulation, Reservations, Members, Borrowing policies, Fines & Penalties, Lost & Damaged, Transfers, Stock verification, Reports, Import.
+Open **Library** from the dashboard. The Library hub shows these option tiles: Dashboard, Catalogue, Copies, Categories, Libraries, Circulation, Members, Borrowing policies, Fines & Penalties, Lost & Damaged, Reports, Import.
 
 ### 2.1 Masters (Lib-1)
 
@@ -638,7 +554,7 @@ Open **Library** from the dashboard. The Library hub displays 15 option grid til
 - [ ] 2.2.1 **Acquire Copies for Title 1 ("Wings of Fire")**:
   - Open "Wings of Fire" details → scroll to Physical Copies section → tap **Acquire copies**:
     - Book Type: `Purchase`
-    - Target Library: `Central High School Library` 
+    - Target Library: `Central High School Library`
     - Quantity: `3`
     - Unit Price: `320.00`
     - Vendor / donor: `Apex Educational Supplies Ltd.`
@@ -652,7 +568,7 @@ Open **Library** from the dashboard. The Library hub displays 15 option grid til
     - SnackBar offers "Print labels" action.
 - [ ] 2.2.2 **Acquire Copy for Title 2 ("Pride and Prejudice")**:
   - Open "Pride and Prejudice" details → tap **Acquire copies**:
-    - Library: `Central High School Library` 
+    - Library: `Central High School Library`
     - Quantity: `1`
     - Unit Price: `280.00`
     - Shelf: `Shelf F-03`
@@ -687,7 +603,7 @@ Open **Library** from the dashboard. The Library hub displays 15 option grid til
 
 - [ ] 2.3.1 **Create Student Policy**:
   - Open **Settings → Borrowing policies** → tap **+ Policy**:
-    - Library: `Central High School Library` 
+    - Library: `Central High School Library`
     - Applies to: `Students`
     - Policy name: `Student Policy`
     - Max books allowed: `2`
@@ -700,7 +616,7 @@ Open **Library** from the dashboard. The Library hub displays 15 option grid til
     - Tap **Save**. **Expect** Policy created for `Central High School Library` · Students · All other categories.
 - [ ] 2.3.2 **Create Teacher Policy**:
   - Add Policy 2:
-    - Library: `Central High School Library` 
+    - Library: `Central High School Library`
     - Applies to: `Teachers`
     - Policy name: `Teacher Borrowing Policy`
     - Max books allowed: `5`
@@ -780,47 +696,6 @@ Open **Circulation** from Library tiles.
 
 ---
 
-### 2.5 Reservations & Hold Queue (Lib-5)
-
-Setup: Copy `ACC-000001` is currently on loan to Student 501. No other copies of "Wings of Fire" are available at `Central High School Library` (Copy 2 is under maintenance/quarantined, Copy 3 was moved to `Junior School Library`).
-
-- [ ] 2.5.1 **Queue Reservation 1 (Student 502)**:
-  - Open Catalogue → open "Wings of Fire" details → tap AppBar bookmark icon (tooltip: "Reserve book"):
-    - Person: `Student` `502`, found by name
-    - Library: `Central High School Library` 
-    - Tap **Reserve book**.
-  - **Expect** Reservation created with status `Waiting`; Queue Position is `1`.
-- [ ] 2.5.2 **Queue Reservation 2 (Student 503)**:
-  - Open **Reservations** from Library tiles → tap FAB **New reservation**:
-    - Person: `Student` `503`, found by name
-    - Select Book: `Wings of Fire`
-    - Library: `Central High School Library` 
-    - Tap **Reserve book**.
-  - **Expect** Reservation created with status `Waiting`; Queue Position is `2`.
-- [ ] 2.5.3 Negative: Reserving a Title with Available Shelf Copies:
-  - Attempt to place a reservation on "Pride and Prejudice" (which has available copy `ACC-000004`).
-  - **Expect** rejected with error ("Reservations cannot be placed while shelf copies are available in this library").
-- [ ] 2.5.4 Negative: Duplicate Active Reservation:
-  - Attempt to place another reservation for Student 502 on "Wings of Fire".
-  - **Expect** rejected with error ("Member already has an active reservation for this title").
-- [ ] 2.5.5 **Fulfill Reservation on Return (Hold Activation)**:
-  - In Circulation, return copy `ACC-000001` (issued to Student 501) by entering `ACC-000001` in the Return/Renew field → tap **Return**.
-  - **Expect**:
-    - Copy status does NOT become available to general circulation; status transitions to `Reserved` (purple pill).
-    - Student 502's reservation status changes from `Waiting` to `Ready`.
-    - Outbox records notification `library-rsv-ready__...` notifying Student 502.
-- [ ] 2.5.6 Negative: Issuing a Held Copy to Another Member:
-  - In Circulation, choose student `503` (queue position 2). Enter held copy `ACC-000001` in issue field.
-  - **Expect** rejected with error ("Copy is currently held on reservation for Member 502").
-- [ ] 2.5.7 **Issue Held Copy to Target Member**:
-  - In Circulation, choose student `502`. Enter `ACC-000001` in issue field.
-  - **Expect** Issue allowed; reservation status updates to `Fulfilled`; Student 502 has active loan.
-- [ ] 2.5.8 **Reservation Cancellation**:
-  - Open **Reservations** → tap Student 503's waiting reservation → tap **Cancel reservation**.
-  - **Expect** Reservation status moves to `Cancelled`.
-
----
-
 ### 2.6 Fines, Penalties, Lost & Damaged Incidents (Lib-6)
 
 #### Overdue Fine Calculation & Enforcement
@@ -879,79 +754,28 @@ Setup: Copy `ACC-000001` is currently on loan to Student 501. No other copies of
 
 ---
 
-### 2.7 Inter-Library Transfers & Verification (Lib-7)
-
-#### Inter-Library Transfers
-
-- [ ] 2.7.1 **Request Inter-Library Transfer**:
-  - Open **Transfers** from Library tiles → tap FAB **New transfer**:
-    - In the scan field, scan or enter accession no. `ACC-000001` (From library auto-populates as `Central High School Library`; with one eligible library it is pre-selected).
-    - To library: Select `Junior School Library` . The From library is not offered.
-    - Scan a copy from another library or an issued copy. **Expect** a message naming why it was refused.
-    - Remarks: `Required for Class 8 literature workshop`.
-    - Tap **Request transfer**.
-  - **Expect** the screen closes; the list shows `LTR/<financialYear>/<seq>` with status `Requested`.
-- [ ] 2.7.2 **Approve and Dispatch Transfer**:
-  - Tap the transfer card to open the transfer screen (a card with `Needs your approval` is waiting on you):
-    - Tap **Approve transfer** and confirm. Status becomes `Approved`.
-    - Tap **Dispatch copies** and confirm.
-  - **Expect** the progress strip reaches `In transit`; copy `ACC-000001` marked `In Transit`.
-- [ ] 2.7.3 Negative: Issuing an In-Transit Copy:
-  - In Circulation, attempt to issue `ACC-000001` while in transit.
-  - **Expect** rejected with error ("Copy is currently in transit between libraries").
-- [ ] 2.7.4 **Receive Transfer at Destination Library**:
-  - Open the transfer as a receiving librarian (`Junior School Library` campus; card shows `Confirm receipt on arrival`).
-  - Copies are ticked by default; set `ACC-000001` condition (Good / Fair / Poor), optionally enter a shelf and remarks.
-  - Tap **Confirm receipt (1)**.
-  - **Expect** Transfer marked `Received`; copy `ACC-000001` now belongs to `Junior School Library` with the chosen condition and is available for circulation at `Junior School Library`. Unticking a copy leaves it in transit (`Partly received`) and it can be received later.
-- [ ] 2.7.4a **Filters and visibility**:
-  - Use the status chips on the Transfers list. **Expect** the list narrows and an empty filter offers **Show all transfers**.
-  - As a librarian limited to one campus, **Expect** both outgoing and incoming transfers are listed.
-
-#### Library Stock Verification
-
-- [ ] 2.7.5 **Initiate Library Stock Verification**:
-  - Open **Stock verification** from Library tiles → tap FAB **New verification**:
-    - Library: Select `Central High School Library` .
-    - Shelf: Leave blank (whole library) or enter shelf code.
-    - Tap **Start counting**.
-  - **Expect** Session created (`STK/...`); status `Counting`. Active loans are flagged as on loan and excluded from shelf discrepancies.
-- [ ] 2.7.6 **Barcode Scanning & Reconciliation**:
-  - In `VerificationSheet`, scan expected accession numbers into the scan field.
-  - Scan an unexpected copy (e.g. belonging to `Junior School Library`).
-  - Leave one shelf copy unscanned (simulating a missing book).
-  - Tap **Submit count**. Status moves to `Submitted`.
-  - Review corrections:
-    - Under Missing: tick checkbox **"Mark as lost"** for missing copy (unticked copies stay recorded for investigation).
-    - Under Unexpected: tick checkbox **"Move into this library"**.
-    - Tap **Approve corrections**.
-  - **Expect** Session status becomes `Approved`; copy records and catalogue counts update accordingly.
-
----
-
-### 2.8 Dashboard, Reports, Import & Automation (Lib-8)
+### 2.8 Dashboard, Reports & Automation (Lib-8)
 
 #### Library Executive Dashboard
 
 - [ ] 2.8.1 **Dashboard KPI Validation**:
   - Open **Dashboard** from Library tiles. Toggle between **All Libraries** and `Central High School Library`.
-  - **Expect** 12 KPI cards match database counts:
+  - **Expect** the KPI cards match database counts:
     1. **Book titles**: catalogue titles count.
     2. **Physical copies**: total copies across selected scope.
     3. **Available copies**: copies currently on shelf.
     4. **Issued copies**: books currently on loan.
     5. **Overdue books**: loans past their due date.
-    6. **Reserved books**: waiting and held reservations.
-    7. **Lost books**: copies marked lost.
-    8. **Damaged books**: copies in damaged state.
-    9. **Student borrowers**: students who have borrowed or reserved.
-    10. **Teacher borrowers**: teachers who have borrowed or reserved.
-    11. **Pending returns**: loans due today.
-    12. **Outstanding fines**: total uncollected fines balance (₹).
+    6. **Lost books**: copies marked lost.
+    7. **Damaged books**: copies in damaged state.
+    8. **Student borrowers**: students who have borrowed.
+    9. **Teacher borrowers**: teachers who have borrowed.
+    10. **Pending returns**: loans due today.
+    11. **Outstanding fines**: total uncollected fines balance (₹).
 
-#### Reports Suite (All 15 Library Reports)
+#### Reports Suite (All Library Reports)
 
-- [ ] 2.8.2 **Execute and Validate All 15 Library Reports**:
+- [ ] 2.8.2 **Execute and Validate All Library Reports**:
   - Open **Reports** from Library tiles. Open each report and verify table columns:
     1. **Book catalogue**: titles, authors, publishers, editions, years, ISBNs, categories.
     2. **Accession register**: accession numbers, titles, libraries, shelves, acquired dates, prices.
@@ -964,44 +788,12 @@ Setup: Copy `ACC-000001` is currently on loan to Student 501. No other copies of
     9. **Lost books**: incident tickets, accession numbers, titles, charges.
     10. **Damaged books**: incident tickets, severity, repair status, incident status.
     11. **Books report**: dates, numbers, sources (purchase/donation), copies count, prices.
-    12. **Transfer report**: transfers log with from/to libraries, copies count, statuses.
-    13. **Verification report**: audit sessions, shelves, expected, missing, unexpected counts.
-    14. **Popular books**: titles ranked by borrowing frequency in period.
-    15. **Inactive books**: titles with copies but zero loans in period.
+    12. **Popular books**: titles ranked by borrowing frequency in period.
+    13. **Inactive books**: titles with copies but zero loans in period.
 - [ ] 2.8.3 **Export Capabilities**:
   - On **Accession register** and **Fine report**:
     - Tap **Copy CSV** → **Expect** formatted CSV copied to clipboard.
     - Tap **PDF** (or print action) → **Expect** PDF preview renders with library header and totals.
-
-#### Batch Import (CSV)
-
-- [ ] 2.8.4 **Import Catalogue CSV**:
-  - In **Import** from Library tiles, select **Catalogue**.
-  - Paste CSV with header:
-
-    ```csv
-    title,authors,category,isbn13,publisher,year
-    Discovery of India,Jawaharlal Nehru,History,9780143031031,Penguin,2004
-    Modern Physics,H.C. Verma,Unknown category,9788177091878,Bharti,2018
-    Wings of Fire: An Autobiography,A.P.J. Abdul Kalam,History,9788173711466,Universities Press,1999
-    ```
-
-  - Tap **Run import**.
-  - **Expect** summary shows 1 of 3 imported:
-    - Row 1: `Success`
-    - Row 2: `Error: Category "Unknown category" not found`
-    - Row 3: `Error: Title with this ISBN-13 already exists`
-- [ ] 2.8.5 **Import Copies CSV**:
-  - Select **Copies** import.
-  - Paste CSV:
-
-    ```csv
-    isbn13,library,quantity,price,shelf,condition,date
-    9780143031031,Central High School Library,2,400.00,Shelf H-01,good,2026-01-15
-    ```
-
-  - Tap **Run import**.
-  - **Expect** Accession numbers generated and copies created as `Available`.
 
 #### Scheduled Notification Automation [JOB]
 
@@ -1010,22 +802,7 @@ Setup: Copy `ACC-000001` is currently on loan to Student 501. No other copies of
   - **Expect**:
     - Loans due in 2 days receive `library-due-soon__...` outbox event.
     - Overdue loans past due date receive `library-overdue__...__<date>` outbox event.
-    - Reservation holds expiring within 24 hours receive `library-rsv-expiring__...`.
     - Re-executing on the same day produces no duplicate outbox events.
-
----
-
-### 2.9 Permissions & Role Security (Library)
-
-Edit permissions in `schools/<schoolId>/userAccess/<uid>`:
-
-- [ ] 2.9.1 **Role: `teacher`** (no Library permissions):
-  - Set permissions: none of `library.*`.
-  - Restart / reload app.
-  - **Expect**: No Library tile and no Library data readable.
-- [ ] 2.9.3 **Role: `librarian` (Campus Scoping)**:
-  - In `userAccess/<uid>`, set `campusIds: [32]` (Campus 32 only) and `hasAllCampuses: false`.
-  - **Expect**: Library views and circulation default to `Junior School Library` ; queries exclude Campus 31  loans and copies.
 
 ---
 

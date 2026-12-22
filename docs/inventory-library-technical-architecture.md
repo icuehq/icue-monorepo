@@ -53,7 +53,7 @@ Flutter ──signInWithCustomToken──▶ Firebase Auth ──▶ ID token (c
 | `personErpId` | ERP person ID (staff ID for staff/teachers) | `884` |
 | `wardStudentIds` | Student IDs (parents only) | `[5521, 5522]` |
 
-**Lifecycle**
+### Lifecycle
 
 - Flutter exchanges the token after every Node login and on app start when a Node session exists but Firebase has no user.
 - Node logout → Flutter also calls `FirebaseAuth.signOut()`.
@@ -108,7 +108,6 @@ Common fields on every document: `createdAt`, `createdBy` (uid), `updatedAt`, `s
 | `requests/{requestId}` | Idempotency: stored result of a completed callable, TTL 7 days. |
 | `auditLogs/{id}` | `{actor, action, ref, before, after, reason, at}`. Function-written only (FRS 16). |
 | `outbox/{eventKey}` | Pending notifications (§7). |
-| `imports/{importId}` (+`rows`) | Import jobs (§9). |
 | `devices/{uid}/tokens/{tokenHash}` | FCM tokens (§7.2). |
 
 ### 4.2 Inventory
@@ -117,7 +116,7 @@ Common fields on every document: `createdAt`, `createdBy` (uid), `updatedAt`, `s
 | --- | --- | --- |
 | `inventoryCategories` | name, parentId, status | Subcategory = `parentId` set |
 | `inventoryUnits` | code, name | Defaults seeded (FRS 10.4) |
-| `inventoryItems` | name, categoryId, subcategoryId, stockUnit, purchaseUnits `[{unit, factor}]`, tracking `quantity | batch | asset`, variantAttrs, minLevel, reorderLevel, defaultPrice, defaultLocation, imagePath | `categoryHistory` via audit log |
+| `inventoryItems` | name, categoryId, subcategoryId, stockUnit, purchaseUnits `[{unit, factor}]`, tracking `quantity \| batch \| asset`, variantAttrs, minLevel, reorderLevel, defaultPrice, defaultLocation, imagePath | `categoryHistory` via audit log |
 | `inventoryItems/{id}/variants` | attrs `{size, color}`, sku, status | Uniforms etc. |
 | `inventoryStores` | code, name, location, status | Department/location is a field on the store or balance |
 | `inventoryBalances/{storeId__itemId__variantId__batchId}` | quantityAvailable, quantityReserved, quantityDamaged, quantityExpired, totalQuantityReceived, totalQuantityIssued, unitCost, value, batchNumber, manufacturingDate, expiryDate, isBelowReorderLevel | **The only stock balance.** One doc per store × item × variant × batch (`-` when not applicable). |
@@ -128,9 +127,8 @@ Common fields on every document: `createdAt`, `createdBy` (uid), `updatedAt`, `s
 | `inventoryAdjustments` | balanceId, before, delta, after, reason, evidence, approval | Immutable after `completed` |
 | `inventoryUnavailableStock` | balanceId or assetId, quantity, reason, evidence, resolution, resolvedAt | FRS 10.12 register |
 | `inventoryPurchaseRequests` | storeId, lineItems `[{itemId, variantId, quantity, received, damaged}]` (no prices), itemIds, priority, requiredDate, status `open → partially_received → received`, or `closed` by hand, history | No approval; arrivals are recorded on the request |
-| `inventoryPurchaseOrders/{id}/revisions` | snapshot, changedBy, reason | Post-issue changes (FRS 10.16) |
 | `inventoryAssets` | itemId, serialNumber, make, model, purchaseDate, price, warranty `{start, end}`, condition, storeId, status (FRS 10.19), activeAssignmentId, rfidTag, imagePath | One doc per physical object |
-| `inventoryAssetAssignments` | assetId, assignee `{type: staff | student | department, personErpId}`, assignedAt, expectedReturn, conditionOut, ack, returnedAt, conditionIn | Top-level so parents/teachers can query their own |
+| `inventoryAssetAssignments` | assetId, assignee `{type: staff \| student \| department, personErpId}`, assignedAt, expectedReturn, conditionOut, ack, returnedAt, conditionIn | Top-level so parents/teachers can query their own |
 | `inventoryMaintenanceJobs` | assetId, issue, priority, technician, cost, partsUsed `[{itemId, quantity}]`, status (FRS 10.20), nextServiceDate | Parts used create `issue` movements |
 
 ### 4.3 Library
@@ -140,17 +138,15 @@ Common fields on every document: `createdAt`, `createdBy` (uid), `updatedAt`, `s
 | `libraries` | code, name, location, staffIds, contact, hours, status | |
 | `libraryCategories` | code, name, parentId, status | Defaults seeded (FRS 11.3) |
 | `libraryCatalogue` | title, subtitle, authors[], isbn10, isbn13, publisher, edition, year, language, categoryId, classIds[], classificationNumber, ddc, keywords, coverPath, status, identityKey | School-wide; shared across libraries |
-| `libraryCopies` | catalogueId, libraryId, shelf, barcode, accessionNumber (optional, tracking only), rfidTag, bookId, price, source, condition, status (FRS 11.5 + `in_transit`), activeLoanId, heldReservationId | One doc per physical book |
+| `libraryCopies` | catalogueId, libraryId, shelf, barcode, accessionNumber (optional, tracking only), rfidTag, bookId, price, source, condition, status (FRS 11.5), activeLoanId | One doc per physical book |
 | `libraryBooks` | type, catalogueId, quantity, libraryId, price, totalPrice, reference, barcodes | |
-| `libraryMembers/{personErpId}` | memberType `STUDENT | EMPLOYEE`, personErpId, classId (students), category (policy key), libraryIds, start, end, status, activeLoans, blocked | Document ID is the ERP ID (unique across students and staff) → no duplicate members |
+| `libraryMembers/{personErpId}` | memberType `STUDENT \| EMPLOYEE`, personErpId, classId (students), category (policy key), libraryIds, start, end, status, activeLoans, blocked | Document ID is the ERP ID (unique across students and staff) → no duplicate members |
 | `libraryBorrowingPolicies` | libraryId, memberType, categoryIds, maxBooks, loanDays, maxRenewals, fineType, fineAmount, graceDays, maxFine, status | Several per library and person type; a book's category (else its parent, else the catch-all with empty `categoryIds`) picks one; a category belongs to one active policy. |
-| `libraryLoans` | personErpId, barcode, catalogueId, libraryId, issuedDate, dueDate, renewals[], policySnapshot, status `active | returned | lost`, returnedDate, condition, overdueDays | `policySnapshot` frozen at issue (FRS 11.8) |
-| `libraryReservations` | personErpId, catalogueId, libraryId, status (FRS 11.12), createdAt, heldBarcode, fulfilledLoanId | Queue position is computed (count of earlier `waiting`), not stored |
+| `libraryLoans` | personErpId, barcode, catalogueId, libraryId, issuedDate, dueDate, renewals[], policySnapshot, status `active \| returned \| lost`, returnedDate, condition, overdueDays | `policySnapshot` frozen at issue (FRS 11.8) |
 | `libraryFines/{loanId__type}` | personErpId, loanId, type, fineCalculation, amount, waived, outstanding, status, waivers[] | Deterministic ID → fines cannot duplicate |
-| `libraryIncidents` | kind `lost | damaged`, barcode, personErpId, severity, photos, charge, repairStatus, resolution | FRS 11.14 |
-| `libraryTransfers` | fromLibraryId, toLibraryId, lineItems `[{barcode, received, condition}]`, status `requested | approved | dispatched | partially_received | received` | |
+| `libraryIncidents` | kind `lost \| damaged`, barcode, personErpId, severity, photos, charge, repairStatus, resolution | FRS 11.14 |
 
-Parents and teachers read `libraryLoans`, `libraryFines`, `libraryReservations`, `inventoryAssetAssignments` where `memberErpId`/`assignee.personErpId` matches their claim, so those docs carry a flat `personErpId` field for rule and index use.
+Parents and teachers read `libraryLoans`, `libraryFines`, `inventoryAssetAssignments` where `memberErpId`/`assignee.personErpId` matches their claim, so those docs carry a flat `personErpId` field for rule and index use.
 
 ---
 
@@ -182,12 +178,9 @@ Names below are logical; they deploy as `<group>-<name>` (`session.sync` → `se
 | Copies | `library.book.delete` (a never-borrowed title with its copies, acquisitions and title key; with `libraryId`, only its copies in that library), `library.copy.update/move`, `library.import.finish` (counts a bulk book import once, §9) |
 | Members | `library.member.upsert/setStatus` |
 | Circulation | Client transactions (`LoanWrites`): issue, return, renew, mark lost. Notices come from `notices.ts` triggers. |
-| Reservations | Client transactions (`LoanWrites`): reserve, cancel. |
 | Fines | Read-only. Fines never block borrowing; the issue desk lists the member's pending fines. A dismissed lost-copy incident waives its fine (`LoanWrites`). |
 | Incidents | Client transactions (`LoanWrites`): report, resolve. |
-| Transfers | `library.transfer.request/approve/dispatch/receive` |
 | Files | `files.getUploadPath` (returns an authorised Storage path) |
-| Import/Export | `import.validate`, `import.commit` |
 
 ### 5.2 Triggers and schedules
 
@@ -195,7 +188,6 @@ Names below are logical; they deploy as `<group>-<name>` (`session.sync` → `se
 | --- | --- | --- |
 | `onRolePermissionsChange` | Firestore update on `config/rolePermissions` | Recompute `userAccess` for that school |
 | `outboxSend` | Firestore create on `outbox/*` | Send FCM, mark sent / retry / drop dead tokens |
-| `importWorker` | Task queue (`onTaskDispatched`) | Process 400-row chunks of a committed import |
 | `dailyInventory` | `onSchedule` 06:00 Asia/Kolkata | Move expired batches to `quantityExpired`; near-expiry, warranty and maintenance-due notifications |
 | `dailyLibrary` | `onSchedule` 07:00 Asia/Kolkata | Due-soon, overdue, membership-expiring notifications; finishes bulk book imports left `running` for 6 hours (`finishStaleImports`) |
 
@@ -207,7 +199,7 @@ Scheduled jobs are idempotent: notification keys are deterministic (§7.1), and 
 
 These are enforced in Functions transactions and covered by unit tests.
 
-**Inventory**
+### Inventory
 
 - `quantityAvailable` never goes below 0. Issue and negative adjustments check it in the same transaction that decrements it.
 - Expired batches (`expiryDate < today`) cannot be issued even before the daily job moves them, so the check doesn't depend on the job having run.
@@ -218,18 +210,16 @@ These are enforced in Functions transactions and covered by unit tests.
 - Asset: `activeAssignmentId` set ⇒ cannot assign again. `retired`/`disposed` ⇒ cannot assign. Maintenance status drives asset status.
 - Masters with history (`inventoryMovements` exist) cannot be deleted; only deactivated. Deactivated categories/items are rejected for new transactions.
 
-**Library**
+### Library
 
-- Issue transaction: member active and not blocked; applicable policy exists (`libraryId + memberCategory`); `activeLoans < maxBooks`; category not restricted; copy `available` (or `reserved` with `heldReservationId` for this member); copy `activeLoanId` empty. Sets `activeLoanId`, `status=issued`, increments `activeLoans`.
+- Issue transaction: member active and not blocked; applicable policy exists (`libraryId + memberCategory`); `activeLoans < maxBooks`; category not restricted; copy `available`; copy `activeLoanId` empty. Sets `activeLoanId`, `status=issued`, increments `activeLoans`.
 - Due date = issue date + `loanDays` (from the frozen snapshot on renewal too).
-- Renewal: `renewals < maxRenewals`; rejected if a `waiting` reservation exists for that catalogue in that library; overdue loans are never renewed.
-- Return: only against `activeLoanId`; condition `good` → copy goes to the reservation queue or `available`; `damaged` → `damaged` + incident (never auto-available).
+- Renewal: `renewals < maxRenewals`; overdue loans are never renewed.
+- Return: only against `activeLoanId`; condition `good` → `available`; `damaged` → `damaged` + incident (never auto-available).
 - Fine on return per `policySnapshot`: per-day `min((overdueDays − grace) × amount, maxFine)`, fixed, or none (tracking). Lost → replacement charge; damage → penalty. Fine doc ID `loanId__type` makes duplicates impossible.
 - Waiver stores a reason and is audited.
-- Reservation: one active reservation per member × catalogue (deterministic check in transaction); member's policy must allow it; queue ordered by `createdAt`.
-- In-transit copies cannot be issued. Lost/withdrawn copies are never available again; replacements get new barcodes.
 
-**Common**
+### Common
 
 - Unique codes via `uniqueKeys` in the same transaction.
 - Completed transactions are immutable; corrections are new transactions (adjustment, reversal) that reference the original.
@@ -271,7 +261,7 @@ FRS 10.22 says "respect existing ERP notification preferences". Functions do not
 
 ### 8.1 Firestore
 
-```
+```text
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -315,18 +305,7 @@ Ceiling: file read access is per-module, not per-record. Per-record checks would
 
 ## 9. Import and export
 
-**Import** (FRS 14)
-
-1. Client downloads the template (static `.xlsx`/`.csv` per type, generated in Flutter from column definitions shared with the Function).
-2. Upload to `<branch>/imports/{importId}/source.xlsx`.
-3. `import.validate {importId, type, columnMap}`: parses (`exceljs` / `csv-parse`), applies the column map, validates each row (required fields, references, duplicates within file and against `uniqueKeys`), writes `imports/{id}/rows` with `ok|error|warning|duplicate` and returns the summary.
-4. Client previews rows/errors (paginated).
-5. `import.commit {importId, overwrite: false}`: enqueues `importWorker` tasks per 400 rows; each chunk is one transaction through the same code path as the single-record callable (so every rule above applies). `overwrite: true` requires `*.settings` permission.
-6. `imports/{id}` keeps the final summary forever (import history).
-
-Types: inventory categories, items, opening stock, stores, assets; library catalogue, copies, member mapping.
-
-**Library books import** (client-side, `features/library`; replaces the generic flow above for the catalogue)
+**Library books import** (client-side, `features/library`; the only import)
 
 1. The page checks the whole sheet in the browser, then creates `libraryImports/{importId}` (file, library, `status: running`).
 2. Each book is written by the client as a single add would be (`saveBook`, then `addCopies` per 200 copies), and every title, copy and `libraryBooks` record it creates carries `importId`. `firestore.rules` accepts `importId` only on create, in the caller's own running import (and its library); `importFinishedBy` is never written by a client.
@@ -334,7 +313,7 @@ Types: inventory categories, items, opening stock, stores, assets; library catal
 4. At the end the page calls `library.import.finish` (`functions/src/library/imports.ts`, up to 60 minutes). It reads the import's copies and titles, updates each touched title's `copyCount`, `availableCopies`, `holdings` and `libraryIds` and the `libraryStats/overall` figures in transactions of 200 titles (each title stamped `importFinishedBy`, which the triggers also skip and which makes a rerun skip titles already counted), writes the search mirror in bulk, writes one audit entry (`auditLogs/libraryImport_{importId}`, action `libraryBook.import`) and sets `status: done`.
 5. An import whose page closed before the end stays `running`: the page lists the user's unfinished imports with a Finish button, and `dailyLibrary` finishes any left for 6 hours. Until then its books exist but are missing from search and the counts.
 
-**Export**
+### Export
 
 - Lists on screen: CSV/XLSX generated client-side from the rows already loaded (current page or "all" up to 5000 rows).
 - Reports: Flutter pages through the report query (same rules as the list), resolves person names via Node per page, and writes CSV/XLSX (`excel`) or PDF (`pdf`). A progress indicator keeps the UI responsive. Ceiling: very large exports (100k+ rows) are slow in the browser; move to a Function once names are not needed or Node is callable server-side.
@@ -368,7 +347,7 @@ Types: inventory categories, items, opening stock, stores, assets; library catal
 
 ## 12. Repository layout
 
-```
+```text
 firebase/
   firebase.json            # firestore, storage, functions (region asia-south1), emulators
   .firebaserc              # default: icueadmin-dev (alias dev); prod alias icueadmin
@@ -382,8 +361,7 @@ firebase/
       index.ts             # exports
       shared/              # callable wrapper, auth/access, counters, uniqueKeys, audit, outbox, years
       inventory/           # one file per area: masters, stock, procurement, assets, jobs
-      library/             # masters, copies, members, circulation, reservations, fines, transfers, jobs
-      io/                  # import, export
+      library/             # masters, copies, members, circulation, fines, jobs
     test/                  # vitest: pure business logic + emulator tests for transactions
   rules-tests/             # @firebase/rules-unit-testing against the emulator
 features/
@@ -436,6 +414,6 @@ Inventory first (it drives most shared pieces), Library second, following FRS §
 | --- | --- |
 | 0 | `firebase/` scaffold, emulators, Node `firebaseToken` endpoint, Flutter exchange, `session.sync`, `userAccess`, permission map, callable wrapper (idempotency, audit, counters, uniqueKeys), token dual-write, outbox sender, rules test harness |
 | Inv 1–8 | Per FRS §28 |
-| Lib 1–8 | Per FRS §29 (reuses Phase 0 and the import/export patterns from Inventory) |
+| Lib 1–8 | Per FRS §29 (reuses Phase 0) |
 
 Each phase ships: Functions + rules + rules tests + Function unit tests + Dart models/services + icueadmin screens.

@@ -33,7 +33,6 @@ describe('assets and maintenance', () => {
     const access = { personErpId: 5 };
     await db().doc(`${BRANCH}/userAccess/1`).set(access);
     await db().doc(`${BRANCH}/userAccess/asset`).set(access);
-    await db().doc(`${BRANCH}/userAccess/both`).set(access);
     store = (await seedStore({ name: 'Main' })).id;
     await db().collection(`${BRANCH}/inventoryUnits`).add({ storeId: store, name: 'pcs' });
     await run(masters.seedDefaults, {}, '1');
@@ -238,8 +237,8 @@ describe('assets and maintenance', () => {
     await save({ id: maintenanceJob.id, priority: 'urgent' });
     expect((await get(`inventoryMaintenanceJobs/${maintenanceJob.id}`))!.priority).toBe('urgent');
 
-    const set = (result: Record<string, unknown>, uid = 'asset') =>
-      run(m.setStatus, { id: maintenanceJob.id, ...result }, uid);
+    const set = (result: Record<string, unknown>) =>
+      run(m.setStatus, { id: maintenanceJob.id, ...result });
     expect(await code(set({ status: 'assigned' }))).toBe('failed-precondition'); // technician
     await set({ status: 'assigned', technician: 'Acme Service' });
     await set({ status: 'in_progress' });
@@ -247,8 +246,7 @@ describe('assets and maintenance', () => {
 
     await seedBalance(store, ink, 10, 4);
     const parts = [{ itemId: ink, storeId: store, quantity: 2 }];
-    expect(await code(set({ status: 'waiting_for_parts', parts }))).toBe('failed-precondition'); // no stock access
-    await set({ status: 'waiting_for_parts', parts }, 'both');
+    await set({ status: 'waiting_for_parts', parts });
     expect((await get(`inventoryBalances/${store}__${ink}__-__-`))!.quantityAvailable).toBe(8);
     expect((await get(`inventoryMaintenanceJobs/${maintenanceJob.id}`))!.partsUsed).toMatchObject([
       { itemId: ink, quantity: 2 },

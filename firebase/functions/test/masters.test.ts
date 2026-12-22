@@ -46,7 +46,7 @@ describe('inventory masters', () => {
 
   it('keeps categories and units per store', async () => {
     const other = (await seedStore({ name: 'Lab' })).id;
-    expect(await run(masters.seedDefaults, {})).toEqual({ categories: 15 });
+    expect(await run(masters.seedDefaults, {})).toEqual({ categories: 14 });
     await expect(newItem({ storeId: other })).rejects.toMatchObject({
       code: 'failed-precondition',
     });

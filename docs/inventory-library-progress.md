@@ -54,13 +54,13 @@ feature package, icueadmin screens (files under 500 lines), and DI registration.
 | Phase | Scope (FRS) | Status | Commit |
 | --- | --- | --- | --- |
 | Inv-1 | Categories, units, items, tracking methods, variants, stores (10.2–10.5) | done, not deployed | – (committed) |
-| Inv-2 | Stock overview, receiving, issuance, returns, transfers, adjustments, damaged/expired/lost (10.6–10.12) | done, not deployed | – (committed) |
-| Inv-3 | Purchase requests, approvals, vendors (10.13–10.14) | done, not deployed | – (committed) |
-| Inv-4 | Quotations, comparison, purchase orders, PO PDF (10.15–10.16) | done, not deployed | – |
-| Inv-5 | Goods receiving/inspection, vendor invoices (10.17–10.18) | done, not deployed | – |
+| Inv-2 | Stock overview, receiving, issuance, returns, transfers, adjustments, damaged/expired/lost (10.6–10.12) | done, not deployed (transfers removed) | – (committed) |
+| Inv-3 | Purchase requests, approvals, vendors (10.13–10.14) | done, not deployed (purchase requests only; vendors and approvals removed) | – (committed) |
+| Inv-4 | Quotations, comparison, purchase orders, PO PDF (10.15–10.16) | removed | – |
+| Inv-5 | Goods receiving/inspection, vendor invoices (10.17–10.18) | removed | – |
 | Inv-6 | Assets, assignment, maintenance (10.19–10.20) | done, not deployed | – |
 | Inv-7 | Reports, notifications, dashboard (10.1, 10.21–10.23) | done, not deployed | – |
-| Inv-8 | Scanning, RFID, offline, import/export (§11, §14, §9) | done, not deployed | – |
+| Inv-8 | Scanning, RFID, offline, import/export (§11, §14, §9) | done, not deployed (CSV import removed) | – |
 
 Inventory definition of done: FRS §31.
 
@@ -72,9 +72,9 @@ Inventory definition of done: FRS §31.
 | Lib-2 | Copies, accession numbers, book, barcodes (11.5–11.6) | done, not deployed | d3f48e8 |
 | Lib-3 | Memberships, borrowing policies (11.7–11.8) | done, not deployed | abb3f9d |
 | Lib-4 | Issue, return, renewal (11.9–11.11) | done, not deployed | 04fe97f |
-| Lib-5 | Reservations, waiting lists (11.12) | done, not deployed | 0ab4b80 |
+| Lib-5 | Reservations, waiting lists (11.12) | removed | 0ab4b80 |
 | Lib-6 | Fines, lost and damaged books (11.13–11.14) | done, not deployed | 44c1383 |
-| Lib-7 | Inter-library transfers, stock verification (11.15–11.16) | in progress (backend done; UI pending) | – |
+| Lib-7 | Inter-library transfers, stock verification (11.15–11.16) | removed | – |
 | Lib-8 | Reports, notifications, dashboard, import/export, parent view (11.1, 11.17–11.18) | done, not deployed | – |
 
 Library definition of done: FRS §32.
@@ -149,6 +149,8 @@ Flutter:
 
 ### Inv-2
 
+**Status:** transfers and the goods receipt collection removed, stock writes are now client writes; see the log. The checklist records what was built.
+
 Collections: `inventoryBalances`, `inventoryMovements`, `inventoryReceipts`, `inventoryIssueRequests`, `inventoryIssues`, `inventoryReturns`, `inventoryTransfers`, `inventoryAdjustments`, `inventoryUnavailableStock`.
 
 Functions (`firebase/functions/src/inventory/stock.ts` ledger helper, `stock-ops.ts` callables):
@@ -171,6 +173,8 @@ Flutter:
 - [x] `melos run lint` passes (inventory, icueadmin); functions and rules tests pass
 
 ### Inv-3
+
+**Status:** vendors and purchase request approvals removed; see the log. The checklist records what was built.
 
 Collections: `inventoryVendors`, `inventoryPurchaseRequests` (approval history kept in `history`).
 
@@ -195,6 +199,8 @@ Flutter:
 
 ### Inv-4
 
+**Status:** removed (2026-11-24); see the log. The checklist records what was built.
+
 Collections: `inventoryQuotations`, `inventoryPurchaseOrders` (+ `revisions` subcollection).
 
 Client writes in `ProcurementWrites` (`inventory.procure.operate`; the callables in `orders.ts` were removed):
@@ -216,6 +222,8 @@ Flutter:
 - [x] `melos run lint` passes (inventory, icueadmin); functions and rules tests pass
 
 ### Inv-5
+
+**Status:** removed (2026-11-24); see the log. The checklist records what was built.
 
 Collections: `inventoryReceipts` (PO deliveries, `source: purchase_order`), `inventoryInvoices`.
 
@@ -282,6 +290,8 @@ Flutter:
 - [x] `melos run lint` passes (inventory, icueadmin); functions and rules tests pass
 
 ### Inv-8
+
+**Status:** CSV import removed; see the log. The checklist records what was built.
 
 Functions (`firebase/functions/src/inventory/`):
 
@@ -392,6 +402,8 @@ Flutter:
 
 ### Lib-5
 
+**Status:** removed; see the log. The checklist records what was built.
+
 Collection: `libraryReservations` (`personErpId` is the flat owner field for rules). Counter `RSV`.
 
 Functions (`firebase/functions/src/library/reservations.ts`, all `library.circulation.operate`, campus scoped through the library):
@@ -440,6 +452,8 @@ Flutter:
 - [x] Lint passes (library, icueadmin); functions build and tests pass
 
 ### Lib-7
+
+**Status:** removed, including the pending UI; see the log. The checklist records what was built.
 
 Collections: `libraryTransfers` (counter `LTR`), `libraryVerifications` (counter `LVR`).
 
@@ -592,9 +606,12 @@ Format: `date · phase · what changed from the architecture doc · why`.
 - 2026-11-12 · Inv/Lib · Text search callables (`inventory-item-search`, `library-catalogue-search`, `library-loans-search`) removed; web clients query the `search` database with Firestore Pipelines, other platforms hide search · SDK supports web only · untested locally (emulator has no text search), verify `search.rules` and the three searches on dev.
 - 2026-11-12 · Lib · Removed the server copy of circulation (`src/library/members.ts`, `test/circulation.ts`, `loans.test.ts`, `fines.test.ts`): production circulation is `LoanWrites` (Dart), so those tests checked code that never runs. `LoanWrites` still needs Dart unit tests (fake Firestore).
 - 2026-11-12 · Inv/Lib · Indexes pruned to the queries the code runs (Library 47→34, Inventory −3, +1 purchase requests `createdBy+status+createdAt`); Inventory server copies of `StockWrites` removed from `test/fixtures.ts` and `stock.test.ts`, and `Stock` keeps only what maintenance parts and the expiry job use · re-add an index with the screen that needs it.
+- 2026-12-22 · cleanup · Status brought in line with the code: reservations (Lib-5), library transfers and stock verification (Lib-7), inventory transfers and the inventory CSV import are no longer in the repo. Fixed two stale emulator tests (maintenance parts need no separate stock access; a new store gets 14 default categories) · the docs and tests still described removed behaviour.
 
 ## Open items
 
+- Store scoping does not cover asset maintenance jobs (no `storeId`), the Maintenance report or the asset Cloud Functions.
+- Default approver from Node for issue categories with no approvers (API pending; any staff until then).
 - `icueadmin` Firebase config is on the `prod` flavor; `dev` uses the real `icueadmin-dev` config (Android `src/dev/google-services.json`, iOS `ios/config/dev/GoogleService-Info.plist`, `lib/firebase_options_dev.dart`). Still to do on the Firebase side: confirm `icueadmin-dev` has Firestore (Standard, Native, `asia-south1`), Blaze plan and Auth enabled; upload the APNs key; add the dev Android SHA-1/SHA-256 if needed.
 - iOS now builds for both flavors (CocoaPods only, SPM off). To get there: Firebase plugins pinned to `firebase_core 5.0.0` / `firebase_analytics 13.0.0` / `firebase_crashlytics 6.0.0` / `firebase_messaging 17.0.0` (iOS SDK 12.19.0, the newest on CocoaPods trunk; `5.1.0` needs 12.19.3), `icue_face_sdk` on ML Kit 7, iOS minimum raised to 15.5, pods linked statically, and flavor xcconfigs fixed. Unpin Firebase once trunk has 12.19.3. Re-test face recognition on a device after the ML Kit 6→7 upgrade.
 - `ios/Podfile.lock` is untracked; decide whether to commit it.
