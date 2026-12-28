@@ -202,7 +202,7 @@ class StockProvider extends LoadingProvider {
   ) async =>
       (await run(() => _service.issuesOf(issueRequest), quiet: true)) ?? [];
 
-  /// Runs a client write (Receive Stock) or else a callable; returns its result (`id`, `number`) or null with [errorMessage] set.
+  /// Runs a client write (Add stock) or else a callable; returns its result (`id`, `number`) or null with [errorMessage] set.
   Future<Map<String, dynamic>?> act(
     String value,
     Map<String, Object?> data, {

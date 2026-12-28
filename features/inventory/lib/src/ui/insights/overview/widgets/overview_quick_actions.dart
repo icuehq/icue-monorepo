@@ -12,7 +12,7 @@ class OverviewQuickActions extends StatelessWidget {
     final theme = Theme.of(context);
     final actions = <(String, String, IconData, String, Color)>[
       (
-        'Receive stock',
+        'Add stock',
         'Record incoming deliveries',
         Icons.move_to_inbox_rounded,
         InventoryRoutes.inventoryReceive,

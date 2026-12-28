@@ -61,7 +61,7 @@ class _StockBalanceTableState extends State<StockBalanceTable> {
     final receiveAction = onReceive == null
         ? null
         : IcueTableAction(
-            label: 'Receive stock',
+            label: 'Add stock',
             icon: Icons.add_rounded,
             onPressed: onReceive,
           );

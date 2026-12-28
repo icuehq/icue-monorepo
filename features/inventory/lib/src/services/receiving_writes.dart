@@ -2,9 +2,9 @@ import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/src/services/stock_support.dart';
 
-/// Receive Stock.
+/// Add stock.
 class ReceivingWrites with StockSupport {
-  /// Receive Stock: adds each line to its store balance and the ledger (`receive` rows sharing one
+  /// Add stock: adds each line to its store balance and the ledger (`receive` rows sharing one
   /// receipt reference; there is no receipt document or number).
   Future<Map<String, dynamic>> confirmReceipt(Map<String, Object?> data) async {
     final today = todayIST();

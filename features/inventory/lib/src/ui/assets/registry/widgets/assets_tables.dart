@@ -48,7 +48,7 @@ class RegisteredAssetsTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const empty =
-        'No registered assets yet. Receive stock of an asset item, then '
+        'No registered assets yet. Add stock of an asset item, then '
         'register each unit from the Unregistered tab.';
     return PagedListTable<InventoryAsset>(
       title: 'Registered assets',

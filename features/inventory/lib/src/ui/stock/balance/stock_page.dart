@@ -95,7 +95,7 @@ class _StockPageState extends State<StockPage> {
           ? FloatingActionButton.extended(
               onPressed: () => _open(InventoryRoutes.inventoryReceive),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Receive stock'),
+              label: const Text('Add stock'),
             )
           : null,
       body: Column(
@@ -413,7 +413,7 @@ class _StockPageState extends State<StockPage> {
                                         )
                                       else
                                         IcueButton(
-                                          label: 'Receive stock',
+                                          label: 'Add stock',
                                           onPressed: () => _open(
                                             InventoryRoutes.inventoryReceive,
                                           ),

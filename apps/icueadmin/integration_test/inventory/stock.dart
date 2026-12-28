@@ -19,12 +19,12 @@ Future<void> stockSteps(WidgetTester tester) async {
     await fill(tester, 'Reference (optional)', reference);
     await tapLabel(tester, 'Add item');
     await tapContaining(tester, item);
-    await fill(tester, 'Quantity', quantity);
+    await fill(tester, 'Quantity to add', quantity);
     if (batch != null) {
       await fill(tester, 'Batch number', batch);
       await pickDate(tester, 'Expiry date', expiryDays!);
     }
-    await tapContaining(tester, 'Confirm Receiving');
+    await tapContaining(tester, 'Add to stock');
   }
 
   await step(tester, '1.2.1 receive opening stock', () async {

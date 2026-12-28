@@ -147,12 +147,12 @@ Open **Stock** from Inventory tiles.
 
 #### 1.2.1 Receive Opening Stock (Consumable)
 
-- [ ] Tap **Receive stock** FAB (or quick-action chip "Receive"):
+- [ ] Tap **Add stock** FAB (or quick-action chip "Add stock"):
   - Store: `Central Main Store`
   - Source: `Opening stock`
   - Reference: `OP-2024-PEN`
   - Tap **+ Add item**: Search and select `PEN-BLU-01`. Enter Quantity: `100`, Unit Cost: `15.00`.
-  - Tap **Receive stock** at bottom.
+  - Tap **Add to stock** at bottom.
 - [ ] **Expect** in Stock Overview for `Central Main Store`:
   - Available balance for `PEN-BLU-01` = `100`.
   - Store Valuation banner updates by +₹1,500.00.
@@ -160,25 +160,25 @@ Open **Stock** from Inventory tiles.
 
 #### 1.2.2 Receive Batch Stock (FEFO Preparation)
 
-- [ ] Tap **Receive stock**:
+- [ ] Tap **Add stock**:
   - Store: `Central Main Store`
   - Source: `Opening stock`
   - Reference: `OP-2024-MILK`
   - Line 1: Tap **+ Add item** → select `MILK-PAST-01`. Enter Quantity: `20`, Unit Cost: `30.00`, Batch Number: `BATCH-M1`, Expiry Date: Today + 5 days (`YYYY-MM-DD`).
   - Line 2: Tap **+ Add item** → select `MILK-PAST-01`. Enter Quantity: `10`, Unit Cost: `30.00`, Batch Number: `BATCH-M2`, Expiry Date: Today + 25 days (`YYYY-MM-DD`).
-  - Tap **Receive stock**.
+  - Tap **Add to stock**.
 - [ ] **Expect** in `Central Main Store`:
   - `MILK-PAST-01` shows total Available = `30`.
   - Balance cards list batch entries: `BATCH-M1` (20 units) and `BATCH-M2` (10 units) with respective expiry dates.
 
 #### 1.2.3 Negative: Expired Batch Receipt Rejected
 
-- [ ] Tap **Receive stock** with `MILK-PAST-01`, Batch `BATCH-OLD`, Expiry: Yesterday (`YYYY-MM-DD`), Quantity: `5`. Tap Receive stock.
+- [ ] Tap **Add stock** with `MILK-PAST-01`, Batch `BATCH-OLD`, Expiry: Yesterday (`YYYY-MM-DD`), Quantity: `5`. Tap Add to stock.
 - [ ] **Expect** rejected with validation error (expired batches cannot be received into active stock).
 
 #### 1.2.4 Negative: Asset-Tracked Items Excluded from Stock Receive
 
-- [ ] In **Receive stock**, tap **+ Add item** to open the item picker dialog. Type `LAP-DELL-15` or `Laptop`.
+- [ ] In **Add stock**, tap **+ Add item** to open the item picker dialog. Type `LAP-DELL-15` or `Laptop`.
 - [ ] **Expect** `LAP-DELL-15` does NOT appear in the item picker (asset-tracked items are managed through the Assets module, and are excluded from direct stock receive).
 
 #### 1.2.5 Create Issue Request (Requisition)
