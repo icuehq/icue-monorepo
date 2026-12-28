@@ -80,7 +80,7 @@ class CatalogueFilterHeader extends StatelessWidget {
       textInputAction: TextInputAction.search,
       onSubmitted: onSearchSubmitted,
       decoration: InputDecoration(
-        hintText: 'Search title, author, publisher, or DDC...',
+        hintText: 'Search title, author, publisher, DDC or accession no...',
         hintStyle: theme.textTheme.bodyMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
         ),

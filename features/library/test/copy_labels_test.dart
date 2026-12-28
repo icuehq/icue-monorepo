@@ -3,6 +3,19 @@ import 'package:school_library/src/models/library_copies.dart';
 import 'package:school_library/src/ui/catalogue/widgets/copy_labels.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('only text the PDF font cannot write becomes a picture', () async {
+    final labels = [
+      (title: 'తెలుగు కథలు', barcode: 'LB000001', shelf: 'Rack A'),
+      (title: 'Plain', barcode: 'LB000002', shelf: 'అర 2'),
+    ];
+    final images = await labelTextImages(labels);
+
+    expect(images.keys, {'తెలుగు కథలు', 'అర 2'});
+    expect(await copyLabelSheets(labels, images: images).save(), isNotEmpty);
+  });
+
   test('24 stickers fill one A4 sheet and the 25th starts another', () {
     List<CopyLabel> labels(int count) => [
       for (var number = 1; number <= count; number++)

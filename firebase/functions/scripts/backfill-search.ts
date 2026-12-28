@@ -15,6 +15,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { projectItem } from '../src/inventory/search';
 import {
+  groupAccessionNumbers,
   projectCatalogue,
   projectFine,
   projectIncident,
@@ -66,11 +67,15 @@ async function main() {
       const snapshot = await db.collection(`${path}/${collection}`).get();
       console.log(`  ${collection}: ${snapshot.size}`);
       total += snapshot.size;
+      const numbers =
+        collection === 'libraryCatalogue'
+          ? groupAccessionNumbers((await db.collection(`${path}/libraryCopies`).get()).docs)
+          : undefined;
       if (write)
         for (const doc of snapshot.docs)
           await applyChange(
             collection,
-            projection,
+            numbers ? (data) => projectCatalogue(data, numbers.get(doc.id)) : projection,
             path,
             doc.id,
             doc.data(),

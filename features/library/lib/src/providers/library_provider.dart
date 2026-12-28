@@ -455,6 +455,13 @@ class LibraryProvider extends LoadingProvider {
     status: bookStatus,
   );
 
+  /// The accession numbers of [titles], narrowed to the library filtered on.
+  Future<Map<String, List<String>>> exportAccessionNumbers(
+    List<LibraryBook> titles,
+  ) => _service.accessionNumbers([
+    for (final book in titles) book.id,
+  ], libraryId: bookLibraryId);
+
   /// Loads the first page of fines and their totals for the current filters.
   Future<void> loadFines() => _loadSearchable(
     fines,

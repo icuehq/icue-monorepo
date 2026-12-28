@@ -86,8 +86,11 @@ Future<void> printLibraryLabels(
         '${labels.length} ${labels.length == 1 ? 'barcode' : 'barcodes'} on $sheets ${sheets == 1 ? 'page' : 'pages'}';
     onStep('Preparing $amount…');
     // Balancing pauses the work every few milliseconds so the app keeps painting; web has no isolates.
-    final pdf = await copyLabelSheets(labels)
-        .save(enableEventLoopBalancing: true);
+    final images = await labelTextImages(labels);
+    final pdf = await copyLabelSheets(
+      labels,
+      images: images,
+    ).save(enableEventLoopBalancing: true);
     if (!context.mounted) return;
     onStep(null);
     IcueToast.info(context, 'Printing $amount');

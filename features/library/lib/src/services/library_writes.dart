@@ -266,7 +266,7 @@ class LibraryWrites {
         }
       }
       // A bulk import takes its numbers once up front ([reserveImportNumbers]), not per book.
-      final last = accessionSnapshot.data()?['last'] as int?;
+      final last = (accessionSnapshot.data()?['last'] as num?)?.toInt();
       var issued = accessionNumbers;
       var highest = highestAccession(accessionNumbers);
       if (importId == null &&
@@ -310,7 +310,9 @@ class LibraryWrites {
         }
       } else {
         final next =
-            ((await transaction.get(counter)).data()?['next'] as int?) ?? 0;
+            ((await transaction.get(counter)).data()?['next'] as num?)
+                ?.toInt() ??
+            0;
         barcodes = [
           for (var number = next + 1; number <= next + quantity; number++)
             systemBarcode(number),
@@ -413,7 +415,9 @@ class LibraryWrites {
     final barcode = await schoolDocument('counters', 'libraryCopy');
     return FirebaseFirestore.instance.runTransaction((transaction) async {
       final last =
-          (await transaction.get(accession)).data()?['last'] as int? ?? 0;
+          ((await transaction.get(accession)).data()?['last'] as num?)
+              ?.toInt() ??
+          0;
       final from = last > highest ? last : highest;
       if (from > 0) {
         if (from + count > last) {
@@ -434,7 +438,8 @@ class LibraryWrites {
         return (codes: <String>[], areAccessionNumbers: false);
       }
       final next =
-          (await transaction.get(barcode)).data()?['next'] as int? ?? 0;
+          ((await transaction.get(barcode)).data()?['next'] as num?)?.toInt() ??
+          0;
       transaction.set(barcode, {
         'next': next + count,
         'updatedAt': FieldValue.serverTimestamp(),

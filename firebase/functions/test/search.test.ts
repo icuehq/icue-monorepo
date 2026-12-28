@@ -1,7 +1,8 @@
-import { Timestamp } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyItemChange, projectBalance } from '../src/inventory/search';
 import {
+  mirrorAccessionNumber,
   prefixText,
   projectCatalogue,
   projectFine,
@@ -168,6 +169,36 @@ describe('catalogue prefix text', () => {
     expect(text('823.914 KAL')).toBe('flowers 823.914 KAL 823 914 KAL');
     expect(text('891')).toBe('flowers 891');
     expect(projectCatalogue({ title: 'A' }).keywordsText).toBe('');
+  });
+});
+
+describe('accession numbers in the catalogue mirror', () => {
+  beforeEach(async () => {
+    await clearFirestore();
+  });
+
+  it('are searchable whole and in parts, never by prefix', () => {
+    const row = projectCatalogue({ title: 'A' }, ['1234', 'ACC-12']);
+    expect(row.keywordsText).toBe('1234 ACC-12 ACC 12');
+    expect(row.prefixText).toBe('');
+  });
+
+  it("are mirrored again when a copy's number is edited", async () => {
+    const db = getFirestore();
+    await db.doc(`${BRANCH}/libraryCatalogue/t1`).set({ title: 'Godan' });
+    const copy = { catalogueId: 't1', accessionNumber: '501' };
+    await db.doc(`${BRANCH}/libraryCopies/c1`).set(copy);
+
+    await mirrorAccessionNumber({
+      branchPath: BRANCH,
+      docId: 'c1',
+      before: { ...copy, accessionNumber: '500' },
+      after: copy,
+      changedAt: timestampAt(1000),
+    });
+
+    const mirrored = await searchDb().doc(`${BRANCH}/libraryCatalogue/t1`).get();
+    expect(mirrored.data()).toMatchObject({ title: 'Godan', keywordsText: '501' });
   });
 });
 
