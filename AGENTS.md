@@ -89,6 +89,8 @@ Design: `docs/inventory-library-technical-architecture.md`. Build state:
 - Issue requests are gated per top-level category (`requesterRoleIds`, `approvers`), and
   nobody approves or rejects their own. Keep `CategoryAccess` (Dart) in sync with
   `categoryRequester`/`categoryApprover` in `firestore.rules`.
+- Units are never edited, only added and deleted. A unit or category that is in use cannot be
+  deleted (checked by the app, not by `firestore.rules`).
 - Purchases have no approval, vendors, orders or invoices: goods are bought offline and
   received on the request.
 - Asset-tracked items are received as one `unregistered` asset per unit; only registered

@@ -6,12 +6,12 @@ class UnitCard extends StatelessWidget {
     super.key,
     required this.unit,
     required this.canEdit,
-    required this.onEdit,
+    required this.onDelete,
   });
 
   final InventoryUnit unit;
   final bool canEdit;
-  final ValueChanged<InventoryUnit> onEdit;
+  final ValueChanged<InventoryUnit> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -61,10 +61,10 @@ class UnitCard extends StatelessWidget {
             ),
             if (canEdit)
               IconButton(
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                tooltip: 'Edit unit',
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                tooltip: 'Delete unit',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => onEdit(unit),
+                onPressed: () => onDelete(unit),
               ),
           ],
         ),

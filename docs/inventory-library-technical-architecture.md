@@ -170,7 +170,7 @@ Names below are logical; they deploy as `<group>-<name>` (`session.sync` → `se
 | --- | --- |
 | Session | `session.sync` |
 | Settings | `config.setRolePermissions`, `inventory.setSettings`, `library.setSettings` |
-| Inventory masters | `inventory.seedDefaults`. Categories, units, stores, items and variants are client Firestore writes (`firestore.rules`). |
+| Inventory masters | No callables. Categories, units (including their defaults), stores, items and variants are client Firestore writes (`firestore.rules`). |
 | Stock | Receive Stock, issue request submit/decide, issuing stock, acknowledging an issue, returns, stock adjustments, and unavailable-stock reports and resolutions are client transactions (`StockWrites`). `inventory.adjustment.approve` |
 | Procurement | Purchase requests are created for one store by its staff (no approval), bought offline, and received on the request: `ProcurementWrites` save / receive / close are client Firestore writes; a receipt adds good units to the store's available stock at the item's default price and damaged units to its damaged stock in one transaction. Asset lines are received through `inventory.asset.receive` with `purchaseRequestId` (unregistered assets; damaged asset units are only counted on the request). There are no vendors, quotations, purchase orders, goods receipts or invoices. |
 | Assets | `inventory.asset.register`, `inventory.asset.assign/return/transfer/setCondition/retire`, `inventory.maintenance.save/setStatus` |

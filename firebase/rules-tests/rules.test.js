@@ -120,7 +120,9 @@ describe('inventory masters', () => {
     for (const [uid, documentPath] of cases) {
       const path = `orgs/8/zones/147/branches/427/${documentPath}`;
       await assertSucceeds(setDoc(doc(db(uid), path), { code: 'x', name: 'x' }));
-      await assertSucceeds(updateDoc(doc(db(uid), path), { status: 'inactive' }));
+      // Units are never edited.
+      const update = documentPath.startsWith('inventoryUnits/') ? assertFails : assertSucceeds;
+      await update(updateDoc(doc(db(uid), path), { status: 'inactive' }));
       // Inventory masters need the permission; Library ones need any non-parent staff.
       const outsider = db('nostaff-p');
       await assertFails(updateDoc(doc(outsider, path), { name: 'y' }));

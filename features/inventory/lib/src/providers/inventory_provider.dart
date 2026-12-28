@@ -207,6 +207,8 @@ class InventoryProvider extends LoadingProvider {
   Future<bool> seedDefaults() =>
       _write(_service.seedDefaults, reload: loadMasters);
 
+  Future<bool> seedUnits() => _write(_service.seedUnits, reload: loadMasters);
+
   Future<bool> saveCategory(Map<String, Object?> data) =>
       _write(() => _service.saveCategory(data), reload: loadMasters);
 
@@ -215,14 +217,17 @@ class InventoryProvider extends LoadingProvider {
     reload: loadMasters,
   );
 
-  Future<bool> saveUnit({
-    required String storeId,
-    required String name,
-    InventoryUnit? unit,
-  }) => _write(
-    () => _service.saveUnit(storeId: storeId, name: name, unit: unit),
-    reload: loadMasters,
-  );
+  Future<bool> saveUnit({required String storeId, required String name}) =>
+      _write(
+        () => _service.saveUnit(storeId: storeId, name: name),
+        reload: loadMasters,
+      );
+
+  Future<bool> deleteUnit(InventoryUnit unit) =>
+      _write(() => _service.deleteUnit(unit), reload: loadMasters);
+
+  Future<bool> deleteCategory(InventoryCategory category) =>
+      _write(() => _service.deleteCategory(category), reload: loadMasters);
 
   Future<bool> saveItem(Map<String, Object?> data) =>
       _write(() => _service.saveItem(data), reload: loadItems);

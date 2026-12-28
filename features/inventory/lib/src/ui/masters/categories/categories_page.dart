@@ -5,6 +5,7 @@ import 'package:inventory/src/ui/masters/categories/widgets/categories_table.dar
 import 'package:inventory/src/ui/masters/categories/widgets/category_card.dart';
 import 'package:inventory/src/ui/masters/categories/widgets/category_dialog.dart';
 import 'package:inventory/src/ui/masters/categories/widgets/category_list_views.dart';
+import 'package:inventory/src/ui/masters/delete_master.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -136,6 +137,13 @@ class _CategoriesPageState extends State<CategoriesPage> {
             return const IcueSkeletonCardList();
           }
 
+          if (!hasAnyCategories) {
+            return CategoryEmptyState(
+              canEdit: canEdit,
+              onAdd: () => CategoryDialog.show(context),
+            );
+          }
+
           if (context.isWide) {
             return Padding(
               padding: const EdgeInsets.all(16),
@@ -145,13 +153,6 @@ class _CategoriesPageState extends State<CategoriesPage> {
                 onToggleActive: (category) =>
                     _onMenu(context, 'toggle', category),
               ),
-            );
-          }
-
-          if (!hasAnyCategories) {
-            return CategoryEmptyState(
-              canEdit: canEdit,
-              onAdd: () => CategoryDialog.show(context),
             );
           }
 
@@ -206,6 +207,8 @@ class _CategoriesPageState extends State<CategoriesPage> {
                               _onMenu(context, 'sub', category),
                           onToggleActive: (category) =>
                               _onMenu(context, 'toggle', category),
+                          onDelete: (category) =>
+                              confirmDeleteCategory(context, category),
                         ),
                     const SizedBox(height: 72),
                   ],

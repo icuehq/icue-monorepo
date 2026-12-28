@@ -80,6 +80,7 @@ Open **Inventory** from the dashboard. The Inventory hub shows these option tile
 #### Units
 
 - [ ] 1.1.6 **Units** → tap empty-state seed button (if not already seeded). **Expect** 12 standard units appear (`pcs` - Pieces, `box` - Boxes, `pkt` - Packets, `kg`, `g`, `l`, `ml`, `m`, `set`, `pair`, `doz`, `roll`).
+- [ ] 1.1.6a Delete an unused unit or category. **Expect** it disappears. Delete one that an item uses. **Expect** it is refused with a reason.
 - [ ] 1.1.7 Tap FAB **+ Unit**:
   - Code: `ream`
   - Name: `Ream (500 sheets)`

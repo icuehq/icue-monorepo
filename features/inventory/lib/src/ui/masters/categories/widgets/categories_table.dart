@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/masters/categories/widgets/category_dialog.dart';
+import 'package:inventory/src/ui/masters/delete_master.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -105,6 +106,12 @@ class CategoriesTable extends StatelessWidget {
                 : Icons.check_circle_outline_rounded,
             destructive: category.active,
             onPressed: onToggleActive,
+          ),
+          IcueTableRowAction(
+            label: 'Delete',
+            icon: Icons.delete_outline_rounded,
+            destructive: true,
+            onPressed: (row) => confirmDeleteCategory(context, row),
           ),
         ],
       ],

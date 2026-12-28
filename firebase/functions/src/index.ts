@@ -1,7 +1,6 @@
 import { initializeApp } from 'firebase-admin/app';
 import './region';
 import { assets, maintenance } from './inventory/assets';
-import { masters } from './inventory/masters';
 import { copies as libraryCopies } from './library/copies';
 import { finish as finishLibraryImport } from './library/imports';
 import { sync, token } from './session';
@@ -37,8 +36,7 @@ export {
   auditLibraryPolicies,
 } from './library/audit';
 
-// Inventory masters other than seedDefaults are written by the client.
-const mutations: AnyCallableDef[] = [assets, maintenance, masters, libraryCopies].flatMap(
+const mutations: AnyCallableDef[] = [assets, maintenance, libraryCopies].flatMap(
   (group) => Object.values(group) as AnyCallableDef[],
 );
 

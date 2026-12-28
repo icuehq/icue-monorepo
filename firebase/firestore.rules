@@ -65,7 +65,8 @@ service cloud.firestore {
       allow write: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
     }
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/inventoryUnits/{id} {
-      allow write: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
+      // Never edited: items store the unit's name.
+      allow create, delete: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
     }
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/inventoryStores/{id} {
       allow write: if staff(orgId, zoneId, branchId) && !storeOnly();

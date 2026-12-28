@@ -1,8 +1,9 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:injectable/injectable.dart';
 import 'package:inventory/src/models/inventory_masters.dart';
+import 'package:inventory/src/services/master_defaults.dart';
 
-/// Inventory masters: reads and master writes go to Firestore; defaults seed through a callable.
+/// Inventory masters: reads and master writes go to Firestore.
 @lazySingleton
 class InventoryService {
   // A store manager works only in the stores assigned to them (`inventoryStores/{id}.managerId`); everyone else sees all.
@@ -222,9 +223,53 @@ class InventoryService {
       (await _all('inventoryItems/$itemId/variants', InventoryVariant.fromMap))
         ..sort((left, right) => left.sku.compareTo(right.sku));
 
-  // --- writes: masters are plain client CRUD (`firestore.rules`); defaults seed through a callable ---
+  // --- writes: masters are plain client CRUD (`firestore.rules`) ---
 
-  Future<void> seedDefaults() => _call('inventory-seedDefaults', {});
+  Future<void> seedDefaults() => _seed(
+    'inventoryCategories',
+    defaultCategoryNames,
+    noStore: 'Add a store before adding default categories.',
+    fields: {'description': null, 'parentId': null},
+  );
+
+  Future<void> seedUnits() => _seed(
+    'inventoryUnits',
+    defaultUnitNames,
+    noStore: 'Add a store before adding default units.',
+  );
+
+  /// Adds [names] to each store that has none yet (a store manager's own stores only). Safe to repeat.
+  Future<void> _seed(
+    String path,
+    List<String> names, {
+    required String noStore,
+    Map<String, Object?> fields = const {},
+  }) async {
+    final targets = await stores();
+    if (targets.isEmpty) writeFail(noStore);
+    final collection = await branchCollection(path);
+    final filled = {
+      for (final document in (await collection.get()).docs)
+        document.data()['storeId'],
+    };
+    // One batch per store keeps the rules' per-write document lookups within their limit.
+    for (final store in targets) {
+      if (filled.contains(store.id)) continue;
+      final batch = FirebaseFirestore.instance.batch();
+      for (final name in names) {
+        batch.set(collection.doc(), {
+          ...fields,
+          'storeId': store.id,
+          'name': name,
+          'status': 'active',
+          'createdBy': FirebaseAuth.instance.currentUser!.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+  }
 
   Future<void> saveCategory(Map<String, Object?> data) =>
       saveMasterDocument('inventoryCategories', data);
@@ -233,36 +278,47 @@ class InventoryService {
       setMasterActive('inventoryCategories', id, active: active);
 
   /// Units have no code: a new unit gets the Firestore auto ID and items store its name.
-  /// Renaming a unit renames it on the store's items too, so they keep pointing at it.
-  Future<void> saveUnit({
-    required String storeId,
-    required String name,
-    InventoryUnit? unit,
-  }) async {
-    if (unit == null) {
-      await saveMasterDocument('inventoryUnits', {
-        'storeId': storeId,
-        'name': name,
-      });
-      return;
+  /// A unit is never edited, so the name on an item always means what it did when the item was made.
+  Future<void> saveUnit({required String storeId, required String name}) =>
+      saveMasterDocument('inventoryUnits', {'storeId': storeId, 'name': name});
+
+  /// Refused while an item of its store uses the unit.
+  Future<void> deleteUnit(InventoryUnit unit) async {
+    final items = await branchCollection('inventoryItems');
+    if (await _any(
+      items
+          .where('storeId', isEqualTo: unit.storeId)
+          .where('stockUnit', isEqualTo: unit.name),
+    )) {
+      writeFail(
+        '"${unit.name}" is used by items, so it cannot be deleted. Delete those items or change their unit first.',
+      );
     }
-    await saveMasterDocument('inventoryUnits', {'id': unit.id, 'name': name});
-    if (unit.name == name) return;
-    final items = await (await branchCollection('inventoryItems'))
-        .where('storeId', isEqualTo: storeId)
-        .where('stockUnit', isEqualTo: unit.name)
-        .get();
-    for (var start = 0; start < items.docs.length; start += 400) {
-      final batch = FirebaseFirestore.instance.batch();
-      for (final item in items.docs.skip(start).take(400)) {
-        batch.update(item.reference, {
-          'stockUnit': name,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-      await batch.commit();
-    }
+    await (await branchCollection('inventoryUnits')).doc(unit.id).delete();
   }
+
+  /// Refused while the category has subcategories, items or issue requests.
+  Future<void> deleteCategory(InventoryCategory category) async {
+    final categories = await branchCollection('inventoryCategories');
+    if (await _any(categories.where('parentId', isEqualTo: category.id))) {
+      writeFail(
+        '"${category.name}" has subcategories. Delete them before deleting it.',
+      );
+    }
+    final items = await branchCollection('inventoryItems');
+    final requests = await branchCollection('inventoryIssueRequests');
+    if (await _any(items.where('categoryId', isEqualTo: category.id)) ||
+        await _any(items.where('subcategoryId', isEqualTo: category.id)) ||
+        await _any(requests.where('categoryId', isEqualTo: category.id))) {
+      writeFail(
+        '"${category.name}" is used by items or requests, so it cannot be deleted. Deactivate it instead.',
+      );
+    }
+    await categories.doc(category.id).delete();
+  }
+
+  Future<bool> _any(Query<Map<String, dynamic>> query) async =>
+      (await query.limit(1).get()).docs.isNotEmpty;
 
   Future<void> saveItem(Map<String, Object?> data) =>
       saveMasterDocument('inventoryItems', data, onCreate: {'imagePath': null});
@@ -301,12 +357,4 @@ class InventoryService {
 
   Future<void> setStoreActive(String id, {required bool active}) =>
       setMasterActive('inventoryStores', id, active: active);
-
-  Future<void> _call(
-    String name,
-    Map<String, Object?> data, [
-    String? requestId,
-  ]) async {
-    await callFunction(name, data: data, requestId: requestId);
-  }
 }

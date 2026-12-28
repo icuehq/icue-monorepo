@@ -130,7 +130,7 @@ Collections: `inventoryCategories`, `inventoryUnits` (doc ID = code), `inventory
 Functions (`firebase/functions/src/inventory/masters.ts`):
 
 - [x] `inventory-category-upsert`, `inventory-category-setStatus`, `inventory-unit-upsert`, `inventory-item-upsert`, `inventory-item-setStatus`, `inventory-variant-upsert`, `inventory-store-upsert`, `inventory-store-setStatus`
-- [x] `inventory-seedDefaults` (FRS default categories and units, idempotent)
+- [x] Default categories and units, added from the app (idempotent)
 - [x] Unique codes via `uniqueKeys`; inactive category/subcategory rejected for new use; stock unit/tracking locked once `inventoryMovements` exist
 - [x] Item search: `syncInventoryItems` trigger mirrors items into the `search` database, queried by web clients through Pipelines (`searchMirror` in `icue_firebase`); the search callable is gone
 - [x] Tests: `test/masters.test.ts`, `test/search.test.ts` (emulator; text search itself is emulated by a whole-word scan)
@@ -635,3 +635,4 @@ Format: `date · phase · what changed from the architecture doc · why`.
 - 2026-12-11 · Lib-2 · Trigger and review pass: new copies are counted by `auditLibraryBooks` (one transaction per acquisition record) instead of one per copy; the issue notice uses the loan's `bookTitle` instead of reading the catalogue; `dailyLibrary` posts notices 100 at a time; `library.import.finish` fails (and stays resumable) when a search write fails; `library.book.delete` refuses a title an unfinished import wrote; the xlsx reader treats an empty shared-string cell as blank; a barcode used by another book no longer counts as a copy to import; `importKey` (`services/title_identity.dart`) is the one word normaliser.
 - 2026-12-11 · Lib-2 · Copies have no create trigger: `auditLibraryCopies` is replaced by `auditLibraryCopyUpdates` and `auditLibraryCopyDeletes` (`auditClientChanges` in `shared/audit.ts`), since new copies are counted by `auditLibraryBooks` and carry no audit stamp · an import of N copies no longer starts N functions.
 - 2026-12-15 · Lib-2 · Titles carry a Dewey Decimal number (`ddc`: form, import, search, export), and copies an optional `accessionNumber` that only tracks the book (add-copies form, import column, copy list and dialog). A copy's document ID stays its barcode; the barcode is the scanned one, else the accession number when every copy has one, else an `LB…` code. Accession numbers are different on every copy, checked when the copies are added (a query, not a transaction: two clerks adding the same number at once could both pass).
+- 2026-12-28 · cleanup · Default categories and units are written by the app, replacing the `inventory-seedDefaults` callable · master writes are already client writes guarded by `firestore.rules`.
