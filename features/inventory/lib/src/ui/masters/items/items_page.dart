@@ -397,6 +397,12 @@ class _ItemsPageState extends State<ItemsPage> {
                                     extra: item,
                                   ),
                                   onToggleActive: _toggleActive,
+                                  onAddStock: (item) async {
+                                    await context.push(
+                                      '${InventoryRoutes.inventoryReceive}?item=${item.id}',
+                                    );
+                                    await inventoryProvider.loadStockOf(item);
+                                  },
                                 ),
                               ),
                               footer: inventoryProvider.hasMoreItems

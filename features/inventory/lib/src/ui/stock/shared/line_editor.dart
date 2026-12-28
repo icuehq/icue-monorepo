@@ -16,6 +16,12 @@ class LineDraft {
   final expiry = TextEditingController();
   final cost = TextEditingController();
 
+  /// Starts a receipt line at the item's default price.
+  void prefillCost() {
+    final price = item.defaultPrice;
+    if (price != null && price > 0) cost.text = price.toAmountText();
+  }
+
   void dispose() {
     for (final controller in [quantity, batchNumber, expiry, cost]) {
       controller.dispose();
@@ -75,11 +81,7 @@ class LineEditor extends StatelessWidget {
     final picked = await pickItem(context, storeId: storeId, assets: receipt);
     if (picked == null) return;
     final draft = LineDraft(picked.item, picked.variant);
-    if (receipt &&
-        picked.item.defaultPrice != null &&
-        picked.item.defaultPrice! > 0) {
-      draft.cost.text = picked.item.defaultPrice!.toAmountText();
-    }
+    if (receipt) draft.prefillCost();
     lineItems.add(draft);
     onChanged();
   }

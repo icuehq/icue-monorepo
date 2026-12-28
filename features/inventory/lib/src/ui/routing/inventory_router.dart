@@ -102,7 +102,10 @@ final _inventoryPages = <RouteBase>[
     path: InventoryRoutes.inventoryReceive,
     name: InventoryRoutes.inventoryReceiveName,
     builder: (context, state) => _inventoryPage(
-      (_) => pages.ReceivePage(storeId: state.uri.queryParameters['store']),
+      (_) => pages.ReceivePage(
+        storeId: state.uri.queryParameters['store'],
+        itemId: state.uri.queryParameters['item'],
+      ),
     ),
   ),
   GoRoute(

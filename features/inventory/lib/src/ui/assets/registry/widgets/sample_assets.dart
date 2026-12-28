@@ -1,24 +1,14 @@
-/// Debug-only sample assets for the "Fill sample" button.
-const sampleAssets = [
-  (
-    name: 'Teacher laptop',
-    serial: 'DL7421XK01',
-    make: 'Dell',
-    model: 'Latitude 3440',
-    price: '48500',
-  ),
-  (
-    name: 'Classroom projector',
-    serial: 'EP5530TQ22',
-    make: 'Epson',
-    model: 'EB-X06',
-    price: '32900.50',
-  ),
-  (
-    name: 'Lab microscope',
-    serial: 'OL2208MC07',
-    make: 'Olympus',
-    model: 'CX23',
-    price: '27500',
-  ),
-];
+/// Debug-only make, model and price for "Fill sample", matched on the asset's
+/// name so they suit the item being registered.
+({String make, String model, String price}) sampleAssetFor(String name) {
+  const known = {
+    'laptop': (make: 'Dell', model: 'Latitude 3440', price: '48500'),
+    'projector': (make: 'Epson', model: 'EB-X06', price: '32900'),
+    'microscope': (make: 'Olympus', model: 'CX23', price: '27500'),
+  };
+  final lower = name.toLowerCase();
+  for (final entry in known.entries) {
+    if (lower.contains(entry.key)) return entry.value;
+  }
+  return (make: 'Sample make', model: 'Sample model', price: '1000');
+}

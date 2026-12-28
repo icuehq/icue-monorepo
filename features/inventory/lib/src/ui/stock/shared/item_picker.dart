@@ -34,7 +34,15 @@ Future<PickedItem?> pickItem(
   if (item == null || !context.mounted) {
     return item == null ? null : (item: item, variant: null);
   }
-  final variants = (await inventoryProvider.variants(item.id))
+  return pickVariant(context, item);
+}
+
+/// [item] with its variant, asking which one when it has any. Null if cancelled.
+Future<PickedItem?> pickVariant(
+  BuildContext context,
+  InventoryItem item,
+) async {
+  final variants = (await context.read<InventoryProvider>().variants(item.id))
       .where((variant) => variant.active)
       .toList();
   if (!context.mounted) return null;

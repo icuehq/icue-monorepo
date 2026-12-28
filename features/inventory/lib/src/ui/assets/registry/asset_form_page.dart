@@ -36,7 +36,6 @@ class _AssetFormPageState extends State<AssetFormPage> {
   var _busy = false;
   var _submitted = false;
   var _dirty = false;
-  var _nextSample = 0;
 
   @override
   void initState() {
@@ -109,17 +108,17 @@ class _AssetFormPageState extends State<AssetFormPage> {
     destructive: true,
   );
 
-  /// Fills the form with the next sample (debug builds only).
+  /// Fills the details to suit this asset, keeping its name and any received
+  /// price (debug builds only).
   void _fillSample() {
-    final sample = sampleAssets[_nextSample++ % sampleAssets.length];
+    final sample = sampleAssetFor(_name.text);
     final today = DateTime.now();
     setState(() {
       _dirty = true;
-      _name.text = sample.name;
-      _serial.text = sample.serial;
+      _serial.text = 'SN${today.millisecondsSinceEpoch % 100000000}';
       _make.text = sample.make;
       _model.text = sample.model;
-      _price.text = sample.price;
+      if (_price.text.trim().isEmpty) _price.text = sample.price;
       _condition = 'new';
       _purchased.text = today.subtract(const Duration(days: 30)).toApiDate();
       _warrantyStart.text = _purchased.text;

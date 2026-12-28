@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/stock/shared/item_picker.dart';
 import 'package:inventory/src/ui/stock/shared/line_editor.dart';
 import 'package:inventory/src/ui/stock/shared/stock_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,9 +11,12 @@ import 'package:provider/provider.dart';
 /// Adds stock to a store. Purchases are received on their
 /// purchase order.
 class ReceivePage extends StatefulWidget {
-  const ReceivePage({this.storeId, super.key});
+  const ReceivePage({this.storeId, this.itemId, super.key});
 
   final String? storeId;
+
+  /// Starts the receipt with this item ("Add stock" on an item).
+  final String? itemId;
 
   @override
   State<ReceivePage> createState() => _ReceivePageState();
@@ -30,6 +34,20 @@ class _ReceivePageState extends State<ReceivePage> {
   void initState() {
     super.initState();
     ensureMasters(context);
+    if (widget.itemId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _addStartingItem());
+    }
+  }
+
+  Future<void> _addStartingItem() async {
+    final item = await context.read<InventoryProvider>().item(widget.itemId!);
+    if (item == null || !item.active || !mounted) return;
+    final picked = await pickVariant(context, item);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _store = item.storeId;
+      _lines.add(LineDraft(picked.item, picked.variant)..prefillCost());
+    });
   }
 
   @override
