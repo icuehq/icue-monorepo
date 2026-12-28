@@ -30,10 +30,12 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
   ) async {
     final requiredDate = data['requiredDate']! as String;
     if (requiredDate.compareTo(todayDay) < 0) {
-      failWith('Required date is in the past');
+      failWith(
+        'The required date has already passed. Choose today or a later date.',
+      );
     }
     final lines = asLines(data['lineItems']);
-    if (lines.isEmpty) failWith('Add at least one item');
+    if (lines.isEmpty) failWith('Add at least one item.');
     requireUniqueLines(lines);
     final storedLines = [
       for (final line in lines)
@@ -62,7 +64,9 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
         'Purchase request',
       );
       if (existing['status'] != PurchaseRequestStatus.open) {
-        failWith('Goods have been received; this request can no longer change');
+        failWith(
+          'Goods have already arrived, so this request cannot be changed.',
+        );
       }
       await _requireStoreItems(existing['storeId']! as String, storedLines);
       await reference.update({
@@ -98,9 +102,15 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
     final items = await branchCollection('inventoryItems');
     for (final line in lines) {
       final item = (await items.doc(line['itemId']! as String).get()).data();
-      if (item == null) failWith('Item not found');
+      if (item == null) {
+        failWith(
+          'This item is no longer available. Refresh the page and try again.',
+        );
+      }
       if (item['storeId'] != storeId) {
-        failWith('${item['name']} belongs to another store');
+        failWith(
+          '${item['name']} belongs to another store. Remove it from this request.',
+        );
       }
     }
   }
@@ -119,22 +129,36 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
       data['id']! as String,
     );
     final receipts = asLines(data['lineItems']);
-    if (receipts.isEmpty) failWith('Enter what was received');
+    if (receipts.isEmpty) failWith('Enter the quantity you received.');
     final movements = await branchCollection('inventoryMovements');
 
     return FirebaseFirestore.instance.runTransaction((transaction) async {
       // All reads first.
       final request = (await transaction.get(requestRef)).data();
-      if (request == null) failWith('Purchase request not found');
+      if (request == null) {
+        failWith(
+          'This purchase request is no longer available. Refresh the page and try again.',
+        );
+      }
       if (!openPurchaseRequestStatuses.contains(request['status'])) {
-        failWith('This purchase request is ${request['status']}');
+        failWith(
+          'This purchase request is already ${'${request['status']}'.replaceAll('_', ' ')}.',
+        );
       }
       final storeId = request['storeId']! as String;
       final store = (await transaction.get(
         await branchDoc('inventoryStores/$storeId'),
       )).data();
-      if (store == null) failWith('Store not found');
-      if (store['status'] != 'active') failWith('Store is inactive');
+      if (store == null) {
+        failWith(
+          'This store is no longer available. Refresh the page and try again.',
+        );
+      }
+      if (store['status'] != 'active') {
+        failWith(
+          'This store is inactive. Activate it or choose another store.',
+        );
+      }
 
       final lines = asLines(request['lineItems']);
       final changes = <_Arrival>[];
@@ -146,10 +170,16 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
         final line = lines
             .where((line) => lineKey(line) == lineKey(receipt))
             .firstOrNull;
-        if (line == null) failWith('Item is not on this request');
+        if (line == null) {
+          failWith(
+            'This item is not part of the request. Refresh the page and try again.',
+          );
+        }
         final good = (receipt['received'] as num? ?? 0).toDouble();
         final damaged = (receipt['damaged'] as num? ?? 0).toDouble();
-        if (good < 0 || damaged < 0) failWith('Quantities cannot be negative');
+        if (good < 0 || damaged < 0) {
+          failWith('Quantities cannot be less than zero.');
+        }
         if (good + damaged == 0) continue;
         final item = await activeStockItem(transaction, itemId, variantId);
         final pending =
@@ -158,7 +188,9 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
                     (line['damaged'] as num? ?? 0))
                 .toDouble();
         if (good + damaged > pending) {
-          failWith('${item['name']}: only ${pending.toQuantityText()} pending');
+          failWith(
+            'Only ${pending.toQuantityText()} of ${item['name']} are still to be received.',
+          );
         }
 
         String? batchNumber;
@@ -166,11 +198,13 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
         if (item['tracking'] == 'batch') {
           batchNumber = blankToNullText(receipt['batchNumber']);
           if (batchNumber == null) {
-            failWith('${item['name']} needs a batch number');
+            failWith('Enter a batch number for ${item['name']}.');
           }
           expiryDate = blankToNullText(receipt['expiryDate']);
           if (expiryDate != null && expiryDate.compareTo(today) < 0) {
-            failWith('Expired batches cannot be received');
+            failWith(
+              'This batch has already expired, so it cannot be received.',
+            );
           }
         }
         final balanceId = [
@@ -180,7 +214,9 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
           batchNumber == null ? '-' : Uri.encodeComponent(batchNumber),
         ].join('__');
         if (!balanceIds.add(balanceId)) {
-          failWith('Each item, variant and batch may appear once');
+          failWith(
+            'The same item and batch is added more than once. Keep one line for each.',
+          );
         }
         final balanceRef = await branchDoc('inventoryBalances/$balanceId');
         changes.add(
@@ -203,7 +239,7 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
           '${damaged > 0 ? ', ${damaged.toQuantityText()} damaged' : ''}',
         );
       }
-      if (changes.isEmpty) failWith('Enter what was received');
+      if (changes.isEmpty) failWith('Enter the quantity you received.');
 
       // Then writes.
       final ledger = <String, Object?>{
@@ -262,7 +298,9 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
       'Purchase request',
     );
     if (!openPurchaseRequestStatuses.contains(request['status'])) {
-      failWith('This purchase request is ${request['status']}');
+      failWith(
+        'This purchase request is already ${'${request['status']}'.replaceAll('_', ' ')}.',
+      );
     }
     final reason = blankToNullText(data['reason']);
     await reference.update({

@@ -4,11 +4,7 @@ import 'package:icue_ui/icue_ui.dart';
 /// Helpers shared by the procurement write classes: failures, numbering, history entries,
 /// and line checks.
 mixin ProcurementSupport {
-  Never failWith(String message) => throw FirebaseException(
-    plugin: 'cloud_firestore',
-    code: 'failed-precondition',
-    message: message,
-  );
+  Never failWith(String message) => writeFail(message);
 
   String get currentUid => FirebaseAuth.instance.currentUser!.uid;
 
@@ -40,7 +36,11 @@ mixin ProcurementSupport {
   loadDocument(String collection, String id, String label) async {
     final reference = await branchReference(collection, id);
     final data = (await reference.get()).data();
-    if (data == null) failWith('$label not found');
+    if (data == null) {
+      failWith(
+        '$label is no longer available. Refresh the page and try again.',
+      );
+    }
     return (reference: reference, data: data);
   }
 
@@ -66,7 +66,7 @@ mixin ProcurementSupport {
   void requireUniqueLines(List<Map<String, dynamic>> lines) {
     final keys = {for (final line in lines) lineKey(line)};
     if (keys.length != lines.length) {
-      failWith('Each item (and variant) may appear once');
+      failWith('An item is added more than once. Keep one line for each item.');
     }
   }
 

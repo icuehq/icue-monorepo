@@ -44,7 +44,7 @@ class _PersonSearchFieldState extends State<PersonSearchField> {
   void _submit() {
     final id = int.tryParse(_controller.text.trim());
     if (id == null || id <= 0) {
-      setState(() => _error = 'Enter a numeric ERP ID');
+      setState(() => _error = 'Enter the ERP ID using numbers only.');
       return;
     }
     if (widget.exclude.contains(id)) {

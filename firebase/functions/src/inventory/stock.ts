@@ -68,7 +68,7 @@ export class Stock {
     await assertOwnStore(this.context, storeId);
     usable(
       await this.context.transaction.get(this.context.doc(`inventoryStores/${storeId}`)),
-      'Store',
+      'This store',
       false,
     );
   }
@@ -76,26 +76,31 @@ export class Stock {
   /** Stock-tracked item; variant is required exactly when the item declares variant attributes. */
   async item(itemId: string, variantId?: string | null, inactiveOk = false): Promise<DocumentData> {
     let item = this.items.get(itemId);
-    if (item && !inactiveOk && item.status !== 'active') throw failed('This item is inactive.');
+    if (item && !inactiveOk && item.status !== 'active')
+      throw failed('This item is inactive. Activate it to use it.');
     if (!item) {
       item = usable(
         await this.context.transaction.get(this.context.doc(`inventoryItems/${itemId}`)),
-        'Item',
+        'This item',
         inactiveOk,
       );
       if (item.tracking === 'asset')
-        throw failed(`${item.name} is an individual asset; assets are managed separately`);
+        throw failed(`${item.name} is an asset. Manage it from the Assets screen.`);
       this.items.set(itemId, { ...item, id: itemId });
     }
     const hasVariants = ((item.variantAttrs as string[] | undefined) ?? []).length > 0;
     if (hasVariants !== !!variantId)
-      throw failed(hasVariants ? `${item.name} needs a variant` : `${item.name} has no variants`);
+      throw failed(
+        hasVariants
+          ? `Choose an option, such as size or colour, for ${item.name}.`
+          : `${item.name} has no size or colour options.`,
+      );
     if (variantId)
       usable(
         await this.context.transaction.get(
           this.context.doc(`inventoryItems/${itemId}/variants/${variantId}`),
         ),
-        'Variant',
+        'This item option',
         inactiveOk,
       );
     return this.items.get(itemId)!;
@@ -107,7 +112,7 @@ export class Stock {
     if (cached) return cached;
     const ref = this.context.doc(`inventoryBalances/${bid}`);
     const snapshot = await this.context.transaction.get(ref);
-    if (!snapshot.exists) throw missing('Stock record');
+    if (!snapshot.exists) throw missing('This stock record');
     return this.track(bid, ref, snapshot.data()!, item);
   }
 
@@ -165,7 +170,7 @@ export class Stock {
       out.push({ bal: balance, quantity });
       left -= quantity;
     }
-    if (left > 0) throw failed(`Insufficient stock of ${item.name}`);
+    if (left > 0) throw failed(`There is not enough ${item.name} in stock.`);
     return out;
   }
 

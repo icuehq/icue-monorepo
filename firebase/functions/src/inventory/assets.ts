@@ -43,7 +43,7 @@ const WORKING = {
 async function loadAsset(context: CallableContext, assetId: string) {
   const ref = context.doc(`inventoryAssets/${assetId}`);
   const asset = (await context.transaction.get(ref)).data();
-  if (!asset) throw missing('Asset');
+  if (!asset) throw missing('This asset');
   await assertOwnStore(context, asset.storeId);
   return { ref, asset };
 }
@@ -81,7 +81,7 @@ function openAssignment(
   from?: string,
 ) {
   if (i.expectedReturn && i.expectedReturn < todayIST())
-    throw failed('Expected return date is in the past');
+    throw failed('The return date has already passed. Choose today or a later date.');
   const ref = context.newDoc('inventoryAssetAssignments');
   context.set(ref, {
     assetId: assetDocId,
@@ -112,7 +112,7 @@ async function closeAssignment(
   condition: string | null,
 ) {
   const ref = context.doc(`inventoryAssetAssignments/${asset.activeAssignmentId}`);
-  if (!(await context.transaction.get(ref)).exists) throw missing('Assignment');
+  if (!(await context.transaction.get(ref)).exists) throw missing('This assignment');
   context.update(ref, {
     returnedAt: serverTimestamp(),
     returnedDate: dayTimestamp(todayIST()),
@@ -142,15 +142,17 @@ async function recordOnPurchaseRequest(
 ) {
   const ref = context.doc(`inventoryPurchaseRequests/${requestId}`);
   const request = (await context.transaction.get(ref)).data();
-  if (!request) throw missing('Purchase request');
+  if (!request) throw missing('This purchase request');
   if (!(openPurchaseRequestStatuses as readonly string[]).includes(request.status))
     throw failed(`This purchase request is already ${words(request.status)}.`);
-  if (request.storeId !== i.storeId) throw failed('This purchase request is for another store');
+  if (request.storeId !== i.storeId)
+    throw failed('This purchase request belongs to another store.');
   const lines = (request.lineItems as DocumentData[]).map((line) => ({ ...line }));
   const line = lines.find((candidate) => candidate.itemId === i.itemId);
-  if (!line) throw failed(`${itemName} is not on this purchase request`);
+  if (!line) throw failed(`${itemName} is not part of this purchase request.`);
   const pending = line.quantity - (line.received ?? 0) - (line.damaged ?? 0);
-  if (i.quantity + i.damaged > pending) throw failed(`${itemName}: only ${pending} pending`);
+  if (i.quantity + i.damaged > pending)
+    throw failed(`Only ${pending} of ${itemName} are still to be received.`);
   line.received = (line.received ?? 0) + i.quantity;
   line.damaged = (line.damaged ?? 0) + i.damaged;
   const comment = `${itemName}: ${i.quantity} received${i.damaged ? `, ${i.damaged} damaged` : ''}`;
@@ -188,23 +190,22 @@ export const assets = {
         purchaseRequestId: id.nullish(),
       })
       .refine((i) => i.quantity > 0 || (i.purchaseRequestId && i.damaged > 0), {
-        message: 'Enter how many were received',
+        message: 'Enter the quantity you received.',
       })
       .refine((i) => i.damaged === 0 || i.purchaseRequestId, {
-        message: 'Damaged units are recorded on a purchase request',
+        message: 'Damaged items can only be recorded when receiving a purchase request.',
       }),
     handler: async (context, i) => {
       const item = usable(
         await context.transaction.get(context.doc(`inventoryItems/${i.itemId}`)),
-        'Item',
+        'This item',
         false,
       );
       await assertOwnStore(context, i.storeId);
-      if (item.tracking !== 'asset')
-        throw failed(`${item.name} is not tracked as an individual asset`);
+      if (item.tracking !== 'asset') throw failed(`${item.name} is not set up as an asset.`);
       usable(
         await context.transaction.get(context.doc(`inventoryStores/${i.storeId}`)),
-        'Store',
+        'This store',
         false,
       );
       if (i.purchaseRequestId)
@@ -266,9 +267,9 @@ export const assets = {
     }),
     handler: async (context, i) => {
       const { ref, asset } = await loadAsset(context, i.id);
-      if (asset.status !== 'unregistered') throw failed('This asset is already registered');
+      if (asset.status !== 'unregistered') throw failed('This asset is already registered.');
       if (i.warrantyStart && i.warrantyEnd && i.warrantyEnd < i.warrantyStart)
-        throw failed('Warranty ends before it starts');
+        throw failed('The warranty end date is before the start date.');
       context.update(ref, {
         name: i.name ?? asset.name,
         serialNumber: i.serialNumber ?? null,
@@ -332,7 +333,7 @@ export const assets = {
       if (asset.status !== 'assigned') throw wrongStatus(asset);
       const from = asset.assignedTo as { type: string; personErpId: number };
       if (from.type === i.assignee.type && from.personErpId === i.assignee.personErpId)
-        throw failed('Asset is already assigned to this custodian');
+        throw failed('This asset is already with this person or department.');
       const condition = i.condition ?? asset.condition;
       const oldRef = await closeAssignment(context, asset, 'transferred', condition);
       const aRef = openAssignment(context, asset, ref.id, i, condition, oldRef.id);
@@ -401,9 +402,10 @@ export const assets = {
         updatedAt: serverTimestamp(),
       };
       if (i.status && i.status !== asset.status) {
-        if (asset.activeMaintenanceId) throw failed('Asset is in maintenance');
+        if (asset.activeMaintenanceId)
+          throw failed('This asset is under maintenance. Finish the maintenance request first.');
         if (asset.status === 'assigned') {
-          if (i.status !== 'lost') throw failed('Return the asset first');
+          if (i.status !== 'lost') throw failed('Return the asset first.');
           await closeAssignment(context, asset, 'lost', null);
           Object.assign(patch, { activeAssignmentId: null, assignedTo: null });
         }
@@ -507,8 +509,9 @@ export const maintenance = {
       if (i.id) {
         const ref = context.doc(`inventoryMaintenanceJobs/${i.id}`);
         const maintenanceJob = (await context.transaction.get(ref)).data();
-        if (!maintenanceJob) throw missing('Maintenance request');
-        if (maintenanceJob.assetId !== i.assetId) throw failed('Asset cannot change');
+        if (!maintenanceJob) throw missing('This maintenance request');
+        if (maintenanceJob.assetId !== i.assetId)
+          throw failed('The asset on a maintenance request cannot be changed.');
         await loadAsset(context, i.assetId);
         if (!LIVE.includes(maintenanceJob.status))
           throw failed(`This request is already ${words(maintenanceJob.status)}.`);
@@ -527,9 +530,10 @@ export const maintenance = {
       const { ref: aRef, asset } = await loadAsset(context, i.assetId);
       registered(asset);
       if (asset.status === 'lost' || GONE.includes(asset.status)) throw wrongStatus(asset);
-      if (asset.activeMaintenanceId) throw failed('Asset already has an open maintenance request');
+      if (asset.activeMaintenanceId)
+        throw failed('This asset already has an open maintenance request.');
       const reported = i.reportedDate ?? todayIST();
-      if (reported > todayIST()) throw failed('Reported date is in the future');
+      if (reported > todayIST()) throw failed('The reported date cannot be in the future.');
       const number = await nextNumber(context, 'MNT');
       const ref = context.newDoc('inventoryMaintenanceJobs');
       context.set(ref, {
@@ -587,13 +591,14 @@ export const maintenance = {
     handler: async (context, i) => {
       const ref = context.doc(`inventoryMaintenanceJobs/${i.id}`);
       const maintenanceJob = (await context.transaction.get(ref)).data();
-      if (!maintenanceJob) throw missing('Maintenance request');
+      if (!maintenanceJob) throw missing('This maintenance request');
       if (!LIVE.includes(maintenanceJob.status))
         throw failed(`This request is already ${words(maintenanceJob.status)}.`);
       const technician = i.technician ?? maintenanceJob.technician;
       const cost = i.cost ?? maintenanceJob.cost;
-      if (i.status === 'assigned' && !technician) throw failed('Technician required');
-      if (i.status === 'completed' && cost == null) throw failed('Repair cost required');
+      if (i.status === 'assigned' && !technician) throw failed('Enter the technician’s name.');
+      if (i.status === 'completed' && cost == null)
+        throw failed('Enter the repair cost. Enter 0 if it was free.');
       const { ref: aRef, asset } = await loadAsset(context, maintenanceJob.assetId);
 
       const used = [];

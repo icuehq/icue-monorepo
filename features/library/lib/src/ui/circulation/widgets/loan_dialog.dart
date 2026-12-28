@@ -50,7 +50,10 @@ class _LoanDialogState extends State<LoanDialog> {
       navigator.pop();
     } else {
       setState(() => _busy = false);
-      IcueToast.error(context, libraryProvider.errorMessage ?? 'Failed');
+      IcueToast.error(
+        context,
+        libraryProvider.errorMessage ?? 'Could not save. Please try again.',
+      );
     }
     return isSuccess;
   }

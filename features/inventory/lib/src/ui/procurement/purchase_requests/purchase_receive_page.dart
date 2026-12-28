@@ -173,7 +173,7 @@ class _ArrivalCard extends StatelessWidget {
     final number = double.tryParse(value);
     if (number == null || number < 0) return 'Enter a valid number';
     if (draft.good + draft.broken > draft.line.pending) {
-      return 'Only ${draft.line.pending.toQuantityText()} pending';
+      return 'Only ${draft.line.pending.toQuantityText()} left to receive';
     }
     if (draft.isAsset && draft.good > maxAssetsPerReceipt) {
       return 'At most $maxAssetsPerReceipt at a time';

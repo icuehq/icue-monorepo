@@ -160,14 +160,30 @@ class LoanWrites {
     _Ref loanReference,
   ) async {
     final loan = (await transaction.get(loanReference)).data();
-    if (loan == null) writeFail('Loan not found', 'not-found');
-    if (loan['status'] != 'active') writeFail('Loan is ${loan['status']}');
+    if (loan == null) {
+      writeFail(
+        'This borrowing record is no longer available. Refresh the page and try again.',
+        'not-found',
+      );
+    }
+    if (loan['status'] != 'active') {
+      writeFail(
+        'This book is already marked as ${'${loan['status']}'.replaceAll('_', ' ')}.',
+      );
+    }
     final copy = (await transaction.get(
       await schoolDocument('libraryCopies', loan['barcode'] as String),
     )).data();
-    if (copy == null) writeFail('Copy not found', 'not-found');
+    if (copy == null) {
+      writeFail(
+        'No book copy was found with this barcode. Check the barcode and try again.',
+        'not-found',
+      );
+    }
     if (copy['activeLoanId'] != loanReference.id) {
-      writeFail('Copy is not on this loan');
+      writeFail(
+        'This book is not the one that was borrowed. Check the barcode and try again.',
+      );
     }
     final member = (await transaction.get(
       await _memberReference((loan['personErpId'] as num).toInt()),
@@ -191,23 +207,34 @@ class LoanWrites {
     final memberType = person['memberType']! as String;
     final copyReference = await schoolDocument('libraryCopies', barcode);
     final earlierCopy = (await copyReference.get()).data();
-    if (earlierCopy == null) writeFail('Copy not found', 'not-found');
+    if (earlierCopy == null) {
+      writeFail(
+        'No book copy was found with this barcode. Check the barcode and try again.',
+        'not-found',
+      );
+    }
     if (earlierCopy['status'] != CopyStatus.available ||
         earlierCopy['activeLoanId'] != null) {
-      writeFail('Copy is ${earlierCopy['status']}');
+      writeFail(
+        'This copy is ${'${earlierCopy['status']}'.replaceAll('_', ' ')}, so this cannot be done.',
+      );
     }
     final title = (await (await schoolDocument(
       'libraryCatalogue',
       earlierCopy['catalogueId'] as String,
     )).get()).data();
-    if (title == null) writeFail('Book not found', 'not-found');
+    if (title == null) {
+      writeFail('This book is no longer in the catalogue.', 'not-found');
+    }
     final found = await _applicablePolicy(
       earlierCopy['libraryId'] as String,
       memberType,
       title['categoryId'] as String,
     );
     if (found == null) {
-      writeFail('No active borrowing policy for this member and book category');
+      writeFail(
+        'No borrowing rule covers this member and book. Ask your librarian or administrator to add one.',
+      );
     }
     final policy = found.data;
     final maxBooks = (policy['maxBooks'] as num).toInt();
@@ -218,24 +245,33 @@ class LoanWrites {
         .count()
         .get();
     if ((underPolicy.count ?? 0) >= maxBooks) {
-      writeFail('Borrowing limit of $maxBooks reached');
+      writeFail(
+        'This member already has $maxBooks books, which is the limit. Return one first.',
+      );
     }
     final loanReference = (await branchCollection('libraryLoans')).doc();
     final memberReference = await _memberReference(personErpId);
     // Checked before the transaction: an error thrown inside one reaches the web UI as an opaque "Dart exception".
     if ((await memberReference.get()).data()?['blocked'] == true) {
-      writeFail('This member is blocked and cannot borrow books');
+      writeFail('This member is blocked and cannot borrow books.');
     }
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       final member = (await transaction.get(memberReference)).data();
       final copy = (await transaction.get(copyReference)).data();
-      if (copy == null) writeFail('Copy not found', 'not-found');
+      if (copy == null) {
+        writeFail(
+          'No book copy was found with this barcode. Check the barcode and try again.',
+          'not-found',
+        );
+      }
       if (member?['blocked'] == true) {
-        writeFail('This member is blocked and cannot borrow books');
+        writeFail('This member is blocked and cannot borrow books.');
       }
       if (copy['status'] != CopyStatus.available ||
           copy['activeLoanId'] != null) {
-        writeFail('Copy is ${copy['status']}');
+        writeFail(
+          'This copy is ${'${copy['status']}'.replaceAll('_', ' ')}, so this cannot be done.',
+        );
       }
       transaction
         ..set(loanReference, {
@@ -304,11 +340,16 @@ class LoanWrites {
     String? remarks,
   }) async {
     if (condition != 'good' && condition != 'damaged') {
-      writeFail('Invalid condition');
+      writeFail('Choose the condition of the book from the list.');
     }
     final loanReference = await _loanReference(id);
     final earlier = await loanReference.get();
-    if (!earlier.exists) writeFail('Loan not found', 'not-found');
+    if (!earlier.exists) {
+      writeFail(
+        'This borrowing record is no longer available. Refresh the page and try again.',
+        'not-found',
+      );
+    }
     final earlierLoan = LibraryLoan.fromMap(id, earlier.data()!);
     final today = todayIST();
     final fineAmount = earlierLoan.fineOn(today);
@@ -405,7 +446,7 @@ class LoanWrites {
       );
       final replacement =
           charge ?? (read.copy['price'] as num? ?? 0).toDouble();
-      if (replacement < 0) writeFail('Charge cannot be negative');
+      if (replacement < 0) writeFail('The charge cannot be less than zero.');
       transaction
         ..update(loanReference, {
           'status': LoanStatus.lost,
@@ -465,23 +506,34 @@ class LoanWrites {
   /// Hand-set status of a copy from book details. Damaged also opens an incident (no loan, no member, no
   /// fine) so the copy shows under Lost & Damaged. Lost happens only through a loan (mark lost); withdrawn is final.
   Future<void> setCopyStatus(String id, String status, String? reason) async {
-    if (!manualCopyStatuses.contains(status)) writeFail('Invalid status');
+    if (!manualCopyStatuses.contains(status)) {
+      writeFail('Choose a status from the list.');
+    }
     final trimmed = reason?.trim();
     final needsReason =
         status != CopyStatus.available && status != CopyStatus.underMaintenance;
     if (needsReason && (trimmed == null || trimmed.isEmpty)) {
-      writeFail('A reason is required');
+      writeFail('Enter a reason.');
     }
     final copyReference = await schoolDocument('libraryCopies', id);
     final incidents = await branchCollection('libraryIncidents');
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       final copy = (await transaction.get(copyReference)).data();
-      if (copy == null) writeFail('Copy not found', 'not-found');
+      if (copy == null) {
+        writeFail(
+          'No book copy was found with this barcode. Check the barcode and try again.',
+          'not-found',
+        );
+      }
       if (!manualCopyStatuses.contains(copy['status'])) {
-        writeFail('Copy is ${copy['status']}');
+        writeFail(
+          'This copy is ${'${copy['status']}'.replaceAll('_', ' ')}, so this cannot be done.',
+        );
       }
       if (terminalCopyStatuses.contains(copy['status'])) {
-        writeFail('Copy is ${copy['status']}');
+        writeFail(
+          'This copy is ${'${copy['status']}'.replaceAll('_', ' ')}, so this cannot be done.',
+        );
       }
       if (copy['status'] == status) return;
       final title = (await transaction.get(
@@ -517,24 +569,37 @@ class LoanWrites {
     final loanReference = await _loanReference(id);
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       final loan = (await transaction.get(loanReference)).data();
-      if (loan == null) writeFail('Loan not found', 'not-found');
-      if (loan['status'] != 'active') writeFail('Loan is ${loan['status']}');
+      if (loan == null) {
+        writeFail(
+          'This borrowing record is no longer available. Refresh the page and try again.',
+          'not-found',
+        );
+      }
+      if (loan['status'] != 'active') {
+        writeFail(
+          'This book is already marked as ${'${loan['status']}'.replaceAll('_', ' ')}.',
+        );
+      }
       final member = (await transaction.get(
         await _memberReference((loan['personErpId'] as num).toInt()),
       )).data();
       if (member == null || member['blocked'] == true) {
-        writeFail('Member cannot renew');
+        writeFail('This member is blocked, so the book cannot be renewed.');
       }
       final policy = loan['policySnapshot'] as Map;
       final renewals = (loan['renewals'] as List).cast<Object?>();
       final maxRenewals = (policy['maxRenewals'] as num).toInt();
       if (renewals.length >= maxRenewals) {
-        writeFail('Renewal limit of $maxRenewals reached');
+        writeFail(
+          'This book has been renewed $maxRenewals times, which is the limit.',
+        );
       }
       final today = todayIST();
       final currentDue = readDay(loan['dueDate']);
       if (currentDue.compareTo(today) < 0) {
-        writeFail('Overdue loans cannot be renewed');
+        writeFail(
+          'This book is overdue and cannot be renewed. Please return it first.',
+        );
       }
       final dueDate = dayTimestamp(
         addDays(currentDue, (policy['loanDays'] as num).toInt()),
@@ -571,18 +636,25 @@ class LoanWrites {
     const damagedResolutions = ['repaired', 'written_off', 'no_damage'];
     final incidentReference = await schoolDocument('libraryIncidents', id);
     final earlier = (await incidentReference.get()).data();
-    if (earlier == null) writeFail('Incident not found', 'not-found');
+    if (earlier == null) {
+      writeFail(
+        'This lost or damaged record is no longer available. Refresh the page and try again.',
+        'not-found',
+      );
+    }
     if (earlier['status'] != 'open') {
-      writeFail('Incident is already ${earlier['status']}');
+      writeFail(
+        'This record is already ${'${earlier['status']}'.replaceAll('_', ' ')}.',
+      );
     }
     final lost = earlier['type'] == 'lost';
     if (!(lost ? lostResolutions : damagedResolutions).contains(resolution)) {
-      writeFail('Invalid resolution');
+      writeFail('Choose what to do from the list.');
     }
     final earlierCharge = (earlier['charge'] as num? ?? 0).toDouble();
     final newCharge = lost ? earlierCharge : (charge ?? earlierCharge);
     if (newCharge < earlierCharge) {
-      writeFail('Charge cannot be lowered on resolve; waive the fine instead');
+      writeFail('The charge cannot be reduced here. Waive the fine instead.');
     }
     final difference = newCharge - earlierCharge;
     final personErpId = (earlier['personErpId'] as num?)?.toInt();
@@ -592,12 +664,24 @@ class LoanWrites {
     );
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       final incident = (await transaction.get(incidentReference)).data();
-      if (incident == null) writeFail('Incident not found', 'not-found');
+      if (incident == null) {
+        writeFail(
+          'This lost or damaged record is no longer available. Refresh the page and try again.',
+          'not-found',
+        );
+      }
       if (incident['status'] != 'open') {
-        writeFail('Incident is already ${incident['status']}');
+        writeFail(
+          'This record is already ${'${incident['status']}'.replaceAll('_', ' ')}.',
+        );
       }
       final copy = (await transaction.get(copyReference)).data();
-      if (copy == null) writeFail('Copy not found', 'not-found');
+      if (copy == null) {
+        writeFail(
+          'No book copy was found with this barcode. Check the barcode and try again.',
+          'not-found',
+        );
+      }
       final memberReference = difference > 0 && personErpId != null
           ? await _memberReference(personErpId)
           : null;

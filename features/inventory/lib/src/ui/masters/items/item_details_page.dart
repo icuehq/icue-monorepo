@@ -282,7 +282,8 @@ class _ItemDetailsPageState extends State<ItemDetailsPage> {
                           } else if (context.mounted) {
                             IcueToast.error(
                               context,
-                              inventoryProvider.errorMessage ?? 'Failed',
+                              inventoryProvider.errorMessage ??
+                                  'Could not save. Please try again.',
                             );
                           }
                         },

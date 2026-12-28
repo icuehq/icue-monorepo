@@ -16,9 +16,9 @@ class ReturnWrites with StockSupport {
       for (final line in (data['lineItems']! as List))
         Map<String, dynamic>.from(line as Map),
     ];
-    if (lines.isEmpty) failWith('Add at least one item');
+    if (lines.isEmpty) failWith('Add at least one item.');
     if ({for (final line in lines) line['balanceId']}.length != lines.length) {
-      failWith('Each line may appear once');
+      failWith('An item is added more than once. Keep one line for each item.');
     }
 
     final issueRef = await branchDoc('inventoryIssues/$issueId');
@@ -32,13 +32,25 @@ class ReturnWrites with StockSupport {
     ) async {
       // All reads first.
       final issue = (await transaction.get(issueRef)).data();
-      if (issue == null) failWith('Issue not found');
+      if (issue == null) {
+        failWith(
+          'This issue record is no longer available. Refresh the page and try again.',
+        );
+      }
       final storeId = issue['storeId']! as String;
       final store = (await transaction.get(
         await branchDoc('inventoryStores/$storeId'),
       )).data();
-      if (store == null) failWith('Store not found');
-      if (store['status'] != 'active') failWith('Store is inactive');
+      if (store == null) {
+        failWith(
+          'This store is no longer available. Refresh the page and try again.',
+        );
+      }
+      if (store['status'] != 'active') {
+        failWith(
+          'This store is inactive. Activate it or choose another store.',
+        );
+      }
       final next =
           ((await transaction.get(counterRef)).data()?['next'] as num? ?? 0)
               .toInt() +
@@ -55,16 +67,20 @@ class ReturnWrites with StockSupport {
         final quantity = usable + damaged;
         final issueLine = issueLines.firstWhere(
           (candidate) => candidate['balanceId'] == line['balanceId'],
-          orElse: () => failWith('Line is not on the issue'),
+          orElse: () => failWith(
+            'One of these items was not issued here. Refresh the page and try again.',
+          ),
         );
         if (usable < 0 || damaged < 0 || quantity <= 0) {
-          failWith('Each line needs a quantity');
+          failWith('Enter a quantity for every item.');
         }
         final outstanding =
             (issueLine['quantity'] as num) -
             (issueLine['quantityReturned'] as num);
         if (quantity > outstanding) {
-          failWith('Only $outstanding outstanding for this line');
+          failWith(
+            'Only ${outstanding.toQuantityText()} are left to return for this item.',
+          );
         }
         final item = await activeStockItem(
           transaction,
@@ -77,7 +93,7 @@ class ReturnWrites with StockSupport {
         );
         final balance = (await transaction.get(reference)).data();
         if (balance == null) {
-          failWith('No stock of ${item['name']} in this store');
+          failWith('There is no stock of ${item['name']} in this store.');
         }
         plans.add(
           _ReturnPlan(

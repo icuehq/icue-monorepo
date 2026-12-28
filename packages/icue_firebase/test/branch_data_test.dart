@@ -33,4 +33,30 @@ void main() {
       expect(dayTimestampOrNull(''), isNull);
     },
   );
+
+  test('only messages written for users are shown', () {
+    FirebaseException own(String message) =>
+        FirebaseException(plugin: 'icue', code: 'x', message: message);
+    expect(userErrorMessage(own('Store is inactive.')), 'Store is inactive.');
+    expect(
+      userErrorMessage(
+        FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'permission-denied',
+          message: 'Missing or insufficient permissions.',
+        ),
+      ),
+      startsWith('You do not have access'),
+    );
+    expect(
+      userErrorMessage(
+        Exception('[icue/failed-precondition] This member is blocked.'),
+      ),
+      'This member is blocked.',
+    );
+    expect(
+      userErrorMessage(StateError('Branch claims missing')),
+      'Something went wrong. Please try again.',
+    );
+  });
 }

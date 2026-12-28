@@ -4,11 +4,7 @@ import 'package:icue_ui/icue_ui.dart';
 /// Helpers shared by the stock write classes: failures, item and balance lookups, FEFO
 /// allocation, balance changes and ledger rows.
 mixin StockSupport {
-  Never failWith(String message) => throw FirebaseException(
-    plugin: 'cloud_firestore',
-    code: 'failed-precondition',
-    message: message,
-  );
+  Never failWith(String message) => writeFail(message);
 
   String? blankToNullText(Object? value) {
     final text = (value as String?)?.trim();
@@ -33,26 +29,38 @@ mixin StockSupport {
     final item = (await transaction.get(
       await branchDoc('inventoryItems/$itemId'),
     )).data();
-    if (item == null) failWith('Item not found');
+    if (item == null) {
+      failWith(
+        'This item is no longer available. Refresh the page and try again.',
+      );
+    }
     final name = item['name'];
     if (!inactiveOk && item['status'] != 'active') {
-      failWith('$name is inactive');
+      failWith('$name is inactive. Activate it to use it.');
     }
     if (!assetOk && item['tracking'] == 'asset') {
-      failWith('$name is an individual asset; assets are managed separately');
+      failWith('$name is an asset. Manage it from the Assets screen.');
     }
     final hasVariants =
         ((item['variantAttrs'] as List?) ?? const []).isNotEmpty;
     if (hasVariants != (variantId != null)) {
-      failWith(hasVariants ? '$name needs a variant' : '$name has no variants');
+      failWith(
+        hasVariants
+            ? 'Choose an option, such as size or colour, for $name.'
+            : '$name has no size or colour options.',
+      );
     }
     if (variantId != null) {
       final variant = (await transaction.get(
         await branchDoc('inventoryItems/$itemId/variants/$variantId'),
       )).data();
-      if (variant == null) failWith('Variant not found');
+      if (variant == null) {
+        failWith(
+          'This item option is no longer available. Refresh the page and try again.',
+        );
+      }
       if (!inactiveOk && variant['status'] != 'active') {
-        failWith('Variant is inactive');
+        failWith('This item option is inactive. Choose another one.');
       }
     }
     return item;
@@ -165,7 +173,7 @@ mixin StockSupport {
       picks.add(IssuePick(balance, take));
       left -= take;
     }
-    if (left > 0) failWith('Insufficient stock of $itemName');
+    if (left > 0) failWith('There is not enough $itemName in stock.');
     return picks;
   }
 
@@ -301,7 +309,9 @@ mixin StockSupport {
     if (storedExpiry != null &&
         expiryDate != null &&
         storedExpiry != expiryDate) {
-      failWith('Batch $batchNumber already exists with expiry $storedExpiry');
+      failWith(
+        'Batch $batchNumber already has the expiry date ${storedExpiry.toDisplayDay()}. Use that date or a new batch number.',
+      );
     }
     final expiry = storedExpiry ?? expiryDate;
     transaction.set(reference, {

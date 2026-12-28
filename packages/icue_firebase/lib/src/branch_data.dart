@@ -90,10 +90,9 @@ Future<void> saveMasterDocument(
   final document = collection.doc(code?.trim().toLowerCase());
   await FirebaseFirestore.instance.runTransaction((transaction) async {
     if ((await transaction.get(document)).exists) {
-      throw FirebaseException(
-        plugin: 'cloud_firestore',
-        code: 'already-exists',
-        message: '"$code" already exists',
+      writeFail(
+        'The code "$code" is already used. Enter a different one.',
+        'already-exists',
       );
     }
     transaction.set(document, {
@@ -119,13 +118,12 @@ Future<void> setMasterActive(
   });
 }
 
+/// Marks an exception whose message was written for users; any other error text is never shown to them.
+const _ownPlugin = 'icue';
+
 /// Fails a client write with a message a school user can act on.
 Never writeFail(String message, [String code = 'failed-precondition']) =>
-    throw FirebaseException(
-      plugin: 'cloud_firestore',
-      code: code,
-      message: message,
-    );
+    throw FirebaseException(plugin: _ownPlugin, code: code, message: message);
 
 /// Like [writeFail] for a message about one input: [field] names it so a form can mark it ([fieldOfError]).
 Never fieldFail(String field, String message) =>
@@ -148,21 +146,55 @@ Map<String, Object?> writeStamp(String action, [String? reason]) => {
   'at': FieldValue.serverTimestamp(),
 };
 
-/// The message to show for a failed call: the server's message for a callable error, else the error text.
-/// Every call site is a `catch`, so it also logs the error ([logError]).
+/// The message to show for a failed call, always in plain words.
+/// Every call site is a `catch`, so it also logs the technical error ([logError]).
 String callableErrorMessage(Object error, [StackTrace? stack]) {
   logError(error, stack);
-  return switch (error) {
-    FirebaseFunctionsException(:final message, :final code) => message ?? code,
-    FirebaseException(:final message, :final code) => message ?? code,
-    _ => _plainText(error.toString()),
-  };
+  return userErrorMessage(error);
 }
 
-/// A Firestore error that crossed a transaction (web) arrives as text such as
-/// `Error: Dart exception: [cloud_firestore/failed-precondition] Member is blocked`; keep only the message.
-String _plainText(String text) =>
-    RegExp(r'\[[\w-]+/[\w-]+\]\s*(.+)').firstMatch(text)?.group(1) ?? text;
+const _noConnection =
+    'Could not connect. Check your internet connection and try again.';
+const _somethingWrong = 'Something went wrong. Please try again.';
+
+/// [callableErrorMessage] without the logging: only messages we wrote (callables, [writeFail], file reading)
+/// are passed through; database and code errors are replaced.
+String userErrorMessage(Object error) => switch (error) {
+  // The SDK's own failures (offline, not deployed) carry the code as their message.
+  FirebaseFunctionsException(:final message, :final code)
+      when message != null &&
+          message.toLowerCase().replaceAll('_', '-') != code &&
+          code != 'unavailable' &&
+          code != 'deadline-exceeded' =>
+    message,
+  FirebaseException(plugin: _ownPlugin, :final message?) => message,
+  FirebaseException(:final code) => _codeMessage(code),
+  // Exact type only: subclasses (a broken XML file, say) carry parser text.
+  FormatException(:final message) when error.runtimeType == FormatException =>
+    message,
+  _ => _textMessage(error.toString()),
+};
+
+String _codeMessage(String code) => switch (code) {
+  'permission-denied' =>
+    'You do not have access to do this. Ask your administrator for help.',
+  'unavailable' ||
+  'deadline-exceeded' ||
+  'network-request-failed' => _noConnection,
+  'aborted' => 'Someone else changed this just now. Please try again.',
+  'not-found' =>
+    'This record is no longer available. Refresh the page and try again.',
+  'unauthenticated' => 'Please sign in again.',
+  _ => _somethingWrong,
+};
+
+/// An error that crossed a transaction (web) arrives as text such as
+/// `Error: Dart exception: [icue/failed-precondition] This member is blocked`.
+String _textMessage(String text) {
+  final match = RegExp(r'\[([\w-]+)/([\w-]+)\]\s*(.+)').firstMatch(text);
+  if (match == null) return _somethingWrong;
+  return match[1] == _ownPlugin ? match[3]! : _codeMessage(match[2]!);
+}
 
 /// Implemented by providers that keep the message of their last failed call.
 abstract interface class ErrorReporting {

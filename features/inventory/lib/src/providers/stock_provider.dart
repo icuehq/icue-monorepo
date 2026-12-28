@@ -181,7 +181,7 @@ class StockProvider extends LoadingProvider {
     final loaded = await run(() async {
       final request = await _service.requestById(id);
       if (request == null) {
-        errorMessage = 'Request not found';
+        errorMessage = 'This request is no longer available. Refresh the page and try again.';
         return null;
       }
       await _names(request.lineItems.map((requestLine) => requestLine.itemId));

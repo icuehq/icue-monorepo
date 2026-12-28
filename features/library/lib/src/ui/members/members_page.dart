@@ -90,7 +90,10 @@ class _MembersPageState extends State<MembersPage> {
       reason: reason,
     );
     if (!saved && mounted) {
-      IcueToast.error(context, libraryProvider.errorMessage ?? 'Failed');
+      IcueToast.error(
+        context,
+        libraryProvider.errorMessage ?? 'Could not save. Please try again.',
+      );
     }
   }
 

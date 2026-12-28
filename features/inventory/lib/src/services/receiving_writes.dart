@@ -13,7 +13,7 @@ class ReceivingWrites with StockSupport {
       for (final line in (data['lineItems']! as List))
         Map<String, dynamic>.from(line as Map),
     ];
-    if (lines.isEmpty) failWith('Add at least one item');
+    if (lines.isEmpty) failWith('Add at least one item.');
     final storeRef = await branchDoc('inventoryStores/$storeId');
     final movements = await branchCollection('inventoryMovements');
     final receiptId = movements.doc().id;
@@ -28,8 +28,16 @@ class ReceivingWrites with StockSupport {
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       // All reads first.
       final store = (await transaction.get(storeRef)).data();
-      if (store == null) failWith('Store not found');
-      if (store['status'] != 'active') failWith('Store is inactive');
+      if (store == null) {
+        failWith(
+          'This store is no longer available. Refresh the page and try again.',
+        );
+      }
+      if (store['status'] != 'active') {
+        failWith(
+          'This store is inactive. Activate it or choose another store.',
+        );
+      }
 
       final prepared = <_ReceiptLine>[];
       final balanceIds = <String>{};
@@ -38,18 +46,20 @@ class ReceivingWrites with StockSupport {
         final variantId = line['variantId'] as String?;
         final item = await activeStockItem(transaction, itemId, variantId);
         final quantity = (line['quantityAccepted'] as num? ?? 0).toDouble();
-        if (quantity <= 0) failWith('Each line needs a quantity');
+        if (quantity <= 0) failWith('Enter a quantity for every item.');
 
         String? batchNumber;
         String? expiryDate;
         if (item['tracking'] == 'batch') {
           batchNumber = blankToNullText(line['batchNumber']);
           if (batchNumber == null) {
-            failWith('${item['name']} needs a batch number');
+            failWith('Enter a batch number for ${item['name']}.');
           }
           expiryDate = blankToNullText(line['expiryDate']);
           if (expiryDate != null && expiryDate.compareTo(today) < 0) {
-            failWith('Expired batches cannot be received');
+            failWith(
+              'This batch has already expired, so it cannot be received.',
+            );
           }
         }
 
@@ -60,7 +70,9 @@ class ReceivingWrites with StockSupport {
           batchNumber == null ? '-' : Uri.encodeComponent(batchNumber),
         ].join('__');
         if (!balanceIds.add(balanceId)) {
-          failWith('Each item, variant and batch may appear once');
+          failWith(
+            'The same item and batch is added more than once. Keep one line for each.',
+          );
         }
         final balanceRef = await branchDoc('inventoryBalances/$balanceId');
         prepared.add(

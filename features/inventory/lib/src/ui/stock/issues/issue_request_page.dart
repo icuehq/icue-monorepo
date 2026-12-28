@@ -183,7 +183,10 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
   Future<void> _issue(InventoryIssueRequest request) async {
     final recipientId = int.tryParse(request.createdBy);
     if (recipientId == null) {
-      return showMessage(context, 'Requester not found');
+      return showMessage(
+        context,
+        'Could not find the person who made this request.',
+      );
     }
     final lineItems = <Map<String, Object?>>[];
     for (final (index, line) in request.lineItems.indexed) {

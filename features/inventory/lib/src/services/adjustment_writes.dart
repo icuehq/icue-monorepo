@@ -25,14 +25,20 @@ class AdjustmentWrites with StockSupport {
     final reason = data['reason']! as String;
     final remarks = blankToNullText(data['remarks']);
     if (delta == 0 || delta.abs() > 1000000) {
-      failWith('Quantity change must not be 0');
+      failWith('Enter how much to add or remove.');
     }
-    if (!_adjustmentReasons.contains(reason)) failWith('Invalid reason');
-    if (reason == 'other' && remarks == null) failWith('Describe the reason');
-    if (remarks != null && remarks.length > 500) failWith('Note is too long');
+    if (!_adjustmentReasons.contains(reason)) {
+      failWith('Choose a reason from the list.');
+    }
+    if (reason == 'other' && remarks == null) failWith('Enter the reason.');
+    if (remarks != null && remarks.length > 500) {
+      failWith('The note is too long. Use up to 500 characters.');
+    }
     if ((reason == 'missing' && delta > 0) ||
         (reason == 'excess' && delta < 0)) {
-      failWith('Reason does not match the direction');
+      failWith(
+        'This reason does not match. Missing stock removes quantity and extra stock adds it.',
+      );
     }
 
     final storeRef = await branchDoc('inventoryStores/$storeId');
@@ -49,16 +55,26 @@ class AdjustmentWrites with StockSupport {
     ) async {
       // All reads first.
       final store = (await transaction.get(storeRef)).data();
-      if (store == null) failWith('Store not found');
-      if (store['status'] != 'active') failWith('Store is inactive');
+      if (store == null) {
+        failWith(
+          'This store is no longer available. Refresh the page and try again.',
+        );
+      }
+      if (store['status'] != 'active') {
+        failWith(
+          'This store is inactive. Activate it or choose another store.',
+        );
+      }
       final item = await activeStockItem(transaction, itemId, variantId);
       final balance = (await transaction.get(balanceRef)).data();
       if (balance == null) {
-        failWith('No stock of ${item['name']} in this store');
+        failWith('There is no stock of ${item['name']} in this store.');
       }
       final before = (balance['quantityAvailable'] as num).toDouble();
       if (before + delta < 0) {
-        failWith('Insufficient stock ($before available)');
+        failWith(
+          'There is not enough stock. Only ${before.toQuantityText()} available.',
+        );
       }
       final next =
           ((await transaction.get(counterRef)).data()?['next'] as num? ?? 0)
@@ -137,12 +153,12 @@ class AdjustmentWrites with StockSupport {
     final quantity = (data['quantity']! as num).toDouble();
     final reason = data['reason']! as String;
     final remarks = blankToNullText(data['remarks']);
-    if (quantity <= 0) failWith('Enter a quantity');
+    if (quantity <= 0) failWith('Enter a quantity.');
     if (!const ['damaged', 'expired', 'lost'].contains(reason)) {
-      failWith('Invalid reason');
+      failWith('Choose a reason from the list.');
     }
     if (remarks == null || remarks.length > 500) {
-      failWith('Details are required (500 characters at most)');
+      failWith('Enter the details, using up to 500 characters.');
     }
     final bucket = reason == 'lost' ? null : reason;
 
@@ -157,8 +173,16 @@ class AdjustmentWrites with StockSupport {
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       // All reads first.
       final store = (await transaction.get(storeRef)).data();
-      if (store == null) failWith('Store not found');
-      if (store['status'] != 'active') failWith('Store is inactive');
+      if (store == null) {
+        failWith(
+          'This store is no longer available. Refresh the page and try again.',
+        );
+      }
+      if (store['status'] != 'active') {
+        failWith(
+          'This store is inactive. Activate it or choose another store.',
+        );
+      }
       final item = await activeStockItem(
         transaction,
         itemId,
@@ -167,17 +191,17 @@ class AdjustmentWrites with StockSupport {
       );
       final balance = (await transaction.get(balanceRef)).data();
       if (balance == null) {
-        failWith('No stock of ${item['name']} in this store');
+        failWith('There is no stock of ${item['name']} in this store.');
       }
       final expiry = readDayOrNull(balance['expiryDate']);
       if (reason == 'expired' &&
           (expiry == null || expiry.compareTo(today) >= 0)) {
-        failWith('Batch has not expired');
+        failWith('This batch has not expired yet.');
       }
       final available = (balance['quantityAvailable'] as num) - quantity;
       if (available < 0) {
         failWith(
-          'Insufficient stock (${balance['quantityAvailable']} available)',
+          'There is not enough stock. Only ${(balance['quantityAvailable'] as num).toQuantityText()} available.',
         );
       }
 
@@ -276,12 +300,14 @@ class AdjustmentWrites with StockSupport {
       'vendor_return',
       'other',
     ].contains(resolution)) {
-      failWith('Invalid resolution');
+      failWith('Choose what to do from the list.');
     }
     if (resolution == 'other' && remarks == null) {
-      failWith('Describe the resolution');
+      failWith('Enter what was done.');
     }
-    if (remarks != null && remarks.length > 500) failWith('Note is too long');
+    if (remarks != null && remarks.length > 500) {
+      failWith('The note is too long. Use up to 500 characters.');
+    }
 
     final entryRef = await branchDoc('inventoryUnavailableStock/$id');
     final movements = await branchCollection('inventoryMovements');
@@ -289,13 +315,17 @@ class AdjustmentWrites with StockSupport {
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       // All reads first.
       final entry = (await transaction.get(entryRef)).data();
-      if (entry == null) failWith('Entry not found');
+      if (entry == null) {
+        failWith(
+          'This record is no longer available. Refresh the page and try again.',
+        );
+      }
       final status = entry['status'];
       final repair = resolution == 'repair';
       final canRepair = status == 'open' && entry['bucket'] == 'damaged';
       if ((status != 'open' && status != 'in_repair') ||
           (repair && !canRepair)) {
-        failWith('Entry is $status');
+        failWith('This record is already ${'$status'.replaceAll('_', ' ')}.');
       }
       final bucket = entry['bucket'] as String?;
       final quantity = (entry['quantity'] as num).toDouble();
@@ -312,12 +342,18 @@ class AdjustmentWrites with StockSupport {
         reorderLevel = (item['reorderLevel'] as num?)?.toDouble();
         balanceRef = await branchDoc('inventoryBalances/${entry['balanceId']}');
         balance = (await transaction.get(balanceRef)).data();
-        if (balance == null) failWith('Balance not found');
+        if (balance == null) {
+          failWith(
+            'This stock record is no longer available. Refresh the page and try again.',
+          );
+        }
         final expiry = readDayOrNull(balance['expiryDate']);
         if (resolution == 'restore' &&
             expiry != null &&
             expiry.compareTo(today) < 0) {
-          failWith('Expired batches cannot return to usable stock');
+          failWith(
+            'This batch has expired, so it cannot go back into usable stock.',
+          );
         }
       }
 
@@ -326,7 +362,9 @@ class AdjustmentWrites with StockSupport {
         final field = StockSupport.bucketFields[bucket]!;
         final inBucket = balance![field] as num;
         if (inBucket < quantity) {
-          failWith('Insufficient stock ($inBucket $bucket)');
+          failWith(
+            'There is not enough stock. Only ${inBucket.toQuantityText()} $bucket.',
+          );
         }
         final restore = resolution == 'restore';
         final available =

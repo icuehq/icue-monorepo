@@ -41,7 +41,10 @@ class _PoliciesPageState extends State<PoliciesPage> {
           active: !policy.active,
         ) &&
         context.mounted) {
-      IcueToast.error(context, libraryProvider.errorMessage ?? 'Failed');
+      IcueToast.error(
+        context,
+        libraryProvider.errorMessage ?? 'Could not save. Please try again.',
+      );
     }
   }
 
@@ -80,7 +83,8 @@ class _PoliciesPageState extends State<PoliciesPage> {
                     context.mounted) {
                   IcueToast.error(
                     context,
-                    libraryProvider.errorMessage ?? 'Failed',
+                    libraryProvider.errorMessage ??
+                        'Could not save. Please try again.',
                   );
                 }
               },

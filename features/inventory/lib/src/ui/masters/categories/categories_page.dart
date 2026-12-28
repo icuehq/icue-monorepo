@@ -239,7 +239,11 @@ class _CategoriesPageState extends State<CategoriesPage> {
               active: !category.active,
             ) &&
             context.mounted) {
-          IcueToast.error(context, inventoryProvider.errorMessage ?? 'Failed');
+          IcueToast.error(
+            context,
+            inventoryProvider.errorMessage ??
+                'Could not save. Please try again.',
+          );
         }
     }
   }
