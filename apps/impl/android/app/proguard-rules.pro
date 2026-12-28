@@ -28,3 +28,8 @@
 -dontwarn com.google.android.play.core.tasks.OnFailureListener
 -dontwarn com.google.android.play.core.tasks.OnSuccessListener
 -dontwarn com.google.android.play.core.tasks.Task
+
+# Cashfree PG SDK
+-keep class com.cashfree.** { *; }
+-dontwarn com.cashfree.**
+-keepattributes *Annotation*,InnerClasses,Signature,EnclosingMethod

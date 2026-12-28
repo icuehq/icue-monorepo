@@ -44,7 +44,8 @@ class ErrorInterceptor extends Interceptor {
       onShowErrorMessage?.call(apiException.message);
     }
 
-    // 4. Skip reporting expected user validation & authentication errors to crash logger
+    // 4. Skip reporting expected user validation & authentication errors, and a
+    // server message the caller named in `expected_error`, to crash logger
     final statusCode = err.response?.statusCode;
     final isAuthOrValidationError =
         statusCode == 401 ||
@@ -53,9 +54,10 @@ class ErrorInterceptor extends Interceptor {
         statusCode == 422 ||
         path.contains('login') ||
         path.contains('getloginotp');
+    final isExpected = message == err.requestOptions.extra['expected_error'];
 
     final isBadResponse = err.type == DioExceptionType.badResponse;
-    if (!isAuthOrValidationError && !isConnError) {
+    if (!isAuthOrValidationError && !isExpected && !isConnError) {
       onLogCrash?.call(
         path,
         err,

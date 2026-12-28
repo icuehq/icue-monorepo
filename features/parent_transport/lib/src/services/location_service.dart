@@ -70,6 +70,12 @@ class LocationService {
         'route_id': route.routeId,
         'route_track_id': route.routeTrackId,
       },
+      // The tracker answers 500 with this while a run has no positions.
+      options: Options(
+        extra: const <String, dynamic>{
+          'expected_error': 'Redis value is not a list or is empty.',
+        },
+      ),
     );
     if (response.statusCode == 201) return const LiveTrackEnded();
     if (response.statusCode == 204) return const LiveTrackNone();

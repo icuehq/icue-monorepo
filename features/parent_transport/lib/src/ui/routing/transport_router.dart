@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:parent_transport/src/ui/my_vehicles_page.dart';
 import 'package:parent_transport/src/ui/track_bus_page.dart';
@@ -21,7 +22,8 @@ List<RouteBase> parentTransportRoutes() => [
   GoRoute(
     name: 'track-bus-page',
     path: TransportRoutes.trackBus,
-    builder: (_, _) => const TrackBusPage(),
+    // A new `extra` (a tapped push) restarts an already open tracking page.
+    builder: (_, state) => TrackBusPage(key: ValueKey(state.extra)),
   ),
   GoRoute(
     name: 'transport-attendance-page',

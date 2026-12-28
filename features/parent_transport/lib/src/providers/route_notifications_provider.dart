@@ -20,6 +20,7 @@ class RouteNotificationsProvider extends ChangeNotifier {
     final id = _auth.selectedStudent?.id;
     if (id == null) return;
     loading = true;
+    messages = <RouteNotification>[];
     notifyListeners();
     try {
       messages = await _service.getRouteNotifications(

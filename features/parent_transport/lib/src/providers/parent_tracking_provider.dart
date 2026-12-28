@@ -31,6 +31,10 @@ enum TrackingStatus {
   unavailable,
 }
 
+class _Superseded implements Exception {
+  const _Superseded();
+}
+
 /// Live bus tracking for the selected student. Students on the serverless
 /// tracker (`isServerLessConfig`) use [LocationService]; the others poll the
 /// school server. Route data is cached in memory per student.
@@ -69,6 +73,9 @@ class ParentTrackingProvider extends ChangeNotifier {
   int? _routeDetailsId;
   int? _studentIdSeen;
 
+  /// Bumped by [reset] so a refresh still in flight cannot write old data back.
+  int _generation = 0;
+
   ParentStudent? get student => _auth.selectedStudent;
   bool get isLive => status == TrackingStatus.live;
 
@@ -81,6 +88,7 @@ class ParentTrackingProvider extends ChangeNotifier {
 
   /// Forgets all cached route data (student changed or tracking restarted).
   void reset() {
+    _generation++;
     status = TrackingStatus.loading;
     message = null;
     liveData = null;
@@ -117,17 +125,25 @@ class ParentTrackingProvider extends ChangeNotifier {
   Future<void> refresh({bool polling = false}) async {
     final current = student;
     if (current == null) return;
+    final generation = _generation;
     try {
       if (current.isServerLessConfig ?? false) {
         await _refreshServerless(current, polling: polling);
       } else {
         await _refreshServer(current, polling: polling);
       }
+    } on _Superseded {
+      // [reset] ran meanwhile; this result belongs to the previous visit.
     } on ApiException catch (error) {
+      if (generation != _generation) return;
       // Keep the last fix on screen during live polling; fail out of loading
       // on initial failure so the page stops polling and shows an error dialog.
       if (liveData == null) {
-        _finish(TrackingStatus.unavailable, message: error.message);
+        // A 5xx message is server internals; the page shows its own text.
+        _finish(
+          TrackingStatus.unavailable,
+          message: error is ServerException ? null : error.message,
+        );
       }
     } finally {
       notifyListeners();
@@ -138,10 +154,12 @@ class ParentTrackingProvider extends ChangeNotifier {
     ParentStudent student, {
     required bool polling,
   }) async {
-    final result = await _service.getVehicleLocation(
-      studentId: student.id,
-      routeCached: _route != null,
-      silent: polling,
+    final result = await _latest(
+      _service.getVehicleLocation(
+        studentId: student.id,
+        routeCached: _route != null,
+        silent: polling,
+      ),
     );
     switch (result) {
       case VehicleLocationNone():
@@ -157,7 +175,7 @@ class ParentTrackingProvider extends ChangeNotifier {
         _mode = location.mode ?? _mode;
         if (location.driver != null) driverMobile = location.driver!.mobile;
         if (location.stops != null) _stops = location.stops!;
-        await _loadRoute(student.id, location.routeDetailsId);
+        await _latest(_loadRoute(student.id, location.routeDetailsId));
         status = TrackingStatus.live;
         message = null;
         liveData = _buildLiveData(
@@ -179,7 +197,7 @@ class ParentTrackingProvider extends ChangeNotifier {
   }) async {
     var route = _studentRoute;
     if (route == null) {
-      route = await _service.getStudentRoute(student.id);
+      route = await _latest(_service.getStudentRoute(student.id));
       if (route == null) return _finish(TrackingStatus.notStarted);
       _studentRoute = route;
       _mode = route.mode;
@@ -191,7 +209,7 @@ class ParentTrackingProvider extends ChangeNotifier {
     var active = _activeRoute;
     final firstLoad = active == null;
     if (active == null) {
-      active = await _location.getActiveRoute(route.routeId);
+      active = await _latest(_location.getActiveRoute(route.routeId));
       if (active == null) {
         return _finish(
           _route != null ? TrackingStatus.completed : TrackingStatus.notStarted,
@@ -199,7 +217,7 @@ class ParentTrackingProvider extends ChangeNotifier {
       }
       _activeRoute = active;
       _routeDetailsId = route.routeId;
-      await _loadRoute(student.id, route.routeId);
+      await _latest(_loadRoute(student.id, route.routeId));
       if (!polling) unawaited(_ping(student));
     }
 
@@ -213,9 +231,9 @@ class ParentTrackingProvider extends ChangeNotifier {
 
     // Await sequentially so trackFuture's ApiException propagates directly
     // (Record.wait wraps it in ParallelWaitError) while all three run concurrently.
-    final trackResult = await trackFuture;
-    final metadata = await metadataFuture;
-    final eta = await etaFuture;
+    final trackResult = await _latest(trackFuture);
+    final metadata = await _latest(metadataFuture);
+    final eta = await _latest(etaFuture);
 
     switch (trackResult) {
       case LiveTrackEnded():
@@ -243,7 +261,7 @@ class ParentTrackingProvider extends ChangeNotifier {
         );
         // Ensure route polyline is loaded even if active route arrived late.
         if (firstLoad && _route == null) {
-          await _loadRoute(student.id, route.routeId);
+          await _latest(_loadRoute(student.id, route.routeId));
         }
         status = TrackingStatus.live;
         message = null;
@@ -258,6 +276,14 @@ class ParentTrackingProvider extends ChangeNotifier {
           msgAvailable: eta?.msgAvailable,
         );
     }
+  }
+
+  /// Abandons the refresh when [reset] ran while [request] was pending.
+  Future<T> _latest<T>(Future<T> request) async {
+    final generation = _generation;
+    final result = await request;
+    if (generation != _generation) throw const _Superseded();
+    return result;
   }
 
   Future<LiveTrackMetadata?> _safeMetadata(
@@ -320,16 +346,20 @@ class ParentTrackingProvider extends ChangeNotifier {
       final date = cached.defaultRouteDate;
       final stale = date == null
           ? true
-          : await _service.routeChanged(
-              studentId: studentId,
-              routeDetailsId: routeDetailsId,
-              traceDate: date,
+          : await _latest(
+              _service.routeChanged(
+                studentId: studentId,
+                routeDetailsId: routeDetailsId,
+                traceDate: date,
+              ),
             );
       if (!stale) return;
     }
-    _route = await _service.getRouteCoordinates(
-      studentId: studentId,
-      routeDetailsId: routeDetailsId,
+    _route = await _latest(
+      _service.getRouteCoordinates(
+        studentId: studentId,
+        routeDetailsId: routeDetailsId,
+      ),
     );
     _routeDetailsId = routeDetailsId;
   }

@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>API_KEY</key>
-	<string>AIzaSyCDI8lgwp7tUcrnQV2z8NaGa0FiJVHnEE0</string>
+	<string>AIzaSyD5N-IPU0OBIUiCDEYFfEkd9LgDO_zIPjc</string>
 	<key>GCM_SENDER_ID</key>
-	<string>483508933555</string>
+	<string>682367186948</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>com.thoughtniques.icue.dev</string>
 	<key>PROJECT_ID</key>
-	<string>icueadmin-dev</string>
+	<string>icueadmin</string>
 	<key>STORAGE_BUCKET</key>
-	<string>icueadmin-dev.firebasestorage.app</string>
+	<string>icueadmin.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:483508933555:ios:86ac36962745ce354771c6</string>
+	<string>1:682367186948:ios:ba354d7f73d96b90b81d51</string>
 </dict>
 </plist>

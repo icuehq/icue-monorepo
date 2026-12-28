@@ -292,6 +292,23 @@ void main() {
       expect(provider.liveData, isNull);
     });
 
+    test(
+      'hides the server message when the first live track is a 500',
+      () async {
+        final provider = ParentTrackingProvider(
+          _FakeTransportService(),
+          _FakeLocationService()..liveTrackServerError = true,
+          _FakeAuthProvider(student()),
+          _FakeDeviceInfo(),
+        );
+
+        await provider.refresh();
+
+        expect(provider.status, TrackingStatus.unavailable);
+        expect(provider.message, isNull);
+      },
+    );
+
     test('keeps live data when polling fails after a fix', () async {
       final auth = _FakeAuthProvider(student());
       final service = _FakeTransportService();
@@ -336,6 +353,26 @@ void main() {
       await provider.refresh(polling: true);
       expect(provider.status, TrackingStatus.completed);
       expect(provider.liveData, isNull);
+    });
+
+    test('drops a refresh that was still in flight at reset', () async {
+      final provider = ParentTrackingProvider(
+        _FakeTransportService(),
+        _FakeLocationService(),
+        _FakeAuthProvider(student()),
+        _FakeDeviceInfo(),
+      );
+
+      final stale = provider.refresh();
+      provider.reset();
+      await stale;
+
+      expect(provider.status, TrackingStatus.loading);
+      expect(provider.liveData, isNull);
+      expect(provider.routeNo, isEmpty);
+
+      await provider.refresh();
+      expect(provider.routeNo, 'R12');
     });
 
     test('resolves serverless contact according to PointOfContact', () {
@@ -457,6 +494,7 @@ class _FakeTransportService extends Fake implements ParentTransportService {
 class _FakeLocationService extends Fake implements LocationService {
   bool failActiveRoute = false;
   bool failLiveTrack = false;
+  bool liveTrackServerError = false;
   bool endLiveTrack = false;
   double speed = 20;
   List<List<double>> coords = const <List<double>>[
@@ -486,6 +524,9 @@ class _FakeLocationService extends Fake implements LocationService {
   @override
   Future<LiveTrackResult> getLiveTrack(ActiveRoute route) async {
     if (failLiveTrack) throw const NetworkException();
+    if (liveTrackServerError) {
+      throw const ServerException(message: 'Redis value is not a list');
+    }
     if (endLiveTrack) return const LiveTrackEnded();
     return LiveTrackData(
       LiveTrack(

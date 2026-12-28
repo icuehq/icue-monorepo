@@ -88,7 +88,7 @@ Dependencies to add to `apps/impl`: `google_maps_flutter`, `flutter_inappwebview
 Built: `apps/impl` bootstrap (Firebase, DI, storage, update check, `Source=parentapp`, 401 -> login), router with auth/student redirects, dashboard (server-driven tiles), profile (children, language en/es, terms, privacy, logout), `features/students` (student list, children tabs, role actions, route details), parent login/OTP/session in `features/auth` (`ParentAuthProvider`, `ParentTokenProvider`, `ParentSessionStorage`), `packages/parent_l10n`, `IcueSheetBody`/`IcueContextBar`/`IcueAssets` in `icue_ui`. Android and iOS `dev`/`prod` flavors with legacy ids, icons, permissions and prod Firebase configs; emulator launch configs (`FIREBASE_EMULATOR`). Unit tests for parent models, auth service and students service. `flutter analyze` is clean for `apps/impl`, `features/auth`, `features/students`, `packages/icue_ui`, `packages/parent_l10n`, `apps/icueadmin`, `apps/super_admin`, `features/library`.
 
 Notes and decisions made:
-- Session storage is new (`parentSession-v1`, JSON strings); installed legacy users are signed out once on update, no migration shim.
+- Session storage is new (`parentSession-v1`, JSON strings); `LegacyParentSessionMigrator` performs a one-time, best-effort migration of legacy Hive boxes (`token`, `mobile`, `studentsList`, `student`) on first launch after updating and cleans them up.
 - Theme is the shared `IcueTheme` (teal), not the legacy green/purple.
 - `features/library` `xml` lowered to `^7.0.0` so `flutter_svg` resolves.
 - Dashboard `TrackingCard` arrives with Phase 3; `/profile/my-vehicles`, notification-tap routing and the other menu routes fall to the coming-soon page until their phases.
@@ -107,7 +107,7 @@ Built: parent announcements (`ParentAnnouncement*`, page with tappable links/pho
 Differences from legacy:
 - The internal `/notification-tap` page is gone; the tap handler does its work directly.
 - Route notifications history (`getRouteNotifications`, timeline dialog) moves to Phase 3 with live tracking, where it is opened from.
-- Foreground/background message display and the notification channel come from `icue_firebase` (`high_importance_channel`, same id as the manifest).
+- Foreground/background message display and the notification channel come from `icue_firebase` (`icue_default`, same id as the manifest).
 - Not device-tested: tapping a push from a terminated app.
 
 ### Phase 3 result

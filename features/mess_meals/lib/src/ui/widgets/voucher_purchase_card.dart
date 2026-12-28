@@ -4,23 +4,25 @@ import 'package:mess_meals/src/models/voucher_purchase.dart';
 import 'package:mess_meals/src/ui/widgets/voucher_details_dialog.dart';
 import 'package:parent_l10n/parent_l10n.dart';
 
+/// Colour and icon of a payment status label.
+(Color, IconData) paymentStatusStyle(String status) => switch (status) {
+  'Completed' => (Colors.green.shade700, Icons.check_circle),
+  'Initiated' => (Colors.orange.shade800, Icons.hourglass_empty),
+  'Pending' => (Colors.amber.shade900, Icons.schedule),
+  'Failed' => (Colors.red.shade800, Icons.error),
+  _ => (Colors.black, Icons.error),
+};
+
 class VoucherPurchaseCard extends StatelessWidget {
   const VoucherPurchaseCard({required this.purchase, super.key});
 
   final VoucherPurchase purchase;
 
-  static (Color, IconData) _style(String status) => switch (status) {
-    'Completed' => (Colors.green.shade700, Icons.check_circle),
-    'Initiated' => (Colors.orange.shade800, Icons.hourglass_empty),
-    'Failed' => (Colors.red.shade800, Icons.error),
-    _ => (Colors.black, Icons.error),
-  };
-
   @override
   Widget build(BuildContext context) {
     final l10n = ParentLocalizations.of(context);
     final text = Theme.of(context).textTheme;
-    final (color, icon) = _style(purchase.status);
+    final (color, icon) = paymentStatusStyle(purchase.status);
     return Card(
       elevation: 1,
       clipBehavior: Clip.antiAliasWithSaveLayer,

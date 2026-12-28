@@ -15,6 +15,7 @@ import 'package:api_client/api_client.dart' as _i633;
 import 'package:auth/auth.dart' as _i662;
 import 'package:gatepass/gatepass.dart' as _i973;
 import 'package:get_it/get_it.dart' as _i174;
+import 'package:icue_payments/icue_payments.dart' as _i48;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:local_storage/local_storage.dart' as _i486;
 import 'package:mess_meals/mess_meals.dart' as _i503;
@@ -32,6 +33,7 @@ extension GetItInjectableX on _i174.GetIt {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
     await _i633.ApiClientPackageModule().init(gh);
     await _i486.LocalStoragePackageModule().init(gh);
+    await _i48.IcuePaymentsPackageModule().init(gh);
     await _i662.AuthPackageModule().init(gh);
     await _i224.StudentsPackageModule().init(gh);
     await _i967.AnnouncementsPackageModule().init(gh);

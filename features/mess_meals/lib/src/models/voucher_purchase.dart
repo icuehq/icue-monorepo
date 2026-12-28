@@ -1,40 +1,6 @@
 import 'package:mess_meals/src/models/meal_order.dart';
 
-/// Price breakdown the server computes for an order (`/v2.0/calcMealVoucherCharges`).
-class MealCharges {
-  const MealCharges({
-    required this.amount,
-    required this.convenienceFee,
-    required this.showConvenienceFee,
-    required this.vendorAmount,
-    required this.total,
-  });
-
-  factory MealCharges.fromJson(Map<String, dynamic> json) => MealCharges(
-    amount: json['Amount'] as num? ?? 0,
-    convenienceFee: json['ConvFee'] as num? ?? 0,
-    showConvenienceFee: json['IsShowConvCharges'] as bool? ?? false,
-    vendorAmount: json['VndrAmount'] as num? ?? 0,
-    total: json['TotalAmt'] as num? ?? 0,
-  );
-
-  final num amount;
-  final num convenienceFee;
-  final bool showConvenienceFee;
-  final num vendorAmount;
-  final num total;
-
-  /// Fields of the checkout body; `ConvFee` is sent as `ConvenienceFee`.
-  Map<String, dynamic> toCheckoutJson() => <String, dynamic>{
-    'Amount': amount,
-    'IsShowConvCharges': showConvenienceFee,
-    'VndrAmount': vendorAmount,
-    'ConvenienceFee': convenienceFee,
-    'TotalAmt': total,
-  };
-}
-
-/// A past purchase (`/v2.0/getMealVouchers`).
+/// Price breakdown, method charges, and gateway sessions now live in `icue_payments`.
 class VoucherPurchase {
   const VoucherPurchase({
     required this.id,
@@ -101,12 +67,4 @@ class VoucherDay {
   final bool isExpired;
   final String? displayDate;
   final String? expiryDate;
-}
-
-/// What the payment gateway needs to open a checkout.
-class PaymentSession {
-  const PaymentSession({required this.orderId, required this.sessionId});
-
-  final String orderId;
-  final String sessionId;
 }
