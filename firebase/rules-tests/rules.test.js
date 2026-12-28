@@ -284,6 +284,7 @@ describe('inventory stock', () => {
       { ...mark(user), status: 'approved', approval: { performedBy: user }, updatedAt: 1 });
     await assertFails(decide('other', { ...staff, roleIds: [8] })); // role 8 is narrowed to 'picked'
     await assertFails(decide('other', { ...staff, roleIds: [5] }));
+    await assertFails(decide('req', { ...staff, roleIds: [7] })); // the requester cannot decide their own
     await assertSucceeds(decide('picked', { ...staff, roleIds: [] }));
   });
 

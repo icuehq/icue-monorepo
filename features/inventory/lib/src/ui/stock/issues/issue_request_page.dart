@@ -139,7 +139,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
   }
 
   Future<void> _reject(InventoryIssueRequest request) async {
-    final reason = await _askReason();
+    final reason = await askReason(context);
     if (reason == null || !mounted) return;
     await _run(
       () => stockSubmit(
@@ -155,55 +155,12 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
     );
   }
 
-  Future<String?> _askReason({
-    String title = 'Reject request',
-    String action = 'Reject',
-  }) => showDialog<String>(
-    context: context,
-    builder: (context) {
-      final reason = TextEditingController();
-      String? error;
-      return StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(title),
-          content: TextField(
-            controller: reason,
-            autofocus: true,
-            maxLines: 3,
-            maxLength: 500,
-            decoration: InputDecoration(
-              labelText: 'Reason',
-              hintText: 'Tell the requester why',
-              errorText: error,
-            ),
-          ),
-          actions: [
-            IcueButton(
-              label: 'Cancel',
-              onPressed: () => Navigator.pop(context),
-              variant: IcueButtonVariant.ghost,
-            ),
-            IcueButton(
-              label: action,
-              onPressed: () {
-                if (reason.text.trim().isEmpty) {
-                  return setDialogState(() => error = 'A reason is required');
-                }
-                Navigator.pop(context, reason.text.trim());
-              },
-              variant: IcueButtonVariant.destructive,
-            ),
-          ],
-        ),
-      );
-    },
-  );
-
   Future<void> _end(
     InventoryIssueRequest request, {
     required bool cancel,
   }) async {
-    final reason = await _askReason(
+    final reason = await askReason(
+      context,
       title: cancel ? 'Cancel request' : 'Close request',
       action: cancel ? 'Cancel request' : 'Close request',
     );
@@ -268,15 +225,21 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
     });
   }
 
-  Widget? _actionBar(InventoryIssueRequest request) {
+  /// Pending, someone else's, and the user is an approver of its category.
+  bool _canDecide(InventoryIssueRequest request) {
+    final uid = FirebaseAuth.instance.currentUser!.uid;
     final roleIds = context.read<AuthProvider>().roleIds;
-    final canApprove =
-        context
-            .read<InventoryProvider>()
-            .category(request.categoryId)
-            ?.canApprove(FirebaseAuth.instance.currentUser!.uid, roleIds) ??
-        false;
-    if (request.isPending && canApprove) {
+    return request.isPending &&
+        request.createdBy != uid &&
+        (context
+                .read<InventoryProvider>()
+                .category(request.categoryId)
+                ?.canApprove(uid, roleIds) ??
+            false);
+  }
+
+  Widget? _actionBar(InventoryIssueRequest request) {
+    if (_canDecide(request)) {
       return _ActionBar(
         children: [
           IcueButton(
@@ -342,7 +305,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
               .firstOrNull
               ?.name ??
           request.storeId;
-      final deciding = request.isPending && true;
+      final deciding = _canDecide(request);
       final issuing = request.isIssuable && true;
       body = RefreshIndicator(
         onRefresh: _load,

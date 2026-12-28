@@ -111,6 +111,9 @@ class IssueWrites with StockSupport {
     final reference = await branchDoc('inventoryIssueRequests/$id');
     final current = (await reference.get()).data();
     if (current == null) failWith('Issue request not found');
+    if (current['createdBy'] == uid) {
+      failWith('You cannot approve or reject your own request');
+    }
     final approvedLines = <Map<String, dynamic>>[];
     if (approve) {
       final lines = (current['lineItems'] as List).cast<Map<String, dynamic>>();

@@ -1,4 +1,5 @@
 import { auditClientWrites } from '../shared/audit';
+import { noticeIssueRequest } from './notices';
 import { recordStats } from './stats';
 
 const withStats = (collection: string) => (change: Parameters<typeof recordStats>[1]) =>
@@ -8,6 +9,7 @@ const withStats = (collection: string) => (change: Parameters<typeof recordStats
 export const auditInventoryIssueRequests = auditClientWrites(
   'inventoryIssueRequests',
   withStats('inventoryIssueRequests'),
+  noticeIssueRequest,
 );
 export const auditInventoryIssues = auditClientWrites('inventoryIssues');
 export const auditInventoryReturns = auditClientWrites('inventoryReturns');

@@ -156,10 +156,11 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.status == 'pending'
         && categoryRequester(inventoryCategory(orgId, zoneId, branchId, request.resource.data.categoryId));
-      // Approve / reject: only while pending, by an approver, touching only the decision fields.
+      // Approve / reject: only while pending, by an approver other than the requester, touching only the decision fields.
       allow update: if inBranch(orgId, zoneId, branchId) && stamped() && staff(orgId, zoneId, branchId)
         && inStore(orgId, zoneId, branchId, resource.data.get('storeId', ''))
         && resource.data.status == 'pending'
+        && resource.data.createdBy != request.auth.uid
         && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lineItems', 'approval', 'lastWrite', 'updatedAt'])
         && request.resource.data.approval.performedBy == request.auth.uid

@@ -141,6 +141,19 @@ class StockService with StockSupport {
     ListQuery query = await branchCollection('inventoryIssueRequests');
     final assigned = await _inventory.assignedStoreIds();
     if (assigned != null) query = _inventory.inStores(query, assigned);
+    return _numberedRequests(query, status, search);
+  }
+
+  /// The signed-in user's own requests, in any store.
+  Future<ListQuery> myRequestsQuery(String? status, String search) async =>
+      _numberedRequests(
+        (await branchCollection('inventoryIssueRequests'))
+            .where('createdBy', isEqualTo: uid),
+        status,
+        search,
+      );
+
+  ListQuery _numberedRequests(ListQuery query, String? status, String search) {
     var normalizedSearch = search.trim();
     if (RegExp(r'^\d+$').hasMatch(normalizedSearch)) {
       normalizedSearch =

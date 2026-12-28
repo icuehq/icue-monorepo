@@ -20,3 +20,4 @@ export 'src/services/stock_service.dart';
 export 'src/services/stock_writes.dart';
 export 'src/ui/routing/inventory_router.dart';
 export 'src/ui/routing/inventory_routes.dart';
+export 'src/ui/stock/shared/reason_dialog.dart';

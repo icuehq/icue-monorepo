@@ -43,6 +43,20 @@ class StockProvider extends LoadingProvider {
     ),
   );
 
+  /// The signed-in user's own requests, filtered like [issueRequests].
+  late final myRequests = ListState<InventoryIssueRequest>(
+    query: _service.myRequestsQuery,
+    fromDocument: (document) =>
+        InventoryIssueRequest.fromMap(document.id, document.data()!),
+    onChange: notifyListeners,
+    afterPage: (requests) => _names(
+      requests.expand(
+        (issueRequest) =>
+            issueRequest.lineItems.map((requestLine) => requestLine.itemId),
+      ),
+    ),
+  );
+
   /// Damaged / expired stock (all statuses at first): server-side status filter, item-name search, paging.
   late final unavailableRecords = ListState<InventoryUnavailable>(
     query: _service.unavailableQuery,
@@ -66,6 +80,7 @@ class StockProvider extends LoadingProvider {
     hasMoreBalances = false;
     _cursor = null;
     issueRequests.reset();
+    myRequests.reset();
     unavailableRecords.reset();
     allStores = [];
     errorMessage = null;

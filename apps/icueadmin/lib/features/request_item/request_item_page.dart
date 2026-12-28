@@ -180,7 +180,7 @@ class _RequestItemPageState extends State<RequestItemPage>
     setState(() => _isSubmitting = false);
     _purposeController.clear();
     showMessage(context, 'Request raised · ${numbers.join(', ')}');
-    unawaited(stockProvider.issueRequests.load());
+    unawaited(stockProvider.myRequests.load());
     _tabController.animateTo(1);
   }
 
