@@ -38,6 +38,15 @@ List<RouteBase> inventoryRoutes() => [
     },
     routes: _inventoryPages,
   ),
+  GoRoute(
+    path: InventoryRoutes.inventoryApproval,
+    builder: (context, state) => _inventoryPage(
+      (_) => pages.IssueRequestPage(
+        requestId: state.uri.queryParameters['id'] ?? '',
+        approvalOnly: true,
+      ),
+    ),
+  ),
 ];
 
 final _inventoryPages = <RouteBase>[

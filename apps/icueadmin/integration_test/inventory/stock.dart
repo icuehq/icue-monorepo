@@ -138,12 +138,12 @@ Future<void> stockSteps(WidgetTester tester) async {
       await open(tester, InventoryRoutes.inventoryRequests);
       await tapContaining(tester, 'Exam Hall Supplies for Midterms');
       if (!await appears(tester, find.text('Approve'))) return;
-      await enter(tester, fieldStarting('Approve quantity'), '31');
+      await enter(tester, fieldStarting('Quantity to approve'), '31');
       await tapText(tester, 'Approve');
       await waitFor(tester, find.textContaining('cannot approve more than'));
-      await enter(tester, fieldStarting('Approve quantity'), '30');
+      await enter(tester, fieldStarting('Quantity to approve'), '30');
       await tapText(tester, 'Approve');
-      await waitFor(tester, find.textContaining('Approved 30'));
+      await waitFor(tester, find.textContaining('Approved. Issue the stock'));
     },
   );
 
@@ -175,12 +175,8 @@ Future<void> stockSteps(WidgetTester tester) async {
   await step(tester, '1.2.8 issue stock to the requester', () async {
     await open(tester, InventoryRoutes.inventoryRequests);
     await tapContaining(tester, 'Exam Hall Supplies for Midterms');
-    if (await appears(
-      tester,
-      find.textContaining('Remaining 30 of 30 approved'),
-    )) {
-      await waitFor(tester, find.textContaining('requester'));
-      await tapText(tester, 'Issue stock', index: 1);
+    if (await appears(tester, find.textContaining('30 left to issue'))) {
+      await tapText(tester, 'Issue stock');
     }
     await waitFor(tester, find.textContaining('ISS/'));
   });

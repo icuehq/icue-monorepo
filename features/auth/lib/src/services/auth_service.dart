@@ -297,16 +297,14 @@ class AuthService {
   Future<List<RoleUser>> listOrgEmployees(int roleId) async {
     final response = await apiClient.post<dynamic>(
       '/v1.0/listOrgEmployees',
-      data: <String, dynamic>{
-        'ScopeType': 'BRANCH',
-        'UnitId': roleId.toString(),
-      },
+      data: <String, dynamic>{'ScopeType': 'BRANCH', 'RoleId': roleId},
     );
     return apiClient.parse(response, (data) {
       final employees = (data as Map<String, dynamic>)['data'] as List<dynamic>;
       return [
         for (final employee in employees.cast<Map<String, dynamic>>())
-          RoleUser.fromJson(employee),
+          // Without a login account they could never approve anything.
+          if (employee['UserInfoId'] != null) RoleUser.fromEmployee(employee),
       ];
     });
   }

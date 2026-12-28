@@ -251,6 +251,8 @@ models:
         createdBy: string
         requesterName: string?
         approvalComment: { type: string?, key: approval.comment }
+        approvalBy: { type: string?, key: approval.performedBy }
+        approvalAt: { type: timestamp?, key: approval.performedAt }
         lineItems: list<RequestLine>
         createdAt: timestamp?
     IssueLine:

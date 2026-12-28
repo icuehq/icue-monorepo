@@ -19,6 +19,13 @@ class RequestItemLine {
 
   String get key => '${item.id}|${variant?.id}';
 
+  /// The chosen option ("Blue · A4"), if the item has options.
+  String? get variantLabel {
+    final chosen = variant;
+    if (chosen == null) return null;
+    return chosen.attrs.isEmpty ? chosen.sku : chosen.attrs.values.join(' · ');
+  }
+
   double get quantity => double.tryParse(quantityController.text.trim()) ?? 0;
 
   void increment([double step = 1]) {

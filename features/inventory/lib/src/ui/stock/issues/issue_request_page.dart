@@ -1,18 +1,28 @@
+import 'dart:async';
+
 import 'package:auth/auth.dart';
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/shared/widgets/person_search_field.dart';
+import 'package:inventory/src/ui/stock/issues/widgets/issue_approvers.dart';
 import 'package:inventory/src/ui/stock/issues/widgets/issue_request_widgets.dart';
-import 'package:inventory/src/ui/stock/issues/widgets/issue_stock_card.dart';
 import 'package:inventory/src/ui/stock/shared/stock_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// One issue request (FRS 10.8): approve / reject, and issue stock.
 class IssueRequestPage extends StatefulWidget {
-  const IssueRequestPage({required this.requestId, super.key});
+  const IssueRequestPage({
+    required this.requestId,
+    this.approvalOnly = false,
+    super.key,
+  });
 
   final String requestId;
+
+  /// Opened by an approver: no issuing or closing, which is the store's job.
+  final bool approvalOnly;
 
   @override
   State<IssueRequestPage> createState() => _IssueRequestPageState();
@@ -27,6 +37,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
   var _approved = <TextEditingController>[];
   var _issueNow = <TextEditingController>[];
   var _issueKey = newRequestId();
+  var _approverRoles = <int, List<RoleUser>>{};
 
   @override
   void initState() {
@@ -77,12 +88,56 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
           ),
       ];
     });
+    unawaited(_loadApproverNames(request));
     // Disposed after the rebuild, so no field still points at them.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final controller in replaced) {
         controller.dispose();
       }
     });
+  }
+
+  /// Fills in approver names after the request is already on screen.
+  Future<void> _loadApproverNames(InventoryIssueRequest request) async {
+    final category = context.read<InventoryProvider>().category(
+      request.categoryId,
+    );
+    if (category == null) return;
+    final byRole = await loadApproverRoles(
+      context.read<AuthProvider>(),
+      category.approvers,
+    );
+    if (mounted) setState(() => _approverRoles = byRole);
+  }
+
+  List<(String, String)> _approval(
+    InventoryIssueRequest request,
+    String currentUserId,
+  ) {
+    final approvalBy = request.approvalBy;
+    if (approvalBy != null) {
+      final verb = request.status == 'rejected' ? 'Rejected' : 'Approved';
+      return [
+        (
+          '$verb by',
+          approvalBy == currentUserId
+              ? 'You'
+              : personName(approvalBy, _approverRoles),
+        ),
+        if (request.approvalAt case final at?)
+          ('$verb on', at.toIndianTime().toNumericDate()),
+      ];
+    }
+    final category = context.read<InventoryProvider>().category(
+      request.categoryId,
+    );
+    if (!request.isPending || category == null) return const [];
+    return [
+      (
+        'Can approve',
+        approverList(category.approvers, _approverRoles, request.createdBy),
+      ),
+    ];
   }
 
   double _number(TextEditingController controller) =>
@@ -241,6 +296,26 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
             false);
   }
 
+  String _nextStep(InventoryIssueRequest request, String requester) =>
+      switch (request.status) {
+        'pending' when _canDecide(request) =>
+          'Check the quantities, then approve or reject.',
+        'pending' => 'Waiting for an approver.',
+        'approved' || 'partially_issued' when widget.approvalOnly =>
+          'Approved. The store will issue the items.',
+        'approved' => 'Approved. Issue the stock to $requester.',
+        'partially_issued' =>
+          'Partly issued. Issue the rest to $requester, or close the request.',
+        'issued' => 'All approved stock has been issued.',
+        'rejected' => 'This request was rejected.',
+        'cancelled' => 'This request was cancelled.',
+        'closed' => 'This request is closed.',
+        _ => humanizeStatus(request.status),
+      };
+
+  bool _canIssue(InventoryIssueRequest request) =>
+      !widget.approvalOnly && request.isIssuable;
+
   Widget? _actionBar(InventoryIssueRequest request) {
     if (_canDecide(request)) {
       return _ActionBar(
@@ -257,7 +332,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
         ],
       );
     }
-    if (request.isIssuable && true) {
+    if (_canIssue(request)) {
       return _ActionBar(
         children: [
           IcueButton(
@@ -302,31 +377,52 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
         ),
       );
     } else {
-      final storeName =
-          inventoryProvider.stores
-              .where((store) => store.id == request.storeId)
-              .firstOrNull
-              ?.name ??
-          request.storeId;
-      final deciding = _canDecide(request);
-      final issuing = request.isIssuable && true;
+      final requesterId = int.tryParse(request.createdBy);
+      final requester = request.requesterName?.isNotEmpty == true
+          ? request.requesterName!
+          : requesterId == null
+          ? request.createdBy
+          : staffDisplayName(requesterId);
+      final summary = IssueSummary(
+        request: request,
+        nextStep: _nextStep(request, requester),
+      );
+      final details = IssueDetails(
+        request: request,
+        requester: requester,
+        storeName:
+            inventoryProvider.storeName(request.storeId) ?? request.storeId,
+        categoryName: inventoryProvider.category(request.categoryId)?.name,
+        approval: _approval(request, stockProvider.uid),
+      );
+      final items = IssueItems(
+        request: request,
+        itemName: stockProvider.itemName,
+        unitOf: (id) => stockProvider.items[id]?.stockUnit ?? '',
+        approvedControllers: _canDecide(request) ? _approved : null,
+        issueControllers: _canIssue(request) ? _issueNow : null,
+      );
       body = RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(context.isWide ? 24 : 16),
           children: [
-            IssueSummary(request: request, storeName: storeName),
-            IssueItems(
-              request: request,
-              itemName: stockProvider.itemName,
-              approvedControllers: deciding ? _approved : null,
+            LayoutBuilder(
+              builder: (context, constraints) =>
+                  constraints.maxWidth >= IcueBreakpoints.wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: Column(children: [summary, items]),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(flex: 2, child: details),
+                      ],
+                    )
+                  : Column(children: [summary, items, details]),
             ),
-            if (issuing)
-              IssueStockCard(
-                request: request,
-                itemName: stockProvider.itemName,
-                quantityControllers: _issueNow,
-              ),
           ],
         ),
       );
@@ -334,7 +430,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(request?.number ?? 'Issue request'),
+        title: const Text('Issue request'),
         actions: [
           if (request != null &&
               request.isPending &&
@@ -344,7 +440,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
               onPressed: _busy ? null : () => _end(request, cancel: true),
               variant: IcueButtonVariant.ghost,
             ),
-          if (request != null && request.isIssuable && true)
+          if (request != null && _canIssue(request))
             IcueButton(
               label: 'Close request',
               onPressed: _busy ? null : () => _end(request, cancel: false),
@@ -352,7 +448,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
             ),
         ],
       ),
-      body: IcueCenteredBody(maxWidth: 900, child: body),
+      body: body,
       bottomNavigationBar: request == null ? null : _actionBar(request),
     );
   }

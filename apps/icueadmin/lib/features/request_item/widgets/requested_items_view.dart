@@ -201,7 +201,7 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
                             : 'You have not submitted any item requests yet.',
                         actionLabel: myRequests.filtered
                             ? 'Clear filters'
-                            : 'Browse Catalog',
+                            : 'Add items',
                         actionIcon: myRequests.filtered
                             ? Icons.clear_rounded
                             : Icons.add_rounded,

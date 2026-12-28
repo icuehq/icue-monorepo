@@ -1,7 +1,6 @@
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/shared/widgets/inventory_status_chip.dart';
-import 'package:inventory/src/ui/shared/widgets/person_search_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Section container shared by the request screen's blocks.
@@ -109,156 +108,234 @@ class IssueProgress extends StatelessWidget {
   }
 }
 
+/// What the request is for, where it stands and what happens next.
 class IssueSummary extends StatelessWidget {
   const IssueSummary({
     required this.request,
-    required this.storeName,
+    required this.nextStep,
     super.key,
   });
 
   final InventoryIssueRequest request;
-  final String storeName;
+  final String nextStep;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final requesterId = int.tryParse(request.createdBy);
-    Widget row(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(
-        children: [
-          Icon(icon, size: 15, color: muted),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodySmall?.copyWith(color: muted),
-            ),
-          ),
-        ],
-      ),
-    );
-
     return IssueSection(
       title: request.number,
       trailing: InventoryStatusChip(request.status),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             request.purpose,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.w600,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
           ),
-          row(Icons.storefront_outlined, storeName),
-          if (request.destination?.isNotEmpty ?? false)
-            row(Icons.place_outlined, 'Destination: ${request.destination}'),
-          row(
-            Icons.person_outline_rounded,
-            'Requested by '
-            '${request.requesterName?.isNotEmpty == true ? request.requesterName! : (requesterId == null ? request.createdBy : staffDisplayName(requesterId))}'
-            '${request.createdAt == null ? '' : ' on ${request.createdAt!.toIndianTime().toNumericDate()}'}',
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           IssueProgress(request),
-          if (request.approvalComment?.isNotEmpty ?? false) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.5,
-                ),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '${request.status == 'rejected' ? 'Reason' : 'Approver note'}: '
-                '${request.approvalComment}',
-                style: theme.textTheme.bodySmall,
-              ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
             ),
-          ],
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 18,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(nextStep, style: theme.textTheme.bodyMedium),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Requested items with their approved / issued progress; the approver edits quantities in place.
+/// Who asked, when, and from where.
+class IssueDetails extends StatelessWidget {
+  const IssueDetails({
+    required this.request,
+    required this.requester,
+    required this.storeName,
+    required this.categoryName,
+    required this.approval,
+    super.key,
+  });
+
+  final InventoryIssueRequest request;
+  final String requester;
+  final String storeName;
+  final String? categoryName;
+
+  /// Label and value rows about the approver.
+  final List<(String, String)> approval;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final destination = request.destination ?? '';
+    final note = request.approvalComment ?? '';
+    final rows = [
+      ('Requested by', requester),
+      if (request.createdAt case final at?)
+        ('Requested on', at.toIndianTime().toNumericDate()),
+      ('Store', storeName),
+      if (categoryName case final name?) ('Category', name),
+      if (destination.isNotEmpty) ('Destination', destination),
+      ...approval,
+      if (note.isNotEmpty)
+        (request.status == 'rejected' ? 'Reason' : 'Approver note', note),
+    ];
+    return IssueSection(
+      title: 'Details',
+      child: Column(
+        children: [
+          for (final (label, value) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 120,
+                    child: Text(
+                      label,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      value,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Approved but not yet issued.
+double remainingToIssue(RequestLine line) => (line.approved ?? 0) - line.issued;
+
+/// Each item with requested / approved / issued, and the one field the current
+/// step needs: the quantity to approve, or the quantity to issue now.
 class IssueItems extends StatelessWidget {
   const IssueItems({
     required this.request,
     required this.itemName,
+    required this.unitOf,
     this.approvedControllers,
+    this.issueControllers,
     super.key,
   });
 
   final InventoryIssueRequest request;
   final String Function(String itemId) itemName;
+  final String Function(String itemId) unitOf;
 
   /// One controller per line while the approver is deciding, else null.
   final List<TextEditingController>? approvedControllers;
 
+  /// One controller per line while stock can be issued, else null.
+  final List<TextEditingController>? issueControllers;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final editing = approvedControllers;
+    Widget figure(String label, double? value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Text(
+            value?.toQuantityText() ?? '—',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+    Widget field(
+      TextEditingController controller,
+      String label,
+      String unit, [
+      String? helper,
+    ]) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: IcueTextField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [decimalInputFormatter],
+        label: label,
+        suffixText: unit.isEmpty ? null : unit,
+        helperText: helper,
+      ),
+    );
+
     return IssueSection(
       title: 'Items (${request.lineItems.length})',
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (index, line) in request.lineItems.indexed) ...[
-            if (index > 0) const Divider(height: 20),
+            if (index > 0) const Divider(height: 28),
+            Text(
+              [
+                itemName(line.itemId),
+                if (unitOf(line.itemId).isNotEmpty) unitOf(line.itemId),
+              ].join(' · '),
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    itemName(line.itemId),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Text(
-                  'Requested ${line.requested.toQuantityText()}',
-                  style: theme.textTheme.bodySmall,
-                ),
+                figure('Requested', line.requested),
+                figure('Approved', line.approved),
+                figure('Issued', line.issued),
               ],
             ),
-            if (editing != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: IcueTextField(
-                  controller: editing[index],
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: [decimalInputFormatter],
-                  label: 'Approve quantity',
-                ),
-              )
-            else if (line.approved != null) ...[
-              const SizedBox(height: 6),
-              LinearProgressIndicator(
-                value: line.approved == 0
-                    ? 0
-                    : (line.issued / line.approved!).clamp(0, 1),
-                minHeight: 6,
-                borderRadius: BorderRadius.circular(3),
+            if (approvedControllers case final controllers?)
+              field(
+                controllers[index],
+                'Quantity to approve',
+                unitOf(line.itemId),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Approved ${line.approved!.toQuantityText()} · '
-                'Issued ${line.issued.toQuantityText()}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            if (issueControllers case final controllers?
+                when remainingToIssue(line) > 0)
+              field(
+                controllers[index],
+                'Quantity to issue now',
+                unitOf(line.itemId),
+                '${remainingToIssue(line).toQuantityText()} left to issue',
               ),
-            ],
           ],
         ],
       ),

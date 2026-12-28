@@ -1,29 +1,38 @@
 import 'package:icue_ui/icue_ui.dart';
+import 'package:icueadmin/features/request_item/models/request_item_line.dart';
+import 'package:icueadmin/features/request_item/widgets/request_quantity_stepper.dart';
 import 'package:inventory/inventory.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Card displaying an inventory item in the catalog with store, category, and add action.
+/// One item in the catalog. The card itself is not tappable: items are added
+/// with the Add button, which then turns into the quantity stepper.
 class RequestItemCard extends StatelessWidget {
   const RequestItemCard({
     required this.item,
     required this.storeName,
     required this.categoryName,
+    required this.lines,
     required this.onAdd,
-    this.isSelected = false,
-    this.selectedQuantity,
+    required this.onRemoveLine,
     super.key,
   });
 
   final InventoryItem item;
   final String storeName;
   final String categoryName;
-  final bool isSelected;
-  final double? selectedQuantity;
+
+  /// This item's lines already in the request (one per chosen option).
+  final List<RequestItemLine> lines;
   final VoidCallback onAdd;
+  final ValueChanged<RequestItemLine> onRemoveLine;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final description = item.description?.trim() ?? '';
 
     return Card(
       elevation: 0,
@@ -32,156 +41,66 @@ class RequestItemCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
-          color: isSelected
-              ? theme.colorScheme.primary
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-          width: isSelected ? 1.5 : 1,
+          color: lines.isEmpty
+              ? theme.colorScheme.outlineVariant.withValues(alpha: 0.6)
+              : theme.colorScheme.primary,
+          width: lines.isEmpty ? 1 : 1.5,
         ),
       ),
-      child: InkWell(
-        onTap: onAdd,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.name,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (description.isNotEmpty)
               Text(
-                item.name,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 2,
+                description,
+                style: muted,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              if (item.description != null &&
-                  item.description!.trim().isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  item.description!.trim(),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (storeName.isNotEmpty)
-                    _MetadataChip(
-                      icon: Icons.storefront_outlined,
-                      label: storeName,
-                    ),
-                  if (categoryName.isNotEmpty)
-                    _MetadataChip(
-                      icon: Icons.category_outlined,
-                      label: categoryName,
-                    ),
-                  _MetadataChip(
-                    icon: Icons.scale_outlined,
-                    label: item.stockUnit,
-                  ),
-                  if (item.tracking != Tracking.quantity)
-                    IcueStatusPill(
-                      label: item.tracking.label,
-                      color: Colors.deepPurple,
-                      compact: true,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  if (isSelected)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.check_circle_rounded,
-                            size: 14,
-                            color: theme.colorScheme.onPrimary,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            selectedQuantity != null
-                                ? 'In request: ${selectedQuantity == selectedQuantity!.toInt() ? selectedQuantity!.toInt() : selectedQuantity} ${item.stockUnit}'
-                                : 'In request',
-                            style: TextStyle(
-                              color: theme.colorScheme.onPrimary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  IcueButton(
-                    label: isSelected ? 'Add More' : 'Add',
-                    size: IcueButtonSize.small,
-                    variant: isSelected
-                        ? IcueButtonVariant.outline
-                        : IcueButtonVariant.primary,
-                    leadingIcon: Icons.add_rounded,
-                    onPressed: onAdd,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MetadataChip extends StatelessWidget {
-  const _MetadataChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: theme.colorScheme.onSurface),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurface,
-              fontWeight: FontWeight.w600,
+            Text(
+              [categoryName, storeName].where((s) => s.isNotEmpty).join(' · '),
+              style: muted,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ),
-        ],
+            const SizedBox(height: 10),
+            if (lines.isEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: IcueButton(
+                  label: 'Add',
+                  leadingIcon: Icons.add_rounded,
+                  onPressed: onAdd,
+                ),
+              )
+            else
+              for (final line in lines) ...[
+                if (line.variantLabel case final label?)
+                  Text(label, style: theme.textTheme.labelLarge),
+                RequestQuantityStepper(
+                  line: line,
+                  onRemove: () => onRemoveLine(line),
+                ),
+                const SizedBox(height: 6),
+              ],
+            if (lines.any((line) => line.variant != null))
+              TextButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add another option'),
+              ),
+          ],
+        ),
       ),
     );
   }
