@@ -60,9 +60,9 @@ const List<_Choice> _choices = [
 
 /// Resolves one damaged / expired stock entry (FRS 10.12).
 class UnavailableResolvePage extends StatefulWidget {
-  const UnavailableResolvePage({required this.unavailableId, super.key});
+  const UnavailableResolvePage({required this.record, super.key});
 
-  final String unavailableId;
+  final InventoryUnavailable record;
 
   @override
   State<UnavailableResolvePage> createState() => _UnavailableResolvePageState();
@@ -131,25 +131,9 @@ class _UnavailableResolvePageState extends State<UnavailableResolvePage> {
   @override
   Widget build(BuildContext context) {
     final stockProvider = context.watch<StockProvider>();
-    final item = stockProvider.unavailableRecords.pager.items
-        .where((entry) => entry.id == widget.unavailableId)
-        .firstOrNull;
-    if (item == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Resolve Stock')),
-        body: Center(
-          child: stockProvider.isLoading
-              ? const CircularProgressIndicator()
-              : const Text('Entry not found'),
-        ),
-      );
-    }
-
+    final item = widget.record;
     final storeName =
-        stockProvider.allStores
-            .where((store) => store.id == item.storeId)
-            .firstOrNull
-            ?.name ??
+        context.watch<InventoryProvider>().storeName(item.storeId) ??
         item.storeId;
     final choices = [
       for (final choice in _choices)

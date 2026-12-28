@@ -12,6 +12,7 @@ class CategoryCard extends StatefulWidget {
     required this.onEdit,
     required this.onAddSubcategory,
     required this.onToggleActive,
+    required this.onDelete,
     this.initiallyExpanded = false,
   });
 
@@ -23,6 +24,7 @@ class CategoryCard extends StatefulWidget {
   final ValueChanged<InventoryCategory> onEdit;
   final ValueChanged<InventoryCategory> onAddSubcategory;
   final ValueChanged<InventoryCategory> onToggleActive;
+  final ValueChanged<InventoryCategory> onDelete;
 
   @override
   State<CategoryCard> createState() => _CategoryCardState();
@@ -174,6 +176,7 @@ class _CategoryCardState extends State<CategoryCard> {
                         onEdit: () => widget.onEdit(category),
                         onAddSub: () => widget.onAddSubcategory(category),
                         onToggleActive: () => widget.onToggleActive(category),
+                        onDelete: () => widget.onDelete(category),
                       ),
                     ],
                   ),
@@ -200,6 +203,7 @@ class _CategoryCardState extends State<CategoryCard> {
                       onViewItems: () => widget.onViewItems(sub),
                       onEdit: () => widget.onEdit(sub),
                       onToggleActive: () => widget.onToggleActive(sub),
+                      onDelete: () => widget.onDelete(sub),
                     ),
                   if (widget.canEdit)
                     Padding(
@@ -234,6 +238,7 @@ class _SubcategoryRow extends StatelessWidget {
     required this.onViewItems,
     required this.onEdit,
     required this.onToggleActive,
+    required this.onDelete,
   });
 
   final InventoryCategory subcategory;
@@ -241,6 +246,7 @@ class _SubcategoryRow extends StatelessWidget {
   final VoidCallback onViewItems;
   final VoidCallback onEdit;
   final VoidCallback onToggleActive;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -302,6 +308,7 @@ class _SubcategoryRow extends StatelessWidget {
             onEdit: onEdit,
             onAddSub: null,
             onToggleActive: onToggleActive,
+            onDelete: onDelete,
           ),
         ],
       ),
@@ -318,6 +325,7 @@ class _CategoryMenuButton extends StatelessWidget {
     required this.onEdit,
     required this.onAddSub,
     required this.onToggleActive,
+    required this.onDelete,
   });
 
   final bool canEdit;
@@ -327,6 +335,7 @@ class _CategoryMenuButton extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback? onAddSub;
   final VoidCallback onToggleActive;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -343,6 +352,8 @@ class _CategoryMenuButton extends StatelessWidget {
             onAddSub?.call();
           case 'toggle':
             onToggleActive();
+          case 'delete':
+            onDelete();
         }
       },
       itemBuilder: (_) => [
@@ -390,6 +401,16 @@ class _CategoryMenuButton extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(isActive ? 'Deactivate' : 'Activate'),
+              ],
+            ),
+          ),
+          const PopupMenuItem(
+            value: 'delete',
+            child: Row(
+              children: [
+                Icon(Icons.delete_outline_rounded, size: 18),
+                SizedBox(width: 10),
+                Text('Delete'),
               ],
             ),
           ),

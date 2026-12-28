@@ -52,7 +52,7 @@ class _IssueReturnPageState extends State<IssueReturnPage> {
       final usable = _number(_usable[index]);
       final damaged = _number(_damaged[index]);
       if (usable + damaged <= 0) continue;
-      if (usable + damaged > line.outstanding) {
+      if (roundQuantity(usable + damaged) > line.outstanding) {
         return showMessage(
           context,
           '${stockProvider.itemName(line.itemId)}: only '

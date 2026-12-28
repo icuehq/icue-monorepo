@@ -70,8 +70,7 @@ class _PurchaseRequestPageState extends State<PurchaseRequestPage> {
 
   Future<void> _edit(InventoryPurchaseRequest request) async {
     await context.push(
-      InventoryRoutes.inventoryPurchaseRequestForm,
-      extra: request,
+      '${InventoryRoutes.inventoryPurchaseRequestForm}?id=${request.id}',
     );
     if (mounted) await _load();
   }

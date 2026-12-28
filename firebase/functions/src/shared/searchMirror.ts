@@ -4,9 +4,7 @@ import {
   getFirestore,
   Timestamp,
 } from 'firebase-admin/firestore';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import type { Change } from './audit';
-import { BRANCH_TRIGGER, branchPathOf } from './branch';
 
 /**
  * Text search lives in a second, Enterprise-edition database (`search`): `(default)` stays the source of
@@ -55,21 +53,6 @@ export const mirrorWrites =
     if (!sameProjection(project, before, after))
       await applyChange(collection, project, branchPath, docId, after, changedAt);
   };
-
-/** Trigger that mirrors writes of `${BRANCH_TRIGGER}/<collection>/{id}` that change the projection (collections without an audit trigger). */
-export const syncTrigger = (collection: string, project: (data: DocumentData) => DocumentData) =>
-  onDocumentWritten(`${BRANCH_TRIGGER}/${collection}/{id}`, async (event) => {
-    const after = event.data?.after.data();
-    if (sameProjection(project, event.data?.before.data(), after)) return;
-    await applyChange(
-      collection,
-      project,
-      branchPathOf(event.params),
-      event.params.id,
-      after,
-      event.data?.after.updateTime,
-    );
-  });
 
 const MIN_PREFIX = 3;
 

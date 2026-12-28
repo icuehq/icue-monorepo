@@ -303,7 +303,8 @@ class AuthService {
       final employees = (data as Map<String, dynamic>)['data'] as List<dynamic>;
       return [
         for (final employee in employees.cast<Map<String, dynamic>>())
-          RoleUser.fromJson(employee),
+          // Without a login account they could never approve anything.
+          if (employee['UserInfoId'] != null) RoleUser.fromEmployee(employee),
       ];
     });
   }

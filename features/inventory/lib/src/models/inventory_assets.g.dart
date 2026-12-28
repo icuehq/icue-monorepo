@@ -26,7 +26,6 @@ class InventoryAsset {
     this.activeAssignmentId,
     this.activeMaintenanceId,
     this.nextServiceDate,
-    this.rfidTag,
   });
 
   factory InventoryAsset.fromMap(String id, Map<String, dynamic> data) =>
@@ -49,7 +48,6 @@ class InventoryAsset {
         activeAssignmentId: data['activeAssignmentId'] as String?,
         activeMaintenanceId: data['activeMaintenanceId'] as String?,
         nextServiceDate: readDayOrNull(data['nextServiceDate']),
-        rfidTag: data['rfidTag'] as String?,
       );
 
   final String id;
@@ -70,7 +68,6 @@ class InventoryAsset {
   final String? activeAssignmentId;
   final String? activeMaintenanceId;
   final String? nextServiceDate;
-  final String? rfidTag;
 }
 
 /// A custody record (`inventoryAssetAssignments`); a transfer or return closes it and keeps it.
@@ -84,7 +81,6 @@ class InventoryAssignment {
     this.conditionIn,
     this.returnedDate,
     this.closedAs,
-    required this.acknowledged,
   });
 
   factory InventoryAssignment.fromMap(String id, Map<String, dynamic> data) =>
@@ -99,7 +95,6 @@ class InventoryAssignment {
         conditionIn: data['conditionIn'] as String?,
         returnedDate: readDayOrNull(data['returnedDate']),
         closedAs: data['closedAs'] as String?,
-        acknowledged: data['acknowledgement'] != null,
       );
 
   final String id;
@@ -112,7 +107,6 @@ class InventoryAssignment {
 
   /// `returned`, `transferred` or `lost`; null while active.
   final String? closedAs;
-  final bool acknowledged;
 }
 
 /// One line of an asset's timeline (`inventoryAssets/{id}/history`).

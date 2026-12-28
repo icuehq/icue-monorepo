@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
-import 'package:icue_firebase/icue_firebase.dart' show textSearchSupported;
+import 'package:icue_firebase/icue_firebase.dart'
+    show logError, textSearchSupported;
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/stock/balance/widgets/asset_stock_loader.dart';
 import 'package:inventory/src/ui/stock/balance/widgets/stock_balance_list.dart';
 import 'package:inventory/src/ui/stock/balance/widgets/stock_balance_table.dart';
-import 'package:inventory/src/ui/stock/balance/widgets/unregistered_assets_card.dart';
+import 'package:inventory/src/ui/stock/balance/widgets/stock_totals_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -23,12 +27,25 @@ class _StockPageState extends State<StockPage> {
   final _searchController = TextEditingController();
   final _scroll = ScrollController();
 
-  /// Bumped when a child screen closes, so the unregistered-assets notice reloads.
+  /// Bumped when a child screen closes, so the asset rows reload.
   var _refreshes = 0;
+
+  /// Live `inventoryStats/overall`: the totals while only some rows are loaded.
+  StreamSubscription<InventoryDashboardSnapshot>? _summaryChanges;
+  Map<String, dynamic>? _summary;
 
   @override
   void initState() {
     super.initState();
+    _summaryChanges = context
+        .read<InsightsProvider>()
+        .watchDashboardSnapshot()
+        .listen(
+          (snapshot) => setState(() => _summary = snapshot.rawSummary),
+          // The list works without the totals.
+          onError: (Object error, StackTrace stack) =>
+              logError(error, stack, 'Loading stock totals'),
+        );
     final inventoryProvider = context.read<InventoryProvider>();
     final stock = context.read<StockProvider>();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -59,15 +76,19 @@ class _StockPageState extends State<StockPage> {
 
   @override
   void dispose() {
+    _summaryChanges?.cancel();
     _searchController.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  void _actions(InventoryBalance balance) => context.push(
-    '${InventoryRoutes.inventoryStockDetails}'
-    '?id=${Uri.encodeQueryComponent(balance.id)}',
-  );
+  /// Asset rows are worked on unit by unit in Asset management.
+  void _actions(InventoryBalance balance) => balance is AssetStockRow
+      ? _open(InventoryRoutes.inventoryAssets)
+      : context.push(
+          '${InventoryRoutes.inventoryStockDetails}'
+          '?id=${Uri.encodeQueryComponent(balance.id)}',
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -80,14 +101,33 @@ class _StockPageState extends State<StockPage> {
         .where((store) => store.active)
         .toList();
 
-    final allRows = stockProvider.balances;
-    final lowStockCount = allRows
-        .where((balance) => balance.isBelowReorderLevel)
-        .length;
-    final totalStoreValue = allRows.fold<double>(
-      0,
-      (sum, balance) => sum + balance.value,
+    // Assets have no balance record, so their rows are added from the units,
+    // narrowed here by the same search and low-stock filter.
+    final search = stockProvider.balanceSearch.trim().toLowerCase();
+    final allRows = <InventoryBalance>[
+      if (stockProvider.balancesLoaded)
+        for (final row in context.watch<AssetsProvider>().assetStock.map(
+          (row) =>
+              row.withLowStock(stockProvider.items[row.itemId]?.reorderLevel),
+        ))
+          if ((!stockProvider.lowOnly || row.isBelowReorderLevel) &&
+              stockProvider.itemName(row.itemId).toLowerCase().contains(search))
+            row,
+      ...stockProvider.balances,
+    ];
+    final store = stockProvider.store;
+    final totals = stockTotals(
+      allRows,
+      complete: !stockProvider.hasMoreBalances && !stockProvider.isLoading,
+      filtered: stockProvider.lowOnly || search.isNotEmpty,
+      summary: _summary,
+      storeIds: store != null
+          ? [store.id]
+          : inventoryProvider.restricted
+          ? inventoryProvider.stores.map((store) => store.id)
+          : null,
     );
+    final lowStockCount = totals?.low ?? 0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Store Stock')),
@@ -95,7 +135,7 @@ class _StockPageState extends State<StockPage> {
           ? FloatingActionButton.extended(
               onPressed: () => _open(InventoryRoutes.inventoryReceive),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Receive stock'),
+              label: const Text('Add stock'),
             )
           : null,
       body: Column(
@@ -181,55 +221,7 @@ class _StockPageState extends State<StockPage> {
                       ),
                     if (stockProvider.balancesLoaded && allRows.isNotEmpty) ...[
                       if (!wide) const Divider(height: 12),
-                      Row(
-                        children: [
-                          Text(
-                            '${allRows.length} item${allRows.length == 1 ? '' : 's'} in store',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            'Value: ${totalStoreValue.toRupees()}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (lowStockCount > 0) ...[
-                            const Spacer(),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.orange.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.warning_amber_rounded,
-                                    size: 13,
-                                    color: Colors.orange.shade900,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    '$lowStockCount low stock',
-                                    style: TextStyle(
-                                      color: Colors.orange.shade900,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                      StockTotalsRow(rows: allRows, totals: totals),
                     ],
                   ],
                 ),
@@ -237,8 +229,8 @@ class _StockPageState extends State<StockPage> {
             ),
 
           if (stockProvider.balancesLoaded)
-            UnregisteredAssetsCard(
-              key: ValueKey('unregistered-$_refreshes'),
+            AssetStockLoader(
+              key: ValueKey('assets-$_refreshes'),
               storeId: stockProvider.store?.id,
             ),
 
@@ -248,6 +240,7 @@ class _StockPageState extends State<StockPage> {
                 padding: const EdgeInsets.all(16),
                 child: StockBalanceTable(
                   stockProvider: stockProvider,
+                  balances: allRows,
                   stores: activeStores,
                   onOpen: _actions,
                   onReceive: () => _open(InventoryRoutes.inventoryReceive),
@@ -328,6 +321,7 @@ class _StockPageState extends State<StockPage> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () async {
+                  setState(() => _refreshes++);
                   await stockProvider.reloadBalances();
                 },
                 child: allRows.isEmpty
@@ -413,7 +407,7 @@ class _StockPageState extends State<StockPage> {
                                         )
                                       else
                                         IcueButton(
-                                          label: 'Receive stock',
+                                          label: 'Add stock',
                                           onPressed: () => _open(
                                             InventoryRoutes.inventoryReceive,
                                           ),

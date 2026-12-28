@@ -21,6 +21,10 @@ PROJECT=icueadmin-dev
 
 case "${1:-}" in
   start)
+    # firebase-tools needs Java 25+; prefer Homebrew's keg-only JDK here so the shell's JAVA_HOME
+    # (used by Android builds) can stay on an older one.
+    jdk=/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home
+    if [ -d "$jdk" ]; then export JAVA_HOME="$jdk" PATH="$jdk/bin:$PATH"; fi
     # Ctrl-C through melos can orphan emulator children (Firestore java, Functions node) that keep
     # the ports bound. Free this project's configured ports before starting.
     ports=$(grep -o '"port": *[0-9]*' firebase.json | grep -o '[0-9]*$' | sort -u)

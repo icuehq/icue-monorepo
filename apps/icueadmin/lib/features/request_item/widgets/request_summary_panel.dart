@@ -4,7 +4,7 @@ import 'package:icueadmin/features/request_item/widgets/request_selected_item_ca
 import 'package:material_ui/material_ui.dart';
 
 /// Summary panel showing selected items grouped by store, request purpose, and submission action.
-class RequestSummaryPanel extends StatelessWidget {
+class RequestSummaryPanel extends StatefulWidget {
   const RequestSummaryPanel({
     required this.lines,
     required this.purposeController,
@@ -13,7 +13,7 @@ class RequestSummaryPanel extends StatelessWidget {
     required this.onRemoveLine,
     required this.onClearAll,
     required this.storeName,
-    this.onQuantityChanged,
+    this.fullPage = false,
     super.key,
   });
 
@@ -23,110 +23,116 @@ class RequestSummaryPanel extends StatelessWidget {
   final VoidCallback onSubmit;
   final void Function(RequestItemLine line) onRemoveLine;
   final VoidCallback onClearAll;
-  final VoidCallback? onQuantityChanged;
   final String Function(String storeId) storeName;
+
+  /// Fills its own screen (the app bar is the title) instead of a side card.
+  final bool fullPage;
+
+  @override
+  State<RequestSummaryPanel> createState() => _RequestSummaryPanelState();
+}
+
+class _RequestSummaryPanelState extends State<RequestSummaryPanel> {
+  /// Shown above the button: a snack bar would sit behind the sheet.
+  String? _error;
+
+  void _send() {
+    final error = widget.lines.any((line) => line.quantity <= 0)
+        ? 'Enter a quantity for every item'
+        : widget.purposeController.text.trim().isEmpty
+        ? 'Write what the items are needed for'
+        : null;
+    setState(() => _error = error);
+    if (error == null) widget.onSubmit();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final byStore = <String, List<RequestItemLine>>{};
-    for (final line in lines) {
+    for (final line in widget.lines) {
       byStore.putIfAbsent(line.item.storeId, () => []).add(line);
     }
+    final requests = {
+      for (final line in widget.lines)
+        (line.item.storeId, line.item.categoryId),
+    }.length;
 
     return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ),
+      decoration: widget.fullPage
+          ? null
+          : BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           // Header
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withValues(
-                      alpha: 0.5,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    Icons.assignment_outlined,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Text(
-                        'Request Summary',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+          if (!widget.fullPage) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer.withValues(
+                        alpha: 0.5,
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: lines.isEmpty
-                              ? theme.colorScheme.surfaceContainerHighest
-                              : theme.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          '${lines.length}',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: lines.isEmpty
-                                ? theme.colorScheme.onSurfaceVariant
-                                : theme.colorScheme.primary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.assignment_outlined,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Text(
+                          'Your request',
+                          style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (lines.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: isSubmitting ? null : onClearAll,
-                    icon: Icon(
-                      Icons.clear_all_rounded,
-                      size: 16,
-                      color: theme.colorScheme.error,
+                      ],
                     ),
-                    label: Text(
-                      'Clear',
-                      style: TextStyle(
-                        fontSize: 12,
+                  ),
+                  if (widget.lines.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: widget.isSubmitting ? null : widget.onClearAll,
+                      icon: Icon(
+                        Icons.clear_all_rounded,
+                        size: 16,
                         color: theme.colorScheme.error,
                       ),
+                      label: Text(
+                        'Clear',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
                     ),
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Divider(height: 1),
+            const Divider(height: 1),
+          ],
 
           // Body
-          if (lines.isEmpty)
+          if (widget.lines.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
               child: Column(
@@ -149,14 +155,14 @@ class RequestSummaryPanel extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'No items selected',
+                    'Nothing added yet',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Browse the catalog and tap "Add" on the items you need to raise a request.',
+                    'Tap "Add" on each item you need.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -167,48 +173,20 @@ class RequestSummaryPanel extends StatelessWidget {
             )
           else ...[
             Flexible(
+              fit: widget.fullPage ? FlexFit.tight : FlexFit.loose,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Store split banner
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: theme.colorScheme.outlineVariant.withValues(
-                            alpha: 0.6,
-                          ),
-                        ),
+                    // One request is raised per store and category.
+                    if (requests > 1) ...[
+                      Text(
+                        'These will be sent as $requests separate requests.',
+                        style: theme.textTheme.bodySmall,
                       ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.info_outline_rounded,
-                            size: 18,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              byStore.length == 1
-                                  ? 'Items will be requested from ${storeName(byStore.keys.first)}.'
-                                  : 'Items are from ${byStore.length} stores. ${byStore.length} separate requests will be created automatically.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurface,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 12),
+                    ],
 
                     // Groups by Store
                     for (final entry in byStore.entries) ...[
@@ -222,7 +200,7 @@ class RequestSummaryPanel extends StatelessWidget {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              storeName(entry.key),
+                              widget.storeName(entry.key),
                               style: theme.textTheme.labelLarge?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -240,9 +218,7 @@ class RequestSummaryPanel extends StatelessWidget {
                       for (final line in entry.value) ...[
                         RequestSelectedItemCard(
                           line: line,
-                          storeName: storeName(entry.key),
-                          onRemove: () => onRemoveLine(line),
-                          onQuantityChanged: onQuantityChanged,
+                          onRemove: () => widget.onRemoveLine(line),
                         ),
                         const SizedBox(height: 8),
                       ],
@@ -251,8 +227,8 @@ class RequestSummaryPanel extends StatelessWidget {
 
                     const SizedBox(height: 8),
                     IcueTextField(
-                      controller: purposeController,
-                      label: 'Purpose of request *',
+                      controller: widget.purposeController,
+                      label: 'What is it needed for? *',
                       hintText:
                           'e.g. Science lab experiments, classroom supplies...',
                       icon: Icons.notes_rounded,
@@ -264,16 +240,22 @@ class RequestSummaryPanel extends StatelessWidget {
               ),
             ),
             const Divider(height: 1),
+            if (_error case final error?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Text(
+                  error,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: IcueButton(
-                label: isSubmitting
-                    ? 'Submitting...'
-                    : 'Submit Request (${lines.length})',
-                onPressed: isSubmitting ? null : onSubmit,
+                label: widget.isSubmitting ? 'Sending…' : 'Send request',
+                onPressed: widget.isSubmitting ? null : _send,
                 leadingIcon: Icons.send_rounded,
                 isFullWidth: true,
-                isLoading: isSubmitting,
+                isLoading: widget.isSubmitting,
               ),
             ),
           ],

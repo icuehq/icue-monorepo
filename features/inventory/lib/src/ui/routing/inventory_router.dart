@@ -6,12 +6,17 @@ import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/routing/inventory_destinations.dart';
 import 'package:inventory/src/ui/routing/inventory_pages.dart'
     deferred as pages;
+import 'package:inventory/src/ui/shared/widgets/record_loader.dart';
 import 'package:inventory/src/ui/widgets/no_store_assigned_gate.dart';
 import 'package:inventory/src/ui/widgets/store_manager_logout_button.dart';
 import 'package:provider/provider.dart';
 
 Widget _inventoryPage(WidgetBuilder builder) =>
     IcueDeferred(load: pages.loadLibrary, builder: builder);
+
+/// The report named in the URL; null when it is missing or unknown.
+InventoryReport? _report(GoRouterState state) =>
+    InventoryReport.values.asNameMap()[state.uri.queryParameters['name']];
 
 /// Inventory screens as go_router routes, inside a shell that adds side navigation on wide screens.
 List<RouteBase> inventoryRoutes() => [
@@ -37,6 +42,15 @@ List<RouteBase> inventoryRoutes() => [
       );
     },
     routes: _inventoryPages,
+  ),
+  GoRoute(
+    path: InventoryRoutes.inventoryApproval,
+    builder: (context, state) => _inventoryPage(
+      (_) => pages.IssueRequestPage(
+        requestId: state.uri.queryParameters['id'] ?? '',
+        approvalOnly: true,
+      ),
+    ),
   ),
 ];
 
@@ -72,9 +86,16 @@ final _inventoryPages = <RouteBase>[
   GoRoute(
     path: InventoryRoutes.inventoryItemForm,
     name: InventoryRoutes.inventoryItemFormName,
-    builder: (context, state) => _inventoryPage(
-      (_) => pages.ItemFormPage(item: state.extra as InventoryItem?),
-    ),
+    builder: (context, state) => _inventoryPage((_) {
+      final id = state.uri.queryParameters['id'];
+      if (id == null) return pages.ItemFormPage();
+      return RecordLoader<InventoryItem>(
+        key: ValueKey(id),
+        title: 'Edit item',
+        load: (context) => context.read<InventoryProvider>().item(id),
+        builder: (item) => pages.ItemFormPage(item: item),
+      );
+    }),
   ),
   GoRoute(
     path: InventoryRoutes.inventoryItemDetails,
@@ -92,17 +113,26 @@ final _inventoryPages = <RouteBase>[
   GoRoute(
     path: InventoryRoutes.inventoryStockDetails,
     name: InventoryRoutes.inventoryStockDetailsName,
-    builder: (context, state) => _inventoryPage(
-      (_) => pages.StockDetailsPage(
-        balanceId: state.uri.queryParameters['id'] ?? '',
-      ),
-    ),
+    builder: (context, state) {
+      final id = state.uri.queryParameters['id'] ?? '';
+      return _inventoryPage(
+        (_) => RecordLoader<InventoryBalance>(
+          key: ValueKey(id),
+          title: 'Stock details',
+          load: (context) => context.read<StockProvider>().balance(id),
+          builder: (balance) => pages.StockDetailsPage(balance: balance),
+        ),
+      );
+    },
   ),
   GoRoute(
     path: InventoryRoutes.inventoryReceive,
     name: InventoryRoutes.inventoryReceiveName,
     builder: (context, state) => _inventoryPage(
-      (_) => pages.ReceivePage(storeId: state.uri.queryParameters['store']),
+      (_) => pages.ReceivePage(
+        storeId: state.uri.queryParameters['store'],
+        itemId: state.uri.queryParameters['item'],
+      ),
     ),
   ),
   GoRoute(
@@ -123,9 +153,17 @@ final _inventoryPages = <RouteBase>[
   GoRoute(
     path: InventoryRoutes.inventoryIssueReturn,
     name: InventoryRoutes.inventoryIssueReturnName,
-    builder: (context, state) => _inventoryPage(
-      (_) => pages.IssueReturnPage(issue: state.extra! as InventoryIssue),
-    ),
+    builder: (context, state) {
+      final id = state.uri.queryParameters['id'] ?? '';
+      return _inventoryPage(
+        (_) => RecordLoader<InventoryIssue>(
+          key: ValueKey(id),
+          title: 'Return',
+          load: (context) => context.read<StockProvider>().issue(id),
+          builder: (issue) => pages.IssueReturnPage(issue: issue),
+        ),
+      );
+    },
   ),
   GoRoute(
     path: InventoryRoutes.inventoryPurchaseRequests,
@@ -136,11 +174,16 @@ final _inventoryPages = <RouteBase>[
   GoRoute(
     path: InventoryRoutes.inventoryPurchaseRequestForm,
     name: InventoryRoutes.inventoryPurchaseRequestFormName,
-    builder: (context, state) => _inventoryPage(
-      (_) => pages.PurchaseRequestFormPage(
-        existing: state.extra as InventoryPurchaseRequest?,
-      ),
-    ),
+    builder: (context, state) => _inventoryPage((_) {
+      final id = state.uri.queryParameters['id'];
+      if (id == null) return pages.PurchaseRequestFormPage();
+      return RecordLoader<InventoryPurchaseRequest>(
+        key: ValueKey(id),
+        title: 'Edit purchase request',
+        load: (context) => context.read<ProcurementProvider>().loadRequest(id),
+        builder: (request) => pages.PurchaseRequestFormPage(existing: request),
+      );
+    }),
   ),
   GoRoute(
     path: InventoryRoutes.inventoryPurchaseRequestDetail,
@@ -187,8 +230,10 @@ final _inventoryPages = <RouteBase>[
   GoRoute(
     path: InventoryRoutes.inventoryReport,
     name: InventoryRoutes.inventoryReportName,
+    redirect: (context, state) =>
+        _report(state) == null ? InventoryRoutes.inventoryReports : null,
     builder: (context, state) => _inventoryPage(
-      (_) => pages.InventoryReportPage(report: state.extra! as InventoryReport),
+      (_) => pages.InventoryReportPage(report: _report(state)!),
     ),
   ),
   GoRoute(
@@ -199,10 +244,16 @@ final _inventoryPages = <RouteBase>[
   GoRoute(
     path: InventoryRoutes.inventoryUnavailableResolve,
     name: InventoryRoutes.inventoryUnavailableResolveName,
-    builder: (context, state) => _inventoryPage(
-      (_) => pages.UnavailableResolvePage(
-        unavailableId: state.uri.queryParameters['id'] ?? '',
-      ),
-    ),
+    builder: (context, state) {
+      final id = state.uri.queryParameters['id'] ?? '';
+      return _inventoryPage(
+        (_) => RecordLoader<InventoryUnavailable>(
+          key: ValueKey(id),
+          title: 'Resolve Stock',
+          load: (context) => context.read<StockProvider>().unavailable(id),
+          builder: (record) => pages.UnavailableResolvePage(record: record),
+        ),
+      );
+    },
   ),
 ];

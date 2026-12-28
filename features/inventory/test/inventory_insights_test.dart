@@ -282,4 +282,62 @@ void main() {
       expect(rows[1].value, 0);
     },
   );
+
+  group('stock totals', () {
+    InventoryBalance row(double value, {bool low = false}) =>
+        InventoryBalance.fromMap('$value', {
+          'itemId': 'pens',
+          'storeId': 's1',
+          'value': value,
+          'isBelowReorderLevel': low,
+        });
+    const asset = AssetStockRow(
+      storeId: 's1',
+      itemId: 'laptop',
+      available: 1,
+      damaged: 0,
+      issuedTotal: 0,
+      value: 1000,
+      toRegister: 0,
+      inRepair: 0,
+      isBelowReorderLevel: true,
+    );
+    const summary = <String, dynamic>{
+      'value': 900,
+      'lowStock': 9,
+      'stores': <String, dynamic>{
+        's1': <String, dynamic>{'value': 500, 'lowStock': 4},
+        's2': <String, dynamic>{'value': 300, 'lowStock': 2},
+      },
+    };
+    ({double value, int low})? totals({
+      bool complete = false,
+      bool filtered = false,
+      Map<String, dynamic>? stats = summary,
+      List<String>? storeIds,
+    }) => stockTotals(
+      [asset, row(10, low: true), row(20)],
+      complete: complete,
+      filtered: filtered,
+      summary: stats,
+      storeIds: storeIds,
+    );
+
+    test('every row loaded: the rows themselves, filtered or not', () {
+      expect(totals(complete: true), (value: 1030.0, low: 2));
+      expect(totals(complete: true, filtered: true), (value: 1030.0, low: 2));
+    });
+
+    test('some rows loaded: the summary of the stores shown, plus assets', () {
+      expect(totals(), (value: 1900.0, low: 10));
+      expect(totals(storeIds: ['s1']), (value: 1500.0, low: 5));
+      expect(totals(storeIds: ['s1', 's2']), (value: 1800.0, low: 7));
+      expect(totals(storeIds: ['new']), (value: 1000.0, low: 1));
+    });
+
+    test('unknown while filtered or before the summary is in', () {
+      expect(totals(filtered: true), isNull);
+      expect(totals(stats: null), isNull);
+    });
+  });
 }

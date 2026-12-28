@@ -8,12 +8,14 @@ class RequestedItemCard extends StatelessWidget {
     required this.request,
     required this.storeName,
     required this.itemName,
+    required this.onCancel,
     super.key,
   });
 
   final InventoryIssueRequest request;
   final String storeName;
   final String Function(String itemId) itemName;
+  final VoidCallback onCancel;
 
   (Color, Color, Color) _statusColors(String status) => switch (status) {
     'approved' => (
@@ -233,6 +235,25 @@ class RequestedItemCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (request.status == 'rejected' &&
+                request.approvalComment != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Reason: ${request.approvalComment}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+            if (request.isPending)
+              Align(
+                alignment: Alignment.centerRight,
+                child: IcueButton(
+                  label: 'Cancel request',
+                  onPressed: onCancel,
+                  variant: IcueButtonVariant.ghost,
+                ),
+              ),
           ],
         ),
       ),

@@ -128,6 +128,8 @@ class InventoryIssueRequest {
     required this.createdBy,
     this.requesterName,
     this.approvalComment,
+    this.approvalBy,
+    this.approvalAt,
     required this.lineItems,
     this.createdAt,
   });
@@ -144,6 +146,10 @@ class InventoryIssueRequest {
         createdBy: data['createdBy'] as String? ?? '',
         requesterName: data['requesterName'] as String?,
         approvalComment: (data['approval'] as Map?)?['comment'] as String?,
+        approvalBy: (data['approval'] as Map?)?['performedBy'] as String?,
+        approvalAt: (data['approval'] as Map?)?['performedAt'] is Timestamp
+            ? ((data['approval'] as Map?)?['performedAt'] as Timestamp).toDate()
+            : null,
         lineItems: [
           for (final row in _rows(data['lineItems'])) RequestLine.fromMap(row),
         ],
@@ -166,6 +172,8 @@ class InventoryIssueRequest {
   final String createdBy;
   final String? requesterName;
   final String? approvalComment;
+  final String? approvalBy;
+  final DateTime? approvalAt;
   final List<RequestLine> lineItems;
   final DateTime? createdAt;
 }

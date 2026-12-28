@@ -18,8 +18,9 @@ class InventoryReportsPage extends StatelessWidget {
         children: [
           _ResponsiveReportGrid(
             reports: InventoryReport.values,
-            onOpen: (report) =>
-                context.push(InventoryRoutes.inventoryReport, extra: report),
+            onOpen: (report) => context.push(
+              '${InventoryRoutes.inventoryReport}?name=${report.name}',
+            ),
           ),
         ],
       ),

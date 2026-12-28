@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/masters/items/sample_items.dart';
 import 'package:inventory/src/ui/stock/shared/stock_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -32,7 +33,7 @@ class _ItemFormPageState extends State<ItemFormPage> {
   late String? _subcategoryId = _existingItem?.subcategoryId;
   late String? _stockUnit = _existingItem?.stockUnit;
   late Tracking _tracking = _existingItem?.tracking ?? Tracking.quantity;
-  int _nextSample = 5; // the asset samples come first (see _sampleItems)
+  int _nextSample = 0;
   bool _busy = false;
 
   static String _num(double? v) =>
@@ -52,51 +53,41 @@ class _ItemFormPageState extends State<ItemFormPage> {
   String? _blank(TextEditingController controller) =>
       controller.text.trim().isEmpty ? null : controller.text.trim();
 
-  /// Fills the form with the next sample whose name is not loaded yet, using the
-  /// first active category and the first unit (debug builds, new items only).
+  /// Fills the form with the next sample that matches a store's own category
+  /// and unit (debug builds, new items only). The chosen store is tried first.
   void _fillSample() {
     final provider = context.read<InventoryProvider>();
-    final storeId =
-        [
-              for (final store in provider.stores)
-                if (store.active) store.id,
-            ]
-            .where(
-              (id) =>
-                  provider.topCategories.any(
-                    (category) => category.storeId == id && category.active,
-                  ) &&
-                  provider.units.any((unit) => unit.storeId == id),
-            )
-            .firstOrNull;
-    final category = provider.topCategories
-        .where((category) => category.storeId == storeId && category.active)
-        .firstOrNull;
-    final unit = provider.units
-        .where((unit) => unit.storeId == storeId)
-        .firstOrNull;
-    if (category == null || unit == null) {
-      showMessage(context, 'Add a category and a unit to a store first');
+    final next = nextSampleItem(
+      start: _nextSample,
+      storeIds: [
+        ?_storeId,
+        for (final store in provider.stores)
+          if (store.active && store.id != _storeId) store.id,
+      ],
+      categories: provider.categories,
+      units: provider.units,
+      items: provider.items,
+    );
+    if (next == null) {
+      showMessage(
+        context,
+        'No new sample matches your categories and units. Add the defaults.',
+      );
       return;
     }
-    final taken = {for (final item in provider.items) item.name.toLowerCase()};
-    for (var tried = 0; tried < _sampleItems.length; tried++) {
-      final sample = _sampleItems[_nextSample++ % _sampleItems.length];
-      if (taken.contains(sample.name.toLowerCase())) continue;
-      setState(() {
-        _name.text = sample.name;
-        _description.text = sample.description;
-        _reorder.text = '${sample.reorder}';
-        _price.text = '${sample.price}';
-        _storeId = storeId;
-        _categoryId = category.id;
-        _subcategoryId = null;
-        _stockUnit = unit.name;
-        _tracking = sample.tracking ?? Tracking.quantity;
-      });
-      return;
-    }
-    showMessage(context, 'All sample items already exist');
+    final sample = next.sample;
+    _nextSample = next.index + 1;
+    setState(() {
+      _name.text = sample.name;
+      _description.text = sample.description;
+      _reorder.text = '${sample.reorder}';
+      _price.text = '${sample.price}';
+      _storeId = next.storeId;
+      _categoryId = next.categoryId;
+      _subcategoryId = null;
+      _stockUnit = next.unit;
+      _tracking = sample.tracking;
+    });
   }
 
   Future<void> _save() async {
@@ -224,7 +215,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
             for (final tracking in Tracking.values)
               DropdownMenuItem(value: tracking, child: Text(tracking.label)),
           ],
-          onChanged: (tracking) => _tracking = tracking ?? _tracking,
+          // Fixed once created (`firestore.rules`): stock already recorded depends on it.
+          onChanged: editing
+              ? null
+              : (tracking) => _tracking = tracking ?? _tracking,
           label: 'Item type *',
           icon: Icons.track_changes_outlined,
         ),
@@ -320,71 +314,3 @@ class _ItemFormPageState extends State<ItemFormPage> {
     );
   }
 }
-
-const _sampleItems =
-    <
-      ({
-        String name,
-        String description,
-        int reorder,
-        int price,
-        Tracking? tracking,
-      })
-    >[
-      (
-        name: 'A4 Copier Paper (500 sheets)',
-        description: '75 GSM white copier paper ream.',
-        reorder: 20,
-        price: 260,
-        tracking: null,
-      ),
-      (
-        name: 'Blue Ball Pen',
-        description: '0.7 mm ball point pen.',
-        reorder: 100,
-        price: 8,
-        tracking: null,
-      ),
-      (
-        name: 'Whiteboard Marker',
-        description: 'Assorted colours, bullet tip.',
-        reorder: 50,
-        price: 25,
-        tracking: null,
-      ),
-      (
-        name: 'Floor Cleaner (5 L)',
-        description: 'Disinfectant floor cleaning liquid.',
-        reorder: 10,
-        price: 350,
-        tracking: null,
-      ),
-      (
-        name: 'Basketball (Size 7)',
-        description: 'Rubber outdoor basketball.',
-        reorder: 5,
-        price: 900,
-        tracking: null,
-      ),
-      (
-        name: 'Dell Latitude Laptop',
-        description: 'Teacher laptop, tracked per unit.',
-        reorder: 0,
-        price: 48500,
-        tracking: Tracking.asset,
-      ),
-      (
-        name: 'Epson Classroom Projector',
-        description: 'Ceiling or table projector, tracked per unit.',
-        reorder: 0,
-        price: 32900,
-        tracking: Tracking.asset,
-      ),
-      (
-        name: 'Olympus Lab Microscope',
-        description: 'Compound microscope, tracked per unit.',
-        reorder: 0,
-        price: 27500,
-        tracking: Tracking.asset,
-      ),
-    ];

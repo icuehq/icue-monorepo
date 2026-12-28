@@ -10,6 +10,9 @@ final amountFormatters = [
   FilteringTextInputFormatter.allow(RegExp(r'^\d{0,9}(\.\d{0,2})?$')),
 ];
 
+/// Most asset units one `inventory.asset.receive` call takes (`MAX_BULK` in the function).
+const maxAssetsPerReceipt = 50;
+
 /// Required quantity, greater than zero.
 String? validateQuantity(String? text) {
   final value = (text ?? '').trim();

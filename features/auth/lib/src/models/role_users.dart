@@ -15,6 +15,13 @@ class RoleUser {
     displayName: json['DisplayName'] as String? ?? '',
   );
 
+  /// A `/v1.0/listOrgEmployees` row. Its `Id` is the employee record; the
+  /// person signs in (and is the Firebase uid) as `UserInfoId`.
+  factory RoleUser.fromEmployee(Map<String, dynamic> json) => RoleUser(
+    id: json['UserInfoId'] as int? ?? 0,
+    displayName: json['Name'] as String? ?? '',
+  );
+
   final int id;
   final String displayName;
 }

@@ -101,6 +101,13 @@ class StockBalanceCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
+                        if (balance case final AssetStockRow row)
+                          Text(
+                            row.detail,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                         Wrap(
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
@@ -169,7 +176,8 @@ class StockBalanceCard extends StatelessWidget {
                     icon: Icons.payments_outlined,
                     label: balance.value.toRupees(),
                   ),
-                  if (balance.issuedTotal > 0)
+                  // Asset rows already say how many are assigned.
+                  if (balance.issuedTotal > 0 && balance is! AssetStockRow)
                     _pill(
                       context,
                       icon: Icons.outbox_outlined,

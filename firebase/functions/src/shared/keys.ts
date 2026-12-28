@@ -63,7 +63,7 @@ export async function claimUniqueKey(
   const ref = uniqueKeyRef(context, keyType, value);
   const snapshot = await context.transaction.get(ref);
   if (snapshot.exists && snapshot.data()!.documentPath !== documentPath) {
-    throw new HttpsError('already-exists', `${keyType} "${value}" already exists`);
+    throw new HttpsError('already-exists', `"${value}" is already in use. Enter a different one.`);
   }
   context.set(ref, { keyType, value: norm, documentPath });
 }

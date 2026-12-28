@@ -5,14 +5,12 @@ import 'package:inventory/src/ui/stock/shared/stock_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Adds a unit or edits [unit]: a dialog on wide screens, a full screen on phones.
+/// Adds a unit: a dialog on wide screens, a full screen on phones.
 class UnitDialog extends StatefulWidget {
-  const UnitDialog({super.key, this.unit});
+  const UnitDialog({super.key});
 
-  final InventoryUnit? unit;
-
-  static Future<void> show(BuildContext context, {InventoryUnit? unit}) =>
-      showFormPage(context, () => UnitDialog(unit: unit));
+  static Future<void> show(BuildContext context) =>
+      showFormPage(context, () => const UnitDialog());
 
   @override
   State<UnitDialog> createState() => _UnitDialogState();
@@ -20,8 +18,8 @@ class UnitDialog extends StatefulWidget {
 
 class _UnitDialogState extends State<UnitDialog> {
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.unit?.name);
-  late String? _storeId = widget.unit?.storeId;
+  final _name = TextEditingController();
+  String? _storeId;
   int _nextSample = 0;
   bool _busy = false;
   bool _submitted = false;
@@ -33,7 +31,7 @@ class _UnitDialogState extends State<UnitDialog> {
     super.dispose();
   }
 
-  /// Fills the form with the next sample whose name is not taken yet (debug builds, new units only).
+  /// Fills the form with the next sample whose name is not taken yet (debug builds only).
   void _fillSample() {
     final taken = {
       for (final unit in context.read<InventoryProvider>().units)
@@ -55,9 +53,7 @@ class _UnitDialogState extends State<UnitDialog> {
     final name = value!.trim().toLowerCase();
     final exists = context.read<InventoryProvider>().units.any(
       (unit) =>
-          unit.id != widget.unit?.id &&
-          unit.storeId == _storeId &&
-          unit.name.trim().toLowerCase() == name,
+          unit.storeId == _storeId && unit.name.trim().toLowerCase() == name,
     );
     return exists ? '"${value.trim()}" already exists' : null;
   }
@@ -69,12 +65,11 @@ class _UnitDialogState extends State<UnitDialog> {
     });
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
-    final unit = widget.unit;
     final provider = context.read<InventoryProvider>();
     final name = _name.text.trim();
     final saved = await submitAndClose<InventoryProvider>(
       context,
-      () => provider.saveUnit(storeId: _storeId!, name: name, unit: unit),
+      () => provider.saveUnit(storeId: _storeId!, name: name),
     );
     if (mounted && !saved) {
       setState(() {
@@ -87,7 +82,6 @@ class _UnitDialogState extends State<UnitDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final editing = widget.unit != null;
 
     return Form(
       key: _form,
@@ -120,7 +114,7 @@ class _UnitDialogState extends State<UnitDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      editing ? 'Edit Unit' : 'New Unit',
+                      'New Unit',
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
@@ -137,7 +131,7 @@ class _UnitDialogState extends State<UnitDialog> {
                   ],
                 ),
               ),
-              if (kDebugMode && !editing)
+              if (kDebugMode)
                 IcueButton(
                   label: 'Fill sample',
                   onPressed: _busy ? null : _fillSample,
@@ -187,7 +181,6 @@ class _UnitDialogState extends State<UnitDialog> {
               StoreDropdown(
                 label: 'Store *',
                 value: _storeId,
-                enabled: !editing,
                 onChanged: (value) => setState(() => _storeId = value),
               ),
               IcueTextField(
@@ -213,9 +206,7 @@ class _UnitDialogState extends State<UnitDialog> {
               ),
               const SizedBox(width: 12),
               IcueButton(
-                label: _busy
-                    ? 'Saving…'
-                    : (editing ? 'Save changes' : 'Create unit'),
+                label: _busy ? 'Saving…' : 'Create unit',
                 onPressed: _busy ? null : _save,
                 leadingIcon: Icons.check_rounded,
                 isLoading: _busy,

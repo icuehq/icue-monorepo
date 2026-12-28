@@ -260,7 +260,7 @@ class _AssetsPageState extends State<AssetsPage>
                 IconButton.filledTonal(
                   onPressed: _openScanDialog,
                   icon: const Icon(Icons.qr_code_scanner_rounded),
-                  tooltip: 'Scan asset ID or RFID tag',
+                  tooltip: 'Scan asset ID',
                 ),
               ],
             ),
@@ -345,7 +345,7 @@ class _AssetsPageState extends State<AssetsPage>
                               ? 'No registered assets'
                               : 'All caught up',
                           message: _registeredTab
-                              ? 'Receive stock of an asset item, then register each unit from the Unregistered tab.'
+                              ? 'Add stock of an asset item, then register each unit from the Unregistered tab.'
                               : 'Every received asset is registered.',
                         ))
                 : RefreshIndicator(

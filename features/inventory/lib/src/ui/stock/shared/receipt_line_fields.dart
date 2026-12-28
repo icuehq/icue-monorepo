@@ -34,7 +34,7 @@ class ReceiptLineFields extends StatelessWidget {
                     ? [FilteringTextInputFormatter.digitsOnly]
                     : quantityFormatters,
                 validator: isAsset ? validateWholeQuantity : validateQuantity,
-                label: isAsset ? 'How many received' : 'Quantity',
+                label: isAsset ? 'How many to add' : 'Quantity to add',
                 hintText: '0',
                 icon: Icons.numbers_rounded,
                 suffixText: unit.isEmpty ? null : unit,
@@ -49,12 +49,11 @@ class ReceiptLineFields extends StatelessWidget {
                 ),
                 inputFormatters: amountFormatters,
                 validator: validateAmount,
-                label: isAsset
-                    ? 'Cost of each (optional)'
-                    : 'Unit cost (optional)',
+                label: isAsset || unit.isEmpty
+                    ? 'Price of each (optional)'
+                    : 'Price per $unit (optional)',
                 hintText: '0.00',
                 icon: Icons.currency_rupee_rounded,
-                helperText: unit.isEmpty ? 'Per unit' : 'Per $unit',
               ),
             ),
           ],
@@ -93,7 +92,7 @@ class ReceiptLineFields extends StatelessWidget {
                   validator: (value) {
                     final date = value ?? '';
                     return date.isNotEmpty && date.compareTo(todayIST()) < 0
-                        ? 'Expired batches cannot be received'
+                        ? 'Expired batches cannot be added'
                         : null;
                   },
                 ),
@@ -145,5 +144,9 @@ class ReceiptLineFields extends StatelessWidget {
 /// A whole number of 1 or more (assets are counted one by one).
 String? validateWholeQuantity(String? text) {
   final value = int.tryParse((text ?? '').trim());
-  return value == null || value < 1 ? 'Enter a whole number' : null;
+  if (value == null || value < 1) return 'Enter a whole number';
+  if (value > maxAssetsPerReceipt) {
+    return 'At most $maxAssetsPerReceipt at a time';
+  }
+  return null;
 }

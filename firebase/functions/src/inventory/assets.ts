@@ -4,7 +4,7 @@ import type { CallableContext } from '../shared/callable';
 import { openPurchaseRequestStatuses, PurchaseRequestStatus } from '../shared/contracts';
 import { dayTimestamp, dayTimestampOrNull, isoDate, todayIST } from '../shared/dates';
 import { serverTimestamp } from '../shared/firestore';
-import { claimUniqueKey, nextNumber, uniqueKeyRef } from '../shared/keys';
+import { nextNumber } from '../shared/keys';
 import {
   defineCallable,
   failed,
@@ -15,7 +15,14 @@ import {
   text,
   usable,
 } from '../shared/masters';
-import { lineKey, stockPerson, positiveQuantity, Stock } from './stock';
+import {
+  assertOwnStore,
+  lineKey,
+  positiveQuantity,
+  roundQuantity,
+  Stock,
+  stockPerson,
+} from './stock';
 
 /** Individual assets: registration, custody, condition, retirement (FRS 10.19) and maintenance (FRS 10.20). */
 
@@ -23,12 +30,16 @@ import { lineKey, stockPerson, positiveQuantity, Stock } from './stock';
 const MAX_BULK = 50;
 const condition = z.enum(['new', 'good', 'fair', 'poor', 'damaged']);
 // Maintenance status drives the asset status (architecture §6): `restoreTo` is what the asset was before.
-/** Statuses an asset cannot leave through condition or RFID edits. */
+/** Statuses an asset cannot leave through condition edits. */
 const GONE = ['retired', 'disposed'];
 /** Units received but not registered yet: only `register` may change them. */
 function registered(asset: DocumentData) {
-  if (asset.status === 'unregistered') throw failed('Register this asset first');
+  if (asset.status === 'unregistered') throw failed('Register this asset first.');
 }
+/** A stored status as words: `under_maintenance` → `under maintenance`. */
+const words = (status: string) => status.replaceAll('_', ' ');
+const wrongStatus = (asset: DocumentData) =>
+  failed(`This asset is ${words(asset.status)}, so this cannot be done.`);
 const LIVE = ['open', 'assigned', 'in_progress', 'waiting_for_parts'];
 const WORKING = {
   assigned: 'under_maintenance',
@@ -39,7 +50,8 @@ const WORKING = {
 async function loadAsset(context: CallableContext, assetId: string) {
   const ref = context.doc(`inventoryAssets/${assetId}`);
   const asset = (await context.transaction.get(ref)).data();
-  if (!asset) throw missing('Asset');
+  if (!asset) throw missing('This asset');
+  await assertOwnStore(context, asset.storeId);
   return { ref, asset };
 }
 
@@ -62,7 +74,6 @@ function hist(
 const assignee = z.object({
   assignee: stockPerson,
   expectedReturn: isoDate.nullish(),
-  acknowledged: z.boolean().default(false),
   remarks: optionalText,
 });
 
@@ -76,7 +87,7 @@ function openAssignment(
   from?: string,
 ) {
   if (i.expectedReturn && i.expectedReturn < todayIST())
-    throw failed('Expected return date is in the past');
+    throw failed('The return date has already passed. Choose today or a later date.');
   const ref = context.newDoc('inventoryAssetAssignments');
   context.set(ref, {
     assetId: assetDocId,
@@ -89,7 +100,6 @@ function openAssignment(
     assignedBy: context.uid,
     expectedReturn: dayTimestampOrNull(i.expectedReturn),
     conditionOut: condition,
-    acknowledgement: i.acknowledged ? { performedAt: serverTimestamp() } : null,
     remarks: i.remarks ?? null,
     transferredFrom: from ?? null,
     returnedAt: null,
@@ -107,7 +117,7 @@ async function closeAssignment(
   condition: string | null,
 ) {
   const ref = context.doc(`inventoryAssetAssignments/${asset.activeAssignmentId}`);
-  if (!(await context.transaction.get(ref)).exists) throw missing('Assignment');
+  if (!(await context.transaction.get(ref)).exists) throw missing('This assignment');
   context.update(ref, {
     returnedAt: serverTimestamp(),
     returnedDate: dayTimestamp(todayIST()),
@@ -120,7 +130,7 @@ async function closeAssignment(
 
 /** Status from what arrived (good + damaged) against each line. Mirrors `purchaseRequestStatus` in the inventory feature. */
 export function purchaseRequestStatus(lines: DocumentData[]): PurchaseRequestStatus {
-  const arrived = lines.map((line) => (line.received ?? 0) + (line.damaged ?? 0));
+  const arrived = lines.map((line) => roundQuantity((line.received ?? 0) + (line.damaged ?? 0)));
   if (lines.every((line, index) => arrived[index] >= line.quantity))
     return PurchaseRequestStatus.received;
   return arrived.some((amount) => amount > 0)
@@ -137,15 +147,17 @@ async function recordOnPurchaseRequest(
 ) {
   const ref = context.doc(`inventoryPurchaseRequests/${requestId}`);
   const request = (await context.transaction.get(ref)).data();
-  if (!request) throw missing('Purchase request');
+  if (!request) throw missing('This purchase request');
   if (!(openPurchaseRequestStatuses as readonly string[]).includes(request.status))
-    throw failed(`This purchase request is ${request.status}`);
-  if (request.storeId !== i.storeId) throw failed('This purchase request is for another store');
+    throw failed(`This purchase request is already ${words(request.status)}.`);
+  if (request.storeId !== i.storeId)
+    throw failed('This purchase request belongs to another store.');
   const lines = (request.lineItems as DocumentData[]).map((line) => ({ ...line }));
   const line = lines.find((candidate) => candidate.itemId === i.itemId);
-  if (!line) throw failed(`${itemName} is not on this purchase request`);
-  const pending = line.quantity - (line.received ?? 0) - (line.damaged ?? 0);
-  if (i.quantity + i.damaged > pending) throw failed(`${itemName}: only ${pending} pending`);
+  if (!line) throw failed(`${itemName} is not part of this purchase request.`);
+  const pending = roundQuantity(line.quantity - (line.received ?? 0) - (line.damaged ?? 0));
+  if (i.quantity + i.damaged > pending)
+    throw failed(`Only ${pending} of ${itemName} are still to be received.`);
   line.received = (line.received ?? 0) + i.quantity;
   line.damaged = (line.damaged ?? 0) + i.damaged;
   const comment = `${itemName}: ${i.quantity} received${i.damaged ? `, ${i.damaged} damaged` : ''}`;
@@ -165,10 +177,44 @@ async function recordOnPurchaseRequest(
   });
 }
 
+/** Counts one assigned unit as issued on the approved issue request it answers, in the same transaction. */
+async function issueOnRequest(
+  context: CallableContext,
+  requestId: string,
+  asset: DocumentData,
+  assignee: { type: string; personErpId: number },
+) {
+  const ref = context.doc(`inventoryIssueRequests/${requestId}`);
+  const request = (await context.transaction.get(ref)).data();
+  if (!request) throw missing('This request');
+  if (!['approved', 'partially_issued'].includes(request.status))
+    throw failed(`This request is already ${words(request.status)}.`);
+  if (request.storeId !== asset.storeId) throw failed('This asset is in another store.');
+  if (assignee.type !== 'staff' || String(assignee.personErpId) !== request.createdBy)
+    throw failed('Assign the asset to the person who made the request.');
+  const lines = (request.lineItems as DocumentData[]).map((line) => ({ ...line }));
+  const line = lines.find((candidate) => candidate.itemId === asset.itemId);
+  if (!line) throw failed('This item is not part of the request.');
+  if (line.quantityIssued + 1 > (line.quantityApproved ?? 0))
+    throw failed('All approved units of this item are already issued.');
+  line.quantityIssued += 1;
+  const status = lines.every((row) => row.quantityIssued >= (row.quantityApproved ?? 0))
+    ? 'issued'
+    : 'partially_issued';
+  context.update(ref, { lineItems: lines, status, updatedAt: serverTimestamp() });
+  context.audit({
+    action: 'inventoryIssueRequest.issue',
+    documentPath: ref.path,
+    before: { status: request.status },
+    after: { status, itemId: asset.itemId },
+  });
+}
+
 export const assets = {
   /**
    * Receive Stock for an asset-tracked item: `quantity` units enter the store as `unregistered` records (one per
-   * physical unit; the document ID is the asset ID and barcode value). Their details are entered later by `register`.
+   * physical unit; `code`, from the document ID, is the
+   * asset ID people read and the barcode value). Their details are entered later by `register`.
    * With `purchaseRequestId` the arrival (and any `damaged` units, which create no asset) is recorded on that request.
    */
   receive: defineCallable({
@@ -183,22 +229,22 @@ export const assets = {
         purchaseRequestId: id.nullish(),
       })
       .refine((i) => i.quantity > 0 || (i.purchaseRequestId && i.damaged > 0), {
-        message: 'Enter how many were received',
+        message: 'Enter the quantity you received.',
       })
       .refine((i) => i.damaged === 0 || i.purchaseRequestId, {
-        message: 'Damaged units are recorded on a purchase request',
+        message: 'Damaged items can only be recorded when receiving a purchase request.',
       }),
     handler: async (context, i) => {
       const item = usable(
         await context.transaction.get(context.doc(`inventoryItems/${i.itemId}`)),
-        'Item',
+        'This item',
         false,
       );
-      if (item.tracking !== 'asset')
-        throw failed(`${item.name} is not tracked as an individual asset`);
+      await assertOwnStore(context, i.storeId);
+      if (item.tracking !== 'asset') throw failed(`${item.name} is not set up as an asset.`);
       usable(
         await context.transaction.get(context.doc(`inventoryStores/${i.storeId}`)),
-        'Store',
+        'This store',
         false,
       );
       if (i.purchaseRequestId)
@@ -207,6 +253,8 @@ export const assets = {
       for (let unit = 0; unit < i.quantity; unit++) {
         const ref = context.newDoc('inventoryAssets');
         const asset = {
+          // Keep in step with `InventoryAsset.code` (Dart), which shows it.
+          code: `${ref.id.slice(0, 4)}-${ref.id.slice(4, 8)}`.toUpperCase(),
           itemId: i.itemId,
           name: item.name,
           categoryId: item.categoryId,
@@ -224,7 +272,6 @@ export const assets = {
           assignedTo: null,
           activeMaintenanceId: null,
           nextServiceDate: null,
-          rfidTag: null,
           imagePath: null,
           createdAt: serverTimestamp(),
           createdBy: context.uid,
@@ -260,9 +307,9 @@ export const assets = {
     }),
     handler: async (context, i) => {
       const { ref, asset } = await loadAsset(context, i.id);
-      if (asset.status !== 'unregistered') throw failed('This asset is already registered');
+      if (asset.status !== 'unregistered') throw failed('This asset is already registered.');
       if (i.warrantyStart && i.warrantyEnd && i.warrantyEnd < i.warrantyStart)
-        throw failed('Warranty ends before it starts');
+        throw failed('The warranty end date is before the start date.');
       context.update(ref, {
         name: i.name ?? asset.name,
         serialNumber: i.serialNumber ?? null,
@@ -291,13 +338,18 @@ export const assets = {
     },
   }),
 
+  /** Hands an available asset to a person or department; `issueRequestId` counts it as issued on that request. */
   assign: defineCallable({
     name: 'inventory.asset.assign',
-    input: assignee.extend({ id, condition: condition.optional() }),
+    input: assignee.extend({
+      id,
+      condition: condition.optional(),
+      issueRequestId: id.nullish(),
+    }),
     handler: async (context, i) => {
       const { ref, asset } = await loadAsset(context, i.id);
-      if (asset.status !== 'available' || asset.activeAssignmentId)
-        throw failed(`Asset is ${asset.status}`);
+      if (asset.status !== 'available' || asset.activeAssignmentId) throw wrongStatus(asset);
+      if (i.issueRequestId) await issueOnRequest(context, i.issueRequestId, asset, i.assignee);
       const condition = i.condition ?? asset.condition;
       const aRef = openAssignment(context, asset, ref.id, i, condition);
       context.update(ref, {
@@ -324,10 +376,10 @@ export const assets = {
     input: assignee.extend({ id, condition: condition.optional() }),
     handler: async (context, i) => {
       const { ref, asset } = await loadAsset(context, i.id);
-      if (asset.status !== 'assigned') throw failed(`Asset is ${asset.status}`);
+      if (asset.status !== 'assigned') throw wrongStatus(asset);
       const from = asset.assignedTo as { type: string; personErpId: number };
       if (from.type === i.assignee.type && from.personErpId === i.assignee.personErpId)
-        throw failed('Asset is already assigned to this custodian');
+        throw failed('This asset is already with this person or department.');
       const condition = i.condition ?? asset.condition;
       const oldRef = await closeAssignment(context, asset, 'transferred', condition);
       const aRef = openAssignment(context, asset, ref.id, i, condition, oldRef.id);
@@ -354,7 +406,7 @@ export const assets = {
     input: z.object({ id, condition, remarks: optionalText }),
     handler: async (context, i) => {
       const { ref, asset } = await loadAsset(context, i.id);
-      if (asset.status !== 'assigned') throw failed(`Asset is ${asset.status}`);
+      if (asset.status !== 'assigned') throw wrongStatus(asset);
       await closeAssignment(context, asset, 'returned', i.condition);
       const status = i.condition === 'damaged' ? 'damaged' : 'available';
       context.update(ref, {
@@ -390,15 +442,16 @@ export const assets = {
     handler: async (context, i) => {
       const { ref, asset } = await loadAsset(context, i.id);
       registered(asset);
-      if (GONE.includes(asset.status)) throw failed(`Asset is ${asset.status}`);
+      if (GONE.includes(asset.status)) throw wrongStatus(asset);
       const patch: Record<string, unknown> = {
         condition: i.condition,
         updatedAt: serverTimestamp(),
       };
       if (i.status && i.status !== asset.status) {
-        if (asset.activeMaintenanceId) throw failed('Asset is in maintenance');
+        if (asset.activeMaintenanceId)
+          throw failed('This asset is under maintenance. Finish the maintenance request first.');
         if (asset.status === 'assigned') {
-          if (i.status !== 'lost') throw failed('Return the asset first');
+          if (i.status !== 'lost') throw failed('Return the asset first.');
           await closeAssignment(context, asset, 'lost', null);
           Object.assign(patch, { activeAssignmentId: null, assignedTo: null });
         }
@@ -420,29 +473,6 @@ export const assets = {
     },
   }),
 
-  /** Assigns (or clears with `null`) the RFID tag. A tag belongs to one asset; scans resolve it by equality on `rfidTag`. */
-  setRfid: defineCallable({
-    name: 'inventory.asset.setRfid',
-    input: z.object({ id, rfidTag: z.string().trim().min(1).max(64).nullable() }),
-    handler: async (context, i) => {
-      const { ref, asset } = await loadAsset(context, i.id);
-      registered(asset);
-      if (GONE.includes(asset.status)) throw failed(`Asset is ${asset.status}`);
-      if (i.rfidTag) await claimUniqueKey(context, 'inventoryRfid', i.rfidTag, ref.path);
-      if (asset.rfidTag && asset.rfidTag.toLowerCase() !== i.rfidTag?.toLowerCase())
-        context.delete(uniqueKeyRef(context, 'inventoryRfid', asset.rfidTag));
-      context.update(ref, { rfidTag: i.rfidTag, updatedAt: serverTimestamp() });
-      hist(context, ref, asset, 'rfid', { rfidTag: i.rfidTag });
-      context.audit({
-        action: 'inventoryAsset.setRfid',
-        documentPath: ref.path,
-        before: { rfidTag: asset.rfidTag ?? null },
-        after: { rfidTag: i.rfidTag },
-      });
-      return { id: ref.id };
-    },
-  }),
-
   /** Retire an unused asset, then optionally mark it disposed. Neither can be assigned again. */
   retire: defineCallable({
     name: 'inventory.asset.retire',
@@ -458,9 +488,7 @@ export const assets = {
           ? ['available', 'damaged', 'lost', 'retired']
           : ['available', 'damaged', 'lost'];
       if (!from.includes(asset.status))
-        throw failed(
-          asset.status === 'assigned' ? 'Return the asset first' : `Asset is ${asset.status}`,
-        );
+        throw asset.status === 'assigned' ? failed('Return the asset first.') : wrongStatus(asset);
       context.update(ref, {
         status: i.status,
         retireReason: i.reason,
@@ -504,10 +532,12 @@ export const maintenance = {
       if (i.id) {
         const ref = context.doc(`inventoryMaintenanceJobs/${i.id}`);
         const maintenanceJob = (await context.transaction.get(ref)).data();
-        if (!maintenanceJob) throw missing('Maintenance request');
-        if (maintenanceJob.assetId !== i.assetId) throw failed('Asset cannot change');
+        if (!maintenanceJob) throw missing('This maintenance request');
+        if (maintenanceJob.assetId !== i.assetId)
+          throw failed('The asset on a maintenance request cannot be changed.');
+        await loadAsset(context, i.assetId);
         if (!LIVE.includes(maintenanceJob.status))
-          throw failed(`Request is ${maintenanceJob.status}`);
+          throw failed(`This request is already ${words(maintenanceJob.status)}.`);
         context.update(ref, {
           ...fields,
           ...(i.reportedDate ? { reportedDate: dayTimestamp(i.reportedDate) } : {}),
@@ -522,11 +552,11 @@ export const maintenance = {
       }
       const { ref: aRef, asset } = await loadAsset(context, i.assetId);
       registered(asset);
-      if (asset.status === 'lost' || GONE.includes(asset.status))
-        throw failed(`Asset is ${asset.status}`);
-      if (asset.activeMaintenanceId) throw failed('Asset already has an open maintenance request');
+      if (asset.status === 'lost' || GONE.includes(asset.status)) throw wrongStatus(asset);
+      if (asset.activeMaintenanceId)
+        throw failed('This asset already has an open maintenance request.');
       const reported = i.reportedDate ?? todayIST();
-      if (reported > todayIST()) throw failed('Reported date is in the future');
+      if (reported > todayIST()) throw failed('The reported date cannot be in the future.');
       const number = await nextNumber(context, 'MNT');
       const ref = context.newDoc('inventoryMaintenanceJobs');
       context.set(ref, {
@@ -584,13 +614,14 @@ export const maintenance = {
     handler: async (context, i) => {
       const ref = context.doc(`inventoryMaintenanceJobs/${i.id}`);
       const maintenanceJob = (await context.transaction.get(ref)).data();
-      if (!maintenanceJob) throw missing('Maintenance request');
+      if (!maintenanceJob) throw missing('This maintenance request');
       if (!LIVE.includes(maintenanceJob.status))
-        throw failed(`Request is ${maintenanceJob.status}`);
+        throw failed(`This request is already ${words(maintenanceJob.status)}.`);
       const technician = i.technician ?? maintenanceJob.technician;
       const cost = i.cost ?? maintenanceJob.cost;
-      if (i.status === 'assigned' && !technician) throw failed('Technician required');
-      if (i.status === 'completed' && cost == null) throw failed('Repair cost required');
+      if (i.status === 'assigned' && !technician) throw failed('Enter the technician’s name.');
+      if (i.status === 'completed' && cost == null)
+        throw failed('Enter the repair cost. Enter 0 if it was free.');
       const { ref: aRef, asset } = await loadAsset(context, maintenanceJob.assetId);
 
       const used = [];

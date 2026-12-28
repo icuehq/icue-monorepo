@@ -37,7 +37,7 @@ Widget formPair(Widget first, Widget second) => LayoutBuilder(
   },
 );
 
-/// The received unit being registered: read-only facts from Receive Stock.
+/// The received unit being registered: read-only facts from Add stock.
 class AssetReceivedCard extends StatelessWidget {
   const AssetReceivedCard({
     required this.asset,
@@ -77,7 +77,7 @@ class AssetReceivedCard extends StatelessWidget {
       children: [
         row('Item', itemName),
         row('Store', storeName),
-        row('Asset ID', asset.id),
+        row('Asset ID', asset.code),
         if (asset.receivedDate != null)
           row('Received', asset.receivedDate!.toDisplayDay()),
       ],

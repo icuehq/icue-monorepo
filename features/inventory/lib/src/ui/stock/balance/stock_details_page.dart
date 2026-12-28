@@ -7,21 +7,39 @@ import 'package:provider/provider.dart';
 /// Everything about one stock balance (a store × item × variant × batch):
 /// quantities, item and batch details, actions and the movement history.
 class StockDetailsPage extends StatefulWidget {
-  const StockDetailsPage({required this.balanceId, super.key});
+  const StockDetailsPage({required this.balance, super.key});
 
-  final String balanceId;
+  final InventoryBalance balance;
 
   @override
   State<StockDetailsPage> createState() => _StockDetailsPageState();
 }
 
 class _StockDetailsPageState extends State<StockDetailsPage> {
+  late InventoryBalance _balance = widget.balance;
+
   /// Bumped after an action so the movement history reloads.
   var _historyVersion = 0;
 
   Future<void> _open(Widget Function() form) async {
     await showFormPage(context, form);
-    if (mounted) setState(() => _historyVersion++);
+    if (!mounted) return;
+    final stockProvider = context.read<StockProvider>();
+    final balance = await stockProvider.run(
+      () => stockProvider.balance(_balance.id),
+      quiet: true,
+    );
+    if (!mounted) return;
+    if (balance == null) {
+      IcueToast.error(
+        context,
+        'Could not refresh the figures. Go back and open this page again.',
+      );
+    }
+    setState(() {
+      _balance = balance ?? _balance;
+      _historyVersion++;
+    });
   }
 
   @override
@@ -29,19 +47,7 @@ class _StockDetailsPageState extends State<StockDetailsPage> {
     final theme = Theme.of(context);
     final stockProvider = context.watch<StockProvider>();
     final inventoryProvider = context.watch<InventoryProvider>();
-    final balance = stockProvider.balances
-        .where((row) => row.id == widget.balanceId)
-        .firstOrNull;
-    if (balance == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Stock details')),
-        body: Center(
-          child: stockProvider.isLoading
-              ? const CircularProgressIndicator()
-              : const Text('This stock line is no longer in the list.'),
-        ),
-      );
-    }
+    final balance = _balance;
     final item = stockProvider.items[balance.itemId];
     final storeName = inventoryProvider.stores
         .where((store) => store.id == balance.storeId)

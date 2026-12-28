@@ -1,5 +1,6 @@
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/masters/delete_master.dart';
 import 'package:inventory/src/ui/masters/units/widgets/unit_card.dart';
 import 'package:inventory/src/ui/masters/units/widgets/unit_dialog.dart';
 import 'package:inventory/src/ui/masters/units/widgets/units_table.dart';
@@ -88,8 +89,8 @@ class _UnitsPageState extends State<UnitsPage> {
                             itemBuilder: (context, index) => UnitCard(
                               unit: filteredUnits[index],
                               canEdit: canEdit,
-                              onEdit: (unit) =>
-                                  UnitDialog.show(context, unit: unit),
+                              onDelete: (unit) =>
+                                  confirmDeleteUnit(context, unit),
                             ),
                           ),
                   ),
@@ -153,6 +154,11 @@ class _EmptyUnitsView extends StatelessWidget {
                 spacing: 12,
                 runSpacing: 12,
                 children: [
+                  IcueSeedDefaultsButton<InventoryProvider>(
+                    label: 'Add default units',
+                    canSeed: (provider) => true,
+                    seed: (provider) => provider.seedUnits(),
+                  ),
                   IcueButton(
                     label: 'Add unit',
                     onPressed: onAddUnit,

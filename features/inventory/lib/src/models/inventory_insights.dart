@@ -1,7 +1,9 @@
 // Dashboard figures (Inv-7). Reports live in `inventory_reports.dart`.
 
 import 'package:icue_ui/icue_ui.dart';
+import 'package:inventory/src/models/inventory_assets.dart';
 import 'package:inventory/src/models/inventory_masters.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 
 /// Dashboard figures from the `inventoryStats/overall` [summary] (InventoryStatsTotals): the branch's, with the
 /// stock figures of [storeId] when given. Expired and expiring stock lines are the `expiryOn` days before [today]
@@ -91,6 +93,33 @@ List<StoreOverviewSummary> storeOverviewSummaries(
         );
       }(),
   ];
+}
+
+/// The Stock page's total value and low-stock count; null when only part of a filtered list is loaded.
+/// With every row loaded ([complete]) they come from [rows]; otherwise from the `inventoryStats/overall`
+/// [summary] of [storeIds] (null: the whole branch) plus the asset rows, which it does not count.
+({double value, int low})? stockTotals(
+  List<InventoryBalance> rows, {
+  required bool complete,
+  required bool filtered,
+  required Map<String, dynamic>? summary,
+  required Iterable<String>? storeIds,
+}) {
+  if (!complete && (filtered || summary == null)) return null;
+  var value = 0.0;
+  var low = 0;
+  for (final row in rows) {
+    if (!complete && row is! AssetStockRow) continue;
+    value += row.value;
+    if (row.isBelowReorderLevel) low++;
+  }
+  if (complete) return (value: value, low: low);
+  for (final storeId in storeIds?.cast<String?>() ?? const [null]) {
+    final figures = overviewFigures(summary, storeId, today: todayIST());
+    value += figures['value']!;
+    low += figures['low']!.round();
+  }
+  return (value: value, low: low);
 }
 
 /// Dashboard tiles (FRS 10.1): key, label.

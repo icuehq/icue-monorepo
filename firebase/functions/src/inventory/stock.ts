@@ -1,4 +1,5 @@
 import { type DocumentData, type DocumentReference } from 'firebase-admin/firestore';
+import { HttpsError } from 'firebase-functions/v2/https';
 import { z } from 'zod';
 import type { CallableContext } from '../shared/callable';
 import { dayTimestamp, timestampDay, todayIST } from '../shared/dates';
@@ -20,8 +21,7 @@ const FIELD: Record<Bucket, string> = {
   expired: 'quantityExpired',
 };
 
-export type MoveType =
-  'receive' | 'issue' | 'return' | 'adjust' | 'expire' | 'damage' | 'writeoff' | 'restore';
+export type MoveType = 'issue' | 'expire';
 
 export interface StockBalance {
   id: string;
@@ -32,12 +32,26 @@ export interface StockBalance {
   wasOut: boolean;
 }
 
+/** Quantities have at most 3 decimals; sums go through this (`0.1 + 0.2` is not `0.3`). Same as `roundQuantity` in Dart. */
+export const roundQuantity = (value: number) => Math.round(value * 1000) / 1000;
+
 export const positiveQuantity = z.number().positive().max(1_000_000);
 export const stockPerson = z.object({
   type: z.enum(['staff', 'student', 'department']),
   personErpId: z.number().int(),
 });
 export const lineKey = { itemId: id, variantId: id.nullish() };
+
+/** Rejects a store manager working in a store that is not theirs. */
+export async function assertOwnStore(context: CallableContext, storeId: string): Promise<void> {
+  if (!context.assignedStoresOnly) return;
+  const store = await context.transaction.get(context.doc(`inventoryStores/${storeId}`));
+  if (store.data()?.managerId !== context.uid)
+    throw new HttpsError(
+      'permission-denied',
+      'You do not manage this store. Ask an administrator for help.',
+    );
+}
 
 export class Stock {
   readonly date: string;
@@ -47,48 +61,49 @@ export class Stock {
   private readonly moves: DocumentData[] = [];
   private seq = 0;
 
-  constructor(
-    readonly context: CallableContext,
-    header: { date?: string } = {},
-  ) {
-    this.date = header.date ?? todayIST();
-    if (this.date > todayIST()) throw failed('Date cannot be in the future');
+  constructor(readonly context: CallableContext) {
+    this.date = todayIST();
     this.financialYear = financialYearOf(new Date(`${this.date}T12:00:00+05:30`));
   }
 
-  /** Store the caller may operate on; inactive stores are rejected for new transactions unless [inactiveOk]. */
-  async store(storeId: string, inactiveOk = false): Promise<DocumentData> {
-    const store = usable(
+  /** Store the caller may take stock from: active, and theirs if they manage only some stores. */
+  async store(storeId: string): Promise<void> {
+    await assertOwnStore(this.context, storeId);
+    usable(
       await this.context.transaction.get(this.context.doc(`inventoryStores/${storeId}`)),
-      'Store',
-      inactiveOk,
+      'This store',
+      false,
     );
-    return store;
   }
 
   /** Stock-tracked item; variant is required exactly when the item declares variant attributes. */
   async item(itemId: string, variantId?: string | null, inactiveOk = false): Promise<DocumentData> {
     let item = this.items.get(itemId);
-    if (item && !inactiveOk && item.status !== 'active') throw failed(`Item is inactive`);
+    if (item && !inactiveOk && item.status !== 'active')
+      throw failed('This item is inactive. Activate it to use it.');
     if (!item) {
       item = usable(
         await this.context.transaction.get(this.context.doc(`inventoryItems/${itemId}`)),
-        'Item',
+        'This item',
         inactiveOk,
       );
       if (item.tracking === 'asset')
-        throw failed(`${item.name} is an individual asset; assets are managed separately`);
+        throw failed(`${item.name} is an asset. Manage it from the Assets screen.`);
       this.items.set(itemId, { ...item, id: itemId });
     }
     const hasVariants = ((item.variantAttrs as string[] | undefined) ?? []).length > 0;
     if (hasVariants !== !!variantId)
-      throw failed(hasVariants ? `${item.name} needs a variant` : `${item.name} has no variants`);
+      throw failed(
+        hasVariants
+          ? `Choose an option, such as size or colour, for ${item.name}.`
+          : `${item.name} has no size or colour options.`,
+      );
     if (variantId)
       usable(
         await this.context.transaction.get(
           this.context.doc(`inventoryItems/${itemId}/variants/${variantId}`),
         ),
-        'Variant',
+        'This item option',
         inactiveOk,
       );
     return this.items.get(itemId)!;
@@ -100,7 +115,7 @@ export class Stock {
     if (cached) return cached;
     const ref = this.context.doc(`inventoryBalances/${bid}`);
     const snapshot = await this.context.transaction.get(ref);
-    if (!snapshot.exists) throw missing('Balance');
+    if (!snapshot.exists) throw missing('This stock record');
     return this.track(bid, ref, snapshot.data()!, item);
   }
 
@@ -156,9 +171,9 @@ export class Stock {
       if (left <= 0) break;
       const quantity = Math.min(left, balance.data.quantityAvailable);
       out.push({ bal: balance, quantity });
-      left -= quantity;
+      left = roundQuantity(left - quantity);
     }
-    if (left > 0) throw failed(`Insufficient stock of ${item.name}`);
+    if (left > 0) throw failed(`There is not enough ${item.name} in stock.`);
     return out;
   }
 
@@ -177,20 +192,19 @@ export class Stock {
     movement: { type: MoveType; referenceType: string; referenceId: string; unitCost?: number },
   ): void {
     const field = FIELD[bucket];
-    if (balance.data[field] + quantity < 0)
-      throw failed(`Insufficient stock (${balance.data[field]} ${bucket})`);
+    const total = roundQuantity(balance.data[field] + quantity);
+    if (total < 0) throw failed('There is not enough stock for this.');
     if (
       quantity < 0 &&
       bucket === 'available' &&
       movement.type === 'issue' &&
       this.expired(balance)
     ) {
-      throw failed('Batch has expired and cannot be issued');
+      throw failed('This batch has expired and cannot be issued.');
     }
-    balance.data[field] += quantity;
-    if (movement.type === 'receive') balance.data.totalQuantityReceived += quantity;
-    if (movement.type === 'issue' || movement.type === 'return')
-      balance.data.totalQuantityIssued -= quantity;
+    balance.data[field] = total;
+    if (movement.type === 'issue')
+      balance.data.totalQuantityIssued = roundQuantity(balance.data.totalQuantityIssued - quantity);
     this.moves.push({
       type: movement.type,
       balanceId: balance.id,
@@ -275,17 +289,14 @@ export function unavailableEntry(
   balance: StockBalance,
   quantity: number,
   reference: {
-    ref?: DocumentReference;
-    bucket: Bucket | null;
+    bucket: Bucket;
     reason: string;
-    remarks?: string | null;
+    remarks: string;
     referenceType: string;
     referenceId: string;
-    status?: 'open' | 'resolved';
-    resolution?: string;
   },
 ) {
-  const ref = reference.ref ?? stock.context.newDoc('inventoryUnavailableStock');
+  const ref = stock.context.newDoc('inventoryUnavailableStock');
   stock.context.set(ref, {
     balanceId: balance.id,
     itemId: balance.data.itemId,
@@ -295,15 +306,14 @@ export function unavailableEntry(
     quantity,
     bucket: reference.bucket,
     reason: reference.reason,
-    remarks: reference.remarks ?? null,
+    remarks: reference.remarks,
     evidence: null,
     referenceType: reference.referenceType,
     referenceId: reference.referenceId,
-    status: reference.status ?? 'open',
-    resolution: reference.resolution ?? null,
+    status: 'open',
+    resolution: null,
     resolvedAt: null,
     reportedBy: stock.context.uid,
     ...stock.header(),
   });
-  return ref;
 }

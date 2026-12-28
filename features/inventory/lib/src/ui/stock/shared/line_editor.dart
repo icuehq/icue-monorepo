@@ -1,3 +1,4 @@
+import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/stock/shared/item_picker.dart';
@@ -15,6 +16,15 @@ class LineDraft {
   final batchNumber = TextEditingController();
   final expiry = TextEditingController();
   final cost = TextEditingController();
+
+  /// Kept across retries, so a receipt that did reach the server is not repeated.
+  final requestId = newRequestId();
+
+  /// Starts a receipt line at the item's default price.
+  void prefillCost() {
+    final price = item.defaultPrice;
+    if (price != null && price > 0) cost.text = price.toAmountText();
+  }
 
   void dispose() {
     for (final controller in [quantity, batchNumber, expiry, cost]) {
@@ -75,11 +85,7 @@ class LineEditor extends StatelessWidget {
     final picked = await pickItem(context, storeId: storeId, assets: receipt);
     if (picked == null) return;
     final draft = LineDraft(picked.item, picked.variant);
-    if (receipt &&
-        picked.item.defaultPrice != null &&
-        picked.item.defaultPrice! > 0) {
-      draft.cost.text = picked.item.defaultPrice!.toAmountText();
-    }
+    if (receipt) draft.prefillCost();
     lineItems.add(draft);
     onChanged();
   }

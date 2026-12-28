@@ -29,10 +29,8 @@ void main() {
     final assignment = InventoryAssignment.fromMap('g', {
       'assignee': {'type': 'staff', 'personErpId': 7},
       'closedAs': 'transferred',
-      'acknowledgement': {'at': 1},
     });
     expect(assignment.closedAs, 'transferred');
-    expect(assignment.acknowledged, isTrue);
     final maintenance = InventoryMaintenance.fromMap('m', {
       'status': 'in_progress',
       'cost': 0,

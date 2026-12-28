@@ -31,6 +31,7 @@ class _ItemsPageState extends State<ItemsPage> {
         search: '',
         categoryId: widget.categoryId,
         clearCategory: widget.categoryId == null,
+        clearStore: true,
       );
     });
     _scroll.addListener(() {
@@ -241,6 +242,7 @@ class _ItemsPageState extends State<ItemsPage> {
                               inventoryProvider.loadItems(
                                 search: '',
                                 clearCategory: true,
+                                clearStore: true,
                               );
                             },
                             child: Text(
@@ -325,6 +327,7 @@ class _ItemsPageState extends State<ItemsPage> {
                                                   inventoryProvider.loadItems(
                                                     search: '',
                                                     clearCategory: true,
+                                                    clearStore: true,
                                                   );
                                                 },
                                                 variant:
@@ -393,10 +396,15 @@ class _ItemsPageState extends State<ItemsPage> {
                                   canEdit: canEdit,
                                   onTap: () => _open(item),
                                   onEdit: (item) => context.push(
-                                    InventoryRoutes.inventoryItemForm,
-                                    extra: item,
+                                    '${InventoryRoutes.inventoryItemForm}?id=${item.id}',
                                   ),
                                   onToggleActive: _toggleActive,
+                                  onAddStock: (item) async {
+                                    await context.push(
+                                      '${InventoryRoutes.inventoryReceive}?item=${item.id}',
+                                    );
+                                    await inventoryProvider.loadStockOf(item);
+                                  },
                                 ),
                               ),
                               footer: inventoryProvider.hasMoreItems

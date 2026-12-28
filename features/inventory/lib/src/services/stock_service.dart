@@ -69,10 +69,10 @@ class StockService with StockSupport {
       'inventoryBalances',
       query,
       sortField: 'itemName',
-      equals: {
-        if (store != null) 'storeId': store.id,
-        if (lowOnly) 'isBelowReorderLevel': true,
-      },
+      storeIds: store != null
+          ? [store.id]
+          : await _inventory.assignedStoreIds(),
+      equals: {if (lowOnly) 'isBelowReorderLevel': true},
       offset: offset,
       limit: limit,
     );
@@ -94,11 +94,7 @@ class StockService with StockSupport {
         );
       }
     }
-    final assigned = await _inventory.assignedStoreIds();
-    final ids = [
-      for (final row in page.rows)
-        if (assigned == null || assigned.contains(row.data['storeId'])) row.id,
-    ];
+    final ids = [for (final row in page.rows) row.id];
     final collection = await branchCollection('inventoryBalances');
     final found = <String, InventoryBalance>{};
     for (var start = 0; start < ids.length; start += 30) {
@@ -141,6 +137,19 @@ class StockService with StockSupport {
     ListQuery query = await branchCollection('inventoryIssueRequests');
     final assigned = await _inventory.assignedStoreIds();
     if (assigned != null) query = _inventory.inStores(query, assigned);
+    return _numberedRequests(query, status, search);
+  }
+
+  /// The signed-in user's own requests, in any store.
+  Future<ListQuery> myRequestsQuery(String? status, String search) async =>
+      _numberedRequests(
+        (await branchCollection('inventoryIssueRequests'))
+            .where('createdBy', isEqualTo: uid),
+        status,
+        search,
+      );
+
+  ListQuery _numberedRequests(ListQuery query, String? status, String search) {
     var normalizedSearch = search.trim();
     if (RegExp(r'^\d+$').hasMatch(normalizedSearch)) {
       normalizedSearch =
@@ -151,13 +160,30 @@ class StockService with StockSupport {
     return filteredQuery(query, status: status, search: normalizedSearch);
   }
 
-  Future<InventoryIssueRequest?> requestById(String id) async {
-    final document = await (await branchCollection('inventoryIssueRequests'))
-        .doc(id)
-        .get();
-    final data = document.data();
-    return data == null ? null : InventoryIssueRequest.fromMap(id, data);
+  /// The document [id] of [collection]; null when there is none (or no [id] in the URL).
+  Future<T?> _byId<T>(
+    String collection,
+    String id,
+    T Function(String id, Map<String, dynamic> data) parse,
+  ) async {
+    if (id.isEmpty) return null;
+    final data = (await (await branchCollection(
+      collection,
+    )).doc(id).get()).data();
+    return data == null ? null : parse(id, data);
   }
+
+  Future<InventoryIssueRequest?> requestById(String id) =>
+      _byId('inventoryIssueRequests', id, InventoryIssueRequest.fromMap);
+
+  Future<InventoryBalance?> balanceById(String id) =>
+      _byId('inventoryBalances', id, InventoryBalance.fromMap);
+
+  Future<InventoryIssue?> issueById(String id) =>
+      _byId('inventoryIssues', id, InventoryIssue.fromMap);
+
+  Future<InventoryUnavailable?> unavailableById(String id) =>
+      _byId('inventoryUnavailableStock', id, InventoryUnavailable.fromMap);
 
   Future<List<InventoryIssue>> issuesOf(
     InventoryIssueRequest issueRequest,

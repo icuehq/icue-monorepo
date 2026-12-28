@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { assets as a, maintenance as m } from '../src/inventory/assets';
-import { masters } from '../src/inventory/masters';
 import { runCallable, type CallableDef } from '../src/shared/callable';
 import { dayTimestamp } from '../src/shared/dates';
-import { seedBalance, seedStore } from './fixtures';
+import { seedBalance, seedCategory, seedItem, seedStore } from './fixtures';
 import { clearFirestore, db } from './setup';
 
 const BRANCH = 'orgs/8/zones/147/branches/427';
@@ -34,18 +33,14 @@ describe('assets and maintenance', () => {
     await db().doc(`${BRANCH}/userAccess/1`).set(access);
     await db().doc(`${BRANCH}/userAccess/asset`).set(access);
     store = (await seedStore({ name: 'Main' })).id;
-    await db().collection(`${BRANCH}/inventoryUnits`).add({ storeId: store, name: 'pcs' });
-    await run(masters.seedDefaults, {}, '1');
-    const category = (await run(masters.categoryUpsert, { storeId: store, name: 'General' }, '1'))
-      .id;
-    const item = (itemCode: string, tracking: string) =>
-      run(
-        masters.itemUpsert,
-        { storeId: store, name: itemCode, categoryId: category, stockUnit: 'pcs', tracking },
-        '1',
-      ).then((extra) => extra.id as string);
+    const categoryId = (await seedCategory({ storeId: store, name: 'General' })).id;
+    const item = (name: string, tracking: string) =>
+      seedItem({ storeId: store, categoryId, name, tracking }).then((extra) => extra.id);
     [laptop, ink] = [await item('LAP', 'asset'), await item('INK', 'quantity')];
     asset = (await run(a.receive, { itemId: laptop, storeId: store, quantity: 1 })).id;
+    expect(await get(`inventoryAssets/${asset}`)).toMatchObject({
+      code: `${asset.slice(0, 4)}-${asset.slice(4, 8)}`.toUpperCase(),
+    });
     await run(a.register, { id: asset, serialNumber: 'SN1', condition: 'new' });
   });
 
@@ -78,6 +73,71 @@ describe('assets and maintenance', () => {
     expect(
       await code(run(a.receive, { itemId: laptop, storeId: store, quantity: 0, damaged: 1 })),
     ).not.toBe('ok');
+  });
+
+  it('receiving again with the same request ID adds nothing', async () => {
+    const receipt = { itemId: laptop, storeId: store, quantity: 2, requestId: 'req-same-line' };
+    const first = await run(a.receive, receipt);
+    expect(await run(a.receive, receipt)).toEqual(first);
+    const units = await db()
+      .collection(`${BRANCH}/inventoryAssets`)
+      .where('status', '==', 'unregistered')
+      .get();
+    expect(units.size).toBe(2);
+  });
+
+  it('assigning for an issue request counts the unit as issued on it', async () => {
+    const request = db().doc(`${BRANCH}/inventoryIssueRequests/ir`);
+    const line = (itemId: string, quantityApproved: number) => ({
+      itemId,
+      variantId: null,
+      quantityRequested: quantityApproved,
+      quantityApproved,
+      quantityIssued: 0,
+    });
+    await request.set({
+      storeId: store,
+      status: 'pending',
+      createdBy: '7',
+      lineItems: [line(laptop, 1), line(ink, 2)],
+    });
+    const assign = (id: string, personErpId = 7) =>
+      code(run(a.assign, { id, ...staff(personErpId), issueRequestId: 'ir' }));
+    expect(await assign(asset)).toBe('failed-precondition'); // not approved yet
+    await request.update({ status: 'approved' });
+    expect(await assign(asset, 8)).toBe('failed-precondition'); // not the requester
+    expect(await get(`inventoryAssets/${asset}`)).toMatchObject({ status: 'available' });
+
+    expect(await assign(asset)).toBe('ok');
+    expect(await get(`inventoryAssets/${asset}`)).toMatchObject({ status: 'assigned' });
+    expect(await get('inventoryIssueRequests/ir')).toMatchObject({
+      status: 'partially_issued', // the ink is still to be issued
+      lineItems: [{ quantityIssued: 1 }, { quantityIssued: 0 }],
+    });
+
+    const second = (await run(a.receive, { itemId: laptop, storeId: store, quantity: 1 })).id;
+    await run(a.register, { id: second, condition: 'new' });
+    expect(await assign(second)).toBe('failed-precondition'); // only one was approved
+  });
+
+  it('a store manager works only in their own stores', async () => {
+    const manage = (uid: string) =>
+      db().doc(`${BRANCH}/inventoryStores/${store}`).update({ managerId: uid });
+    const condition = () =>
+      code(
+        runCallable(
+          a.setCondition,
+          {
+            uid: 'asset',
+            token: { orgId: 8, zoneId: 147, branchId: 427, personType: 'staff', roleIds: [44] },
+          },
+          { requestId: `req-scope-${++requestSequence}`, id: asset, condition: 'good' },
+        ),
+      );
+    await manage('other');
+    expect(await condition()).toBe('permission-denied');
+    await manage('asset');
+    expect(await condition()).toBe('ok');
   });
 
   it('receiving creates unregistered units; registering fills them in once', async () => {
@@ -134,7 +194,6 @@ describe('assets and maintenance', () => {
         ...staff(7),
         location: 'Lab 1',
         expectedReturn: day(30),
-        acknowledged: true,
         ...overrides,
       });
     const firstAssignmentId = (await assign()).assignmentId;
@@ -147,7 +206,6 @@ describe('assets and maintenance', () => {
       personErpId: 7,
       conditionOut: 'new',
       returnedAt: null,
-      acknowledgement: { performedAt: expect.anything() },
     });
     expect(await code(assign())).toBe('failed-precondition');
     expect(await code(run(a.assign, { id: asset, ...staff(8) }))).toBe('failed-precondition');

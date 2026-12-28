@@ -28,10 +28,16 @@ class _ItemsTableState extends State<ItemsTable> {
   void _addItem() => context.push(InventoryRoutes.inventoryItemForm);
 
   void _editItem(InventoryItem item) =>
-      context.push(InventoryRoutes.inventoryItemForm, extra: item);
+      context.push('${InventoryRoutes.inventoryItemForm}?id=${item.id}');
 
   void _openItem(InventoryItem item) =>
       context.push('${InventoryRoutes.inventoryItemDetails}?id=${item.id}');
+
+  Future<void> _addStock(InventoryItem item) async {
+    final provider = context.read<InventoryProvider>();
+    await context.push('${InventoryRoutes.inventoryReceive}?item=${item.id}');
+    await provider.loadStockOf(item);
+  }
 
   Future<void> _next(InventoryProvider provider) async {
     final needsMore = (_page + 1) * _pageSize >= provider.items.length;
@@ -127,6 +133,13 @@ class _ItemsTableState extends State<ItemsTable> {
           : null,
       rowActions: (item) => widget.canEdit
           ? [
+              if (item.active)
+                IcueTableRowAction(
+                  label: 'Add stock',
+                  icon: Icons.add_box_outlined,
+                  inline: true,
+                  onPressed: _addStock,
+                ),
               IcueTableRowAction(
                 label: 'Edit',
                 icon: Icons.edit_outlined,

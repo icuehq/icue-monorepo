@@ -80,6 +80,7 @@ Open **Inventory** from the dashboard. The Inventory hub shows these option tile
 #### Units
 
 - [ ] 1.1.6 **Units** → tap empty-state seed button (if not already seeded). **Expect** 12 standard units appear (`pcs` - Pieces, `box` - Boxes, `pkt` - Packets, `kg`, `g`, `l`, `ml`, `m`, `set`, `pair`, `doz`, `roll`).
+- [ ] 1.1.6a Delete an unused unit or category. **Expect** it disappears. Delete one that an item uses. **Expect** it is refused with a reason.
 - [ ] 1.1.7 Tap FAB **+ Unit**:
   - Code: `ream`
   - Name: `Ream (500 sheets)`
@@ -146,12 +147,12 @@ Open **Stock** from Inventory tiles.
 
 #### 1.2.1 Receive Opening Stock (Consumable)
 
-- [ ] Tap **Receive stock** FAB (or quick-action chip "Receive"):
+- [ ] Tap **Add stock** FAB (or quick-action chip "Add stock"):
   - Store: `Central Main Store`
   - Source: `Opening stock`
   - Reference: `OP-2024-PEN`
   - Tap **+ Add item**: Search and select `PEN-BLU-01`. Enter Quantity: `100`, Unit Cost: `15.00`.
-  - Tap **Receive stock** at bottom.
+  - Tap **Add to stock** at bottom.
 - [ ] **Expect** in Stock Overview for `Central Main Store`:
   - Available balance for `PEN-BLU-01` = `100`.
   - Store Valuation banner updates by +₹1,500.00.
@@ -159,25 +160,25 @@ Open **Stock** from Inventory tiles.
 
 #### 1.2.2 Receive Batch Stock (FEFO Preparation)
 
-- [ ] Tap **Receive stock**:
+- [ ] Tap **Add stock**:
   - Store: `Central Main Store`
   - Source: `Opening stock`
   - Reference: `OP-2024-MILK`
   - Line 1: Tap **+ Add item** → select `MILK-PAST-01`. Enter Quantity: `20`, Unit Cost: `30.00`, Batch Number: `BATCH-M1`, Expiry Date: Today + 5 days (`YYYY-MM-DD`).
   - Line 2: Tap **+ Add item** → select `MILK-PAST-01`. Enter Quantity: `10`, Unit Cost: `30.00`, Batch Number: `BATCH-M2`, Expiry Date: Today + 25 days (`YYYY-MM-DD`).
-  - Tap **Receive stock**.
+  - Tap **Add to stock**.
 - [ ] **Expect** in `Central Main Store`:
   - `MILK-PAST-01` shows total Available = `30`.
   - Balance cards list batch entries: `BATCH-M1` (20 units) and `BATCH-M2` (10 units) with respective expiry dates.
 
 #### 1.2.3 Negative: Expired Batch Receipt Rejected
 
-- [ ] Tap **Receive stock** with `MILK-PAST-01`, Batch `BATCH-OLD`, Expiry: Yesterday (`YYYY-MM-DD`), Quantity: `5`. Tap Receive stock.
+- [ ] Tap **Add stock** with `MILK-PAST-01`, Batch `BATCH-OLD`, Expiry: Yesterday (`YYYY-MM-DD`), Quantity: `5`. Tap Add to stock.
 - [ ] **Expect** rejected with validation error (expired batches cannot be received into active stock).
 
 #### 1.2.4 Negative: Asset-Tracked Items Excluded from Stock Receive
 
-- [ ] In **Receive stock**, tap **+ Add item** to open the item picker dialog. Type `LAP-DELL-15` or `Laptop`.
+- [ ] In **Add stock**, tap **+ Add item** to open the item picker dialog. Type `LAP-DELL-15` or `Laptop`.
 - [ ] **Expect** `LAP-DELL-15` does NOT appear in the item picker (asset-tracked items are managed through the Assets module, and are excluded from direct stock receive).
 
 #### 1.2.5 Create Issue Request (Requisition)
@@ -352,14 +353,6 @@ Open **Assets** from Inventory tiles.
 - [ ] 1.4.4 **Barcode Label Generation**:
   - Open Asset 1 sheet → tap **Label** button.
   - **Expect** system share sheet / preview renders printable 50×25 mm asset label with a Code 128 barcode of the asset's document ID, the item name and the serial number.
-- [ ] 1.4.5 **RFID Tag Assignment & Uniqueness**:
-  - Open Asset 1 sheet → tap **RFID tag**:
-    - Enter RFID Tag: `RFID-LAP-001`. Tap Save. **Expect** RFID tag saved and shown on Asset 1 card.
-  - Open Asset 2 sheet → tap **RFID tag**:
-    - Enter identical RFID Tag: `RFID-LAP-001`. Tap Save.
-    - **Expect** rejected with error ("RFID tag already assigned to another asset").
-    - Enter unique RFID Tag: `RFID-LAP-002`. Tap Save. **Expect** saved.
-
 #### Asset Custody Lifecycle (Assign, Transfer, Return)
 
 - [ ] 1.4.6 **Custody Assignment**:

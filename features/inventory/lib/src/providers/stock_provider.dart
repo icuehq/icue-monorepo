@@ -43,6 +43,20 @@ class StockProvider extends LoadingProvider {
     ),
   );
 
+  /// The signed-in user's own requests, filtered like [issueRequests].
+  late final myRequests = ListState<InventoryIssueRequest>(
+    query: _service.myRequestsQuery,
+    fromDocument: (document) =>
+        InventoryIssueRequest.fromMap(document.id, document.data()!),
+    onChange: notifyListeners,
+    afterPage: (requests) => _names(
+      requests.expand(
+        (issueRequest) =>
+            issueRequest.lineItems.map((requestLine) => requestLine.itemId),
+      ),
+    ),
+  );
+
   /// Damaged / expired stock (all statuses at first): server-side status filter, item-name search, paging.
   late final unavailableRecords = ListState<InventoryUnavailable>(
     query: _service.unavailableQuery,
@@ -66,6 +80,7 @@ class StockProvider extends LoadingProvider {
     hasMoreBalances = false;
     _cursor = null;
     issueRequests.reset();
+    myRequests.reset();
     unavailableRecords.reset();
     allStores = [];
     errorMessage = null;
@@ -93,6 +108,12 @@ class StockProvider extends LoadingProvider {
     );
     notifyListeners();
     return requests;
+  }
+
+  /// Loads names and units for rows that did not come from a balance.
+  Future<void> loadItemNames(Iterable<String> ids) async {
+    await _names(ids);
+    notifyListeners();
   }
 
   Future<void> _names(Iterable<String> ids) async {
@@ -127,6 +148,7 @@ class StockProvider extends LoadingProvider {
       this.lowOnly = lowOnly ?? this.lowOnly;
       _cursor = null;
       _searchOffset = 0;
+      hasMoreBalances = false; // no "Load more" until the new first page is in
     }
     final query = balanceSearch;
     await run(() async {
@@ -137,6 +159,7 @@ class StockProvider extends LoadingProvider {
           lowOnly: this.lowOnly,
           after: _cursor,
         );
+        if (load != _balancesLoad) return;
         _cursor = page.cursor;
         hasMoreBalances = page.hasMore;
         rows = page.items;
@@ -147,11 +170,11 @@ class StockProvider extends LoadingProvider {
           lowOnly: this.lowOnly,
           offset: _searchOffset,
         );
+        if (load != _balancesLoad) return;
         _searchOffset += page.balances.length;
         hasMoreBalances = page.hasMore;
         rows = page.balances;
       }
-      if (load != _balancesLoad) return;
       if (!more) balances.clear();
       balances.addAll(rows);
       await _names(rows.map((balance) => balance.itemId));
@@ -166,7 +189,7 @@ class StockProvider extends LoadingProvider {
     final loaded = await run(() async {
       final request = await _service.requestById(id);
       if (request == null) {
-        errorMessage = 'Request not found';
+        errorMessage = 'This request is no longer available. Refresh the page and try again.';
         return null;
       }
       await _names(request.lineItems.map((requestLine) => requestLine.itemId));
@@ -178,6 +201,26 @@ class StockProvider extends LoadingProvider {
     return loaded;
   }
 
+  // One record by ID with its item names, for a page opened with the ID in its URL. A failure is thrown.
+
+  Future<InventoryBalance?> balance(String id) async {
+    final balance = await _service.balanceById(id);
+    if (balance != null) await _names([balance.itemId]);
+    return balance;
+  }
+
+  Future<InventoryIssue?> issue(String id) async {
+    final issue = await _service.issueById(id);
+    if (issue != null) await _names(issue.lineItems.map((line) => line.itemId));
+    return issue;
+  }
+
+  Future<InventoryUnavailable?> unavailable(String id) async {
+    final record = await _service.unavailableById(id);
+    if (record != null) await _names([record.itemId]);
+    return record;
+  }
+
   Future<void> loadAllStores() async {
     await run(() async => allStores = await _service.allStores());
   }
@@ -187,7 +230,7 @@ class StockProvider extends LoadingProvider {
   ) async =>
       (await run(() => _service.issuesOf(issueRequest), quiet: true)) ?? [];
 
-  /// Runs a client write (Receive Stock) or else a callable; returns its result (`id`, `number`) or null with [errorMessage] set.
+  /// Runs a client write (Add stock) or else a callable; returns its result (`id`, `number`) or null with [errorMessage] set.
   Future<Map<String, dynamic>?> act(
     String value,
     Map<String, Object?> data, {

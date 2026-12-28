@@ -70,7 +70,7 @@ class _PersonPickerState extends State<PersonPicker> {
     } catch (error, stack) {
       logError(error, stack, 'Looking up a person');
       if (!mounted) return;
-      setState(() => _error = 'Could not look up: $error');
+      setState(() => _error = 'Could not search. Please try again.');
       _focusNode.requestFocus();
     } finally {
       if (mounted) setState(() => _loading = false);

@@ -1,5 +1,6 @@
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/masters/delete_master.dart';
 import 'package:inventory/src/ui/masters/units/widgets/unit_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -21,7 +22,6 @@ class UnitsTable extends StatelessWidget {
     searchText: (unit) =>
         '${unit.name} ${context.read<InventoryProvider>().storeName(unit.storeId) ?? ''}',
     initialPageSize: 25,
-    onRowTap: canEdit ? (unit) => UnitDialog.show(context, unit: unit) : null,
     primaryAction: canEdit
         ? IcueTableAction(
             label: 'Unit',
@@ -32,10 +32,11 @@ class UnitsTable extends StatelessWidget {
     rowActions: (unit) => canEdit
         ? [
             IcueTableRowAction(
-              label: 'Edit',
-              icon: Icons.edit_outlined,
+              label: 'Delete',
+              icon: Icons.delete_outline_rounded,
               inline: true,
-              onPressed: (row) => UnitDialog.show(context, unit: row),
+              destructive: true,
+              onPressed: (row) => confirmDeleteUnit(context, row),
             ),
           ]
         : const [],

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { addDoc, collection, getAggregateFromServer, sum, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, getAggregateFromServer, sum, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { getBytes, ref, uploadString } from 'firebase/storage';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -120,7 +120,9 @@ describe('inventory masters', () => {
     for (const [uid, documentPath] of cases) {
       const path = `orgs/8/zones/147/branches/427/${documentPath}`;
       await assertSucceeds(setDoc(doc(db(uid), path), { code: 'x', name: 'x' }));
-      await assertSucceeds(updateDoc(doc(db(uid), path), { status: 'inactive' }));
+      // Units are never edited.
+      const update = documentPath.startsWith('inventoryUnits/') ? assertFails : assertSucceeds;
+      await update(updateDoc(doc(db(uid), path), { status: 'inactive' }));
       // Inventory masters need the permission; Library ones need any non-parent staff.
       const outsider = db('nostaff-p');
       await assertFails(updateDoc(doc(outsider, path), { name: 'y' }));
@@ -284,6 +286,7 @@ describe('inventory stock', () => {
       { ...mark(user), status: 'approved', approval: { performedBy: user }, updatedAt: 1 });
     await assertFails(decide('other', { ...staff, roleIds: [8] })); // role 8 is narrowed to 'picked'
     await assertFails(decide('other', { ...staff, roleIds: [5] }));
+    await assertFails(decide('req', { ...staff, roleIds: [7] })); // the requester cannot decide their own
     await assertSucceeds(decide('picked', { ...staff, roleIds: [] }));
   });
 
@@ -431,6 +434,25 @@ describe('library client writes (no callable)', () => {
     // A copy alone, without its acquisition record in the same write.
     await assertFails(setDoc(doc(db('4'), `${base}/libraryCopies/n2`), { catalogueId: 't1', libraryId: 'main', barcode: 'n2', bookId: 'b1', status: 'available', activeLoanId: null, createdBy: '4' }));
  });
+
+  it('items: the type is fixed once created', async () => {
+    const item = doc(db('1'), 'orgs/8/zones/147/branches/427/inventoryItems/typed');
+    await assertSucceeds(setDoc(item, { storeId: 's31', name: 'Pen', tracking: 'batch' }));
+    await assertSucceeds(updateDoc(item, { name: 'Blue pen' }));
+    await assertFails(updateDoc(item, { tracking: 'asset' }));
+  });
+
+  it('items and categories: the store is fixed once created, even for an admin', async () => {
+    for (const path of ['inventoryItems/fixed', 'inventoryCategories/fixed']) {
+      const master = doc(db('1'), `orgs/8/zones/147/branches/427/${path}`);
+      await assertSucceeds(setDoc(master, { storeId: 's31', name: 'Pen' }));
+      await assertSucceeds(updateDoc(master, { name: 'Blue pen' }));
+      await assertSucceeds(updateDoc(master, { storeId: 's31', name: 'Red pen' }));
+      await assertFails(updateDoc(master, { storeId: 's32' }));
+      await assertFails(updateDoc(master, { storeId: deleteField() }));
+      await assertSucceeds(deleteDoc(master));
+    }
+  });
 
   it('bulk imports: own running import tags titles, copies and records; the tags never change afterwards', async () => {
     const base = 'orgs/8/zones/147/branches/427';

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:auth/auth.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:icueadmin/features/request_item/models/request_item_line.dart';
+import 'package:icueadmin/features/request_item/request_review_page.dart';
 import 'package:icueadmin/features/request_item/widgets/request_bottom_bar.dart';
 import 'package:icueadmin/features/request_item/widgets/request_item_card.dart';
 import 'package:icueadmin/features/request_item/widgets/request_search_bar.dart';
 import 'package:icueadmin/features/request_item/widgets/request_summary_panel.dart';
 import 'package:icueadmin/features/request_item/widgets/request_variant_dialog.dart';
 import 'package:icueadmin/features/request_item/widgets/requested_items_view.dart';
+import 'package:icueadmin/features/request_item/widgets/to_approve_view.dart';
 import 'package:inventory/inventory.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -30,10 +32,13 @@ class _RequestItemPageState extends State<RequestItemPage>
   final _lines = <RequestItemLine>[];
   var _isSubmitting = false;
 
+  /// Items whose options are being read, so a second tap does not add twice.
+  final _adding = <String>{};
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
         setState(() {});
@@ -42,7 +47,7 @@ class _RequestItemPageState extends State<RequestItemPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final inventory = context.read<InventoryProvider>();
       if (inventory.stores.isEmpty) inventory.loadMasters();
-      inventory.loadItems(search: '', clearCategory: true);
+      inventory.loadItems(search: '', clearCategory: true, clearStore: true);
     });
   }
 
@@ -62,39 +67,42 @@ class _RequestItemPageState extends State<RequestItemPage>
     context.read<InventoryProvider>().loadItems(
       search: query.trim(),
       clearCategory: true,
+      clearStore: true,
     );
   }
 
   Future<void> _add(InventoryItem item) async {
-    final variants = (await context.read<InventoryProvider>().variants(item.id))
-        .where((variant) => variant.active)
-        .toList();
-    if (!mounted) return;
+    if (!_adding.add(item.id)) return;
+    try {
+      final variants = (await context.read<InventoryProvider>().variants(
+        item.id,
+      )).where((variant) => variant.active).toList();
+      if (!mounted) return;
 
-    InventoryVariant? chosenVariant;
-    if (variants.length == 1) {
-      chosenVariant = variants.first;
-    } else if (variants.length > 1) {
-      chosenVariant = await RequestVariantDialog.show(
-        context,
-        item: item,
-        variants: variants,
-      );
-      if (chosenVariant == null || !mounted) return;
+      InventoryVariant? chosenVariant;
+      if (variants.length == 1) {
+        chosenVariant = variants.first;
+      } else if (variants.length > 1) {
+        chosenVariant = await RequestVariantDialog.show(
+          context,
+          item: item,
+          variants: variants,
+        );
+        if (chosenVariant == null || !mounted) return;
+      }
+
+      final key = '${item.id}|${chosenVariant?.id}';
+      final existingIndex = _lines.indexWhere((line) => line.key == key);
+      setState(() {
+        if (existingIndex >= 0) {
+          _lines[existingIndex].increment();
+        } else {
+          _lines.add(RequestItemLine(item: item, variant: chosenVariant));
+        }
+      });
+    } finally {
+      _adding.remove(item.id);
     }
-
-    final key = '${item.id}|${chosenVariant?.id}';
-    final existingIndex = _lines.indexWhere((line) => line.key == key);
-    if (existingIndex >= 0) {
-      setState(() => _lines[existingIndex].increment());
-      showMessage(context, 'Increased quantity for ${item.name}');
-      return;
-    }
-
-    setState(() {
-      _lines.add(RequestItemLine(item: item, variant: chosenVariant));
-    });
-    showMessage(context, 'Added ${item.name} to request');
   }
 
   void _removeLine(RequestItemLine line) {
@@ -113,19 +121,19 @@ class _RequestItemPageState extends State<RequestItemPage>
     });
   }
 
-  Future<void> _submit() async {
+  Future<bool> _submit() async {
     if (_lines.isEmpty) {
-      return showMessage(context, 'Select at least one item');
+      showMessage(context, 'Select at least one item');
+      return false;
     }
     if (_purposeController.text.trim().isEmpty) {
-      return showMessage(context, 'Enter the purpose of the request');
+      showMessage(context, 'Enter the purpose of the request');
+      return false;
     }
     for (final line in _lines) {
       if (line.quantity <= 0) {
-        return showMessage(
-          context,
-          'Enter a valid quantity for ${line.item.name}',
-        );
+        showMessage(context, 'Enter a valid quantity for ${line.item.name}');
+        return false;
       }
     }
 
@@ -159,13 +167,14 @@ class _RequestItemPageState extends State<RequestItemPage>
         ],
       });
 
-      if (!mounted) return;
+      if (!mounted) return false;
       if (result == null) {
         setState(() => _isSubmitting = false);
-        return IcueToast.error(
+        IcueToast.error(
           context,
           stockProvider.errorMessage ?? 'Could not raise the request',
         );
+        return false;
       }
       numbers.add(result['number'] as String);
       setState(() {
@@ -176,88 +185,35 @@ class _RequestItemPageState extends State<RequestItemPage>
       });
     }
 
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() => _isSubmitting = false);
     _purposeController.clear();
     showMessage(context, 'Request raised · ${numbers.join(', ')}');
-    unawaited(stockProvider.issueRequests.load());
+    unawaited(stockProvider.myRequests.load());
     _tabController.animateTo(1);
+    return true;
   }
 
-  void _openReviewSheet() {
+  void _openReview() {
     final inventory = context.read<InventoryProvider>();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-          return AnimatedPadding(
-            padding: EdgeInsets.only(bottom: bottomInset),
-            duration: const Duration(milliseconds: 150),
-            curve: Curves.easeOut,
-            child: Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-              ),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Center(
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 10),
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.outlineVariant
-                            .withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  Flexible(
-                    child: RequestSummaryPanel(
-                      lines: _lines,
-                      purposeController: _purposeController,
-                      isSubmitting: _isSubmitting,
-                      onSubmit: () async {
-                        if (_purposeController.text.trim().isEmpty) {
-                          showMessage(
-                            sheetContext,
-                            'Enter the purpose of the request',
-                          );
-                          return;
-                        }
-                        Navigator.of(sheetContext).pop();
-                        await _submit();
-                      },
-                      onRemoveLine: (line) {
-                        _removeLine(line);
-                        setSheetState(() {});
-                        if (_lines.isEmpty) Navigator.of(sheetContext).pop();
-                      },
-                      onClearAll: () {
-                        _clearAllLines();
-                        Navigator.of(sheetContext).pop();
-                      },
-                      onQuantityChanged: () => setSheetState(() {}),
-                      storeName: (id) => inventory.storeName(id) ?? '',
-                    ),
-                  ),
-                ],
-              ),
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (_) => RequestReviewPage(
+              lines: _lines,
+              purposeController: _purposeController,
+              storeName: (id) => inventory.storeName(id) ?? '',
+              isSubmitting: () => _isSubmitting,
+              onSubmit: _submit,
+              onRemoveLine: _removeLine,
+              onClearAll: _clearAllLines,
             ),
-          );
-        },
-      ),
-    );
+          ),
+        )
+        // Quantities typed or removed there show on the catalog again.
+        .then((_) {
+          if (mounted) setState(() {});
+        });
   }
 
   @override
@@ -277,20 +233,6 @@ class _RequestItemPageState extends State<RequestItemPage>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Request Items'),
-        actions: [
-          if (!isWide && _lines.isNotEmpty && _tabController.index == 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: IconButton(
-                tooltip: 'Review selected items',
-                icon: Badge.count(
-                  count: _lines.length,
-                  child: const Icon(Icons.shopping_bag_outlined),
-                ),
-                onPressed: _openReviewSheet,
-              ),
-            ),
-        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: Colors.white,
@@ -310,11 +252,15 @@ class _RequestItemPageState extends State<RequestItemPage>
           tabs: const [
             Tab(
               icon: Icon(Icons.storefront_outlined, size: 20),
-              text: 'Browse Catalog',
+              text: 'All items',
             ),
             Tab(
               icon: Icon(Icons.receipt_long_outlined, size: 20),
-              text: 'My Requests',
+              text: 'My requests',
+            ),
+            Tab(
+              icon: Icon(Icons.fact_check_outlined, size: 20),
+              text: 'To approve',
             ),
           ],
         ),
@@ -345,28 +291,23 @@ class _RequestItemPageState extends State<RequestItemPage>
                             onSubmit: _submit,
                             onRemoveLine: _removeLine,
                             onClearAll: _clearAllLines,
-                            onQuantityChanged: () => setState(() {}),
                             storeName: (id) => inventory.storeName(id) ?? '',
                           ),
                         ),
                       ],
                     )
-                  : Stack(
+                  : Column(
                       children: [
-                        Positioned.fill(
-                          bottom: _lines.isNotEmpty ? 72 : 0,
+                        Expanded(
                           child: _buildCatalog(context, inventory, items),
                         ),
-                        if (_lines.isNotEmpty)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            child: RequestBottomBar(
-                              itemCount: _lines.length,
-                              onReview: _openReviewSheet,
-                            ),
+                        if (_lines.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          RequestBottomBar(
+                            itemCount: _lines.length,
+                            onReview: _openReview,
                           ),
+                        ],
                       ],
                     ),
             ),
@@ -376,6 +317,7 @@ class _RequestItemPageState extends State<RequestItemPage>
               onRequestNew: () => _tabController.animateTo(0),
             ),
           ),
+          const IcueCenteredBody(child: ToApproveView()),
         ],
       ),
     );
@@ -471,20 +413,14 @@ class _RequestItemPageState extends State<RequestItemPage>
     );
   }
 
-  Widget _buildItemCard(InventoryItem item, InventoryProvider inventory) {
-    final selectedLines = _lines.where((line) => line.item.id == item.id);
-    final isSelected = selectedLines.isNotEmpty;
-    final totalSelected = isSelected
-        ? selectedLines.fold<double>(0, (sum, line) => sum + line.quantity)
-        : null;
-
-    return RequestItemCard(
-      item: item,
-      storeName: inventory.storeName(item.storeId) ?? '',
-      categoryName: inventory.category(item.categoryId)?.name ?? '',
-      isSelected: isSelected,
-      selectedQuantity: totalSelected,
-      onAdd: () => _add(item),
-    );
-  }
+  Widget _buildItemCard(InventoryItem item, InventoryProvider inventory) =>
+      RequestItemCard(
+        key: ValueKey(item.id),
+        item: item,
+        storeName: inventory.storeName(item.storeId) ?? '',
+        categoryName: inventory.category(item.categoryId)?.name ?? '',
+        lines: _lines.where((line) => line.item.id == item.id).toList(),
+        onAdd: () => _add(item),
+        onRemoveLine: _removeLine,
+      );
 }

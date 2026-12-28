@@ -41,6 +41,11 @@ export class CallableContext {
     return this.roleIds.includes(43) && !this.roleIds.includes(4);
   }
 
+  /** A store manager (Node role 44) who is not a branch admin: works only in their assigned stores, as `storeOnly()` in `firestore.rules`. */
+  get assignedStoresOnly(): boolean {
+    return this.roleIds.includes(44) && !this.roleIds.includes(4);
+  }
+
   /** `<branch>/<path>` */
   doc(path: string): DocumentReference {
     return getFirestore().doc(`${this.branchPath}/${path}`);

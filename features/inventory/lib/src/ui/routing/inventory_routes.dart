@@ -32,6 +32,10 @@ class InventoryRoutes {
   static const String inventoryReceiveName = 'inventory.stock.receive';
 
   static const String inventoryRequests = '/inventory/requests';
+
+  /// One request to approve or reject, outside the module: approvers need not
+  /// have the Inventory tile.
+  static const String inventoryApproval = '/inventory-approval';
   static const String inventoryRequestsName = 'inventory.requests';
 
   static const String inventoryRequestDetail = '/inventory/requests/detail';

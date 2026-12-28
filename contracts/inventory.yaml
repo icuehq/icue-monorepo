@@ -92,7 +92,6 @@ models:
         activeAssignmentId: string?
         activeMaintenanceId: string?
         nextServiceDate: day?
-        rfidTag: string?
     InventoryAssignment:
       doc: "A custody record (`inventoryAssetAssignments`); a transfer or return closes it and keeps it."
       id: id
@@ -104,7 +103,6 @@ models:
         conditionIn: string?
         returnedDate: day?
         closedAs: { type: string?, doc: "`returned`, `transferred` or `lost`; null while active." }
-        acknowledged: { type: bool, key: acknowledgement, present: "true" }
     AssetEvent:
       doc: "One line of an asset's timeline (`inventoryAssets/{id}/history`)."
       fields:
@@ -251,6 +249,8 @@ models:
         createdBy: string
         requesterName: string?
         approvalComment: { type: string?, key: approval.comment }
+        approvalBy: { type: string?, key: approval.performedBy }
+        approvalAt: { type: timestamp?, key: approval.performedAt }
         lineItems: list<RequestLine>
         createdAt: timestamp?
     IssueLine:

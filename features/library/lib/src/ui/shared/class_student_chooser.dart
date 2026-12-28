@@ -51,7 +51,9 @@ class _ClassStudentChooserState extends State<ClassStudentChooser> {
       await load();
     } catch (error, stack) {
       logError(error, stack, 'Loading classes and students');
-      if (mounted) setState(() => _error = 'Could not load: $error');
+      if (mounted) {
+        setState(() => _error = 'Could not load the list. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

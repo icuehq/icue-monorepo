@@ -62,16 +62,21 @@ service cloud.firestore {
     // Masters are plain client CRUD for the users who manage them (no field validation, no audit log).
     // Creates are keyed by the lowercased code, so an existing code cannot be recreated.
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/inventoryCategories/{id} {
-      allow write: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
+      allow create, delete: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
+      allow update: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore()) && keepsStore();
     }
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/inventoryUnits/{id} {
-      allow write: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
+      // Never edited: items store the unit's name.
+      allow create, delete: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
     }
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/inventoryStores/{id} {
       allow write: if staff(orgId, zoneId, branchId) && !storeOnly();
     }
+    // An item's type and store are fixed once created: the stock or assets recorded under it depend on them.
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/inventoryItems/{id} {
-      allow write: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
+      allow create, delete: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
+      allow update: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore()) && keepsStore()
+        && request.resource.data.get('tracking', '') == resource.data.get('tracking', '');
     }
     // Libraries are set up by admins; a librarian reads only their own (the query must filter on librarianId).
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/libraries/{id} {
@@ -156,10 +161,11 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.status == 'pending'
         && categoryRequester(inventoryCategory(orgId, zoneId, branchId, request.resource.data.categoryId));
-      // Approve / reject: only while pending, by an approver, touching only the decision fields.
+      // Approve / reject: only while pending, by an approver other than the requester, touching only the decision fields.
       allow update: if inBranch(orgId, zoneId, branchId) && stamped() && staff(orgId, zoneId, branchId)
         && inStore(orgId, zoneId, branchId, resource.data.get('storeId', ''))
         && resource.data.status == 'pending'
+        && resource.data.createdBy != request.auth.uid
         && request.resource.data.status in ['approved', 'rejected']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'lineItems', 'approval', 'lastWrite', 'updatedAt'])
         && request.resource.data.approval.performedBy == request.auth.uid
@@ -252,6 +258,8 @@ service cloud.firestore {
     }
     // The store of a master document: the new one on create, the existing one on update and delete (it never changes).
     function masterStore() { return resource == null ? request.resource.data.get('storeId', '') : resource.data.get('storeId', ''); }
+    // Items and categories belong to one store, fixed after creation.
+    function keepsStore() { return request.resource.data.get('storeId', '') == resource.data.get('storeId', ''); }
     // Title keys: created before a title takes its identity, deleted when it changes. An existing key cannot be overwritten.
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/uniqueKeys/{key} {
       allow get: if staff(orgId, zoneId, branchId) && key.matches('libraryTitle_.*');

@@ -63,16 +63,19 @@ class LibraryWrites {
     final id = fields.remove('id') as String?;
     final title = '${fields['title'] ?? ''}'.trim();
     if (title.isEmpty || title.length > 200) {
-      fieldFail('title', 'Title must be 1 to 200 characters');
+      fieldFail('title', 'Enter a title of up to 200 characters.');
     }
     final authors = fields['authors'] as List?;
     if (authors == null || authors.isEmpty || authors.length > 10) {
-      fieldFail('authors', 'Enter 1 to 10 authors');
+      fieldFail('authors', 'Enter at least one author, and no more than 10.');
     }
     final key = titleIdentityKey(fields);
     final ddc = fields['ddc'] as String?;
     if (ddc != null && !isValidDdc(ddc)) {
-      fieldFail('ddc', 'Enter a valid Dewey Decimal number');
+      fieldFail(
+        'ddc',
+        'Check the Dewey Decimal number. It should look like 823 or 823.91.',
+      );
     }
     final catalogue = await branchCollection('libraryCatalogue');
     final reference = catalogue.doc(id);
@@ -93,14 +96,22 @@ class LibraryWrites {
       ]);
       final before = current.firstOrNull?.data();
       final category = categorySnapshot.data();
-      if (category == null) fieldFail('categoryId', 'Category not found');
+      if (category == null) {
+        fieldFail(
+          'categoryId',
+          'This category is no longer available. Choose another one.',
+        );
+      }
       if (category['status'] != 'active' &&
           before?['categoryId'] != fields['categoryId']) {
-        fieldFail('categoryId', 'Category is inactive');
+        fieldFail(
+          'categoryId',
+          'This category is inactive. Choose another one.',
+        );
       }
       if (before == null || before['identityKey'] != key) {
         if (keySnapshot.exists) {
-          fieldFail('title', 'This book already exists in the catalogue');
+          fieldFail('title', 'This book is already in the catalogue.');
         }
         transaction.set(keyReference, {
           'keyType': 'libraryTitle',
@@ -170,48 +181,56 @@ class LibraryWrites {
       (data['accessionNumbers'] as List?)?.cast<String>(),
     );
     if (reserved != null && reserved.length != quantity) {
-      writeFail('Enter one barcode per copy');
+      writeFail('Enter a barcode for every copy.');
     }
     final details = (data['details'] as List?)?.cast<Map<String, Object?>>();
     if (quantity < 1 || quantity > maxCopies) {
       fieldFail('copies', 'Enter 1 to $maxCopies copies');
     }
     if (scanned != null) {
-      if (scanned.length != quantity) writeFail('Enter one barcode per copy');
+      if (scanned.length != quantity) {
+        writeFail('Enter a barcode for every copy.');
+      }
       if (scanned.map((code) => code.toLowerCase()).toSet().length !=
           quantity) {
-        writeFail('Barcodes must be different for every copy');
+        writeFail('Each copy needs a different barcode.');
       }
       for (final (index, code) in scanned.indexed) {
         if (code.isEmpty || code.length > 64 || code.contains('/')) {
-          fieldFail('barcode-$index', 'Barcode "$code" is not valid');
+          fieldFail(
+            'barcode-$index',
+            'Barcode "$code" cannot be used. Scan or type it again.',
+          );
         }
         // shortcut: only checked here, not in firestore.rules; enforce there if LB codes ever collide.
         if (_generatedBarcode.hasMatch(code)) {
-          fieldFail('barcode-$index', 'LB barcodes are issued by the system');
+          fieldFail(
+            'barcode-$index',
+            'Barcodes starting with LB are created automatically. Use a different barcode.',
+          );
         }
       }
     }
     if (details != null && details.length != quantity) {
-      writeFail('Enter the details of every copy');
+      writeFail('Fill in the details for every copy.');
     }
     final accessionNumbers = [
       ...?accessions?.where((value) => value.isNotEmpty),
     ];
     if (accessions != null) {
       if (accessions.length != quantity) {
-        writeFail('Enter one accession number per copy');
+        writeFail('Enter an accession number for every copy.');
       }
       final tooLong = accessions.indexWhere((value) => value.length > 64);
       if (tooLong >= 0) {
         fieldFail(
           'accession-$tooLong',
-          'An accession number is longer than 64 characters',
+          'This accession number is too long. Use up to 64 characters.',
         );
       }
       if (accessionNumbers.map((value) => value.toLowerCase()).toSet().length !=
           accessionNumbers.length) {
-        writeFail('Accession numbers must be different for every copy');
+        writeFail('Each copy needs a different accession number.');
       }
       await _requireNewAccessionNumbers(accessionNumbers, accessions);
     }
@@ -220,11 +239,11 @@ class LibraryWrites {
     for (final detail in [data, ...?details]) {
       final value = detail['condition'];
       if (value != null && !_conditions.contains(value)) {
-        writeFail('Invalid condition');
+        writeFail('Choose the condition of the book from the list.');
       }
       final cost = detail['price'] as num?;
       if (cost != null && (cost < 0 || cost > 10000000)) {
-        writeFail('Price must be between 0 and 1,00,00,000');
+        writeFail('Enter a price between 0 and 1,00,00,000.');
       }
     }
     final libraryId = data['libraryId']! as String;
@@ -260,9 +279,13 @@ class LibraryWrites {
         (librarySnapshot, 'Library'),
         (titleSnapshot, 'Title'),
       ]) {
-        if (!snapshot.exists) writeFail('$what not found');
+        if (!snapshot.exists) {
+          writeFail(
+            '$what is no longer available. Refresh the page and try again.',
+          );
+        }
         if (snapshot.data()!['status'] != 'active') {
-          writeFail('$what is inactive');
+          writeFail('$what is inactive. Activate it or choose another one.');
         }
       }
       // A bulk import takes its numbers once up front ([reserveImportNumbers]), not per book.
@@ -304,7 +327,7 @@ class LibraryWrites {
           if (snapshot.exists) {
             fieldFail(
               'barcode-${scanned.indexOf(snapshot.id)}',
-              'Barcode "${snapshot.id}" already exists',
+              'Barcode "${snapshot.id}" is already used by another copy.',
             );
           }
         }
@@ -398,7 +421,7 @@ class LibraryWrites {
         final number = '${document.data()['accessionNumber']}';
         fieldFail(
           'accession-${all.indexOf(number)}',
-          'Accession number "$number" is already used by another copy',
+          'Accession number "$number" is already used by another copy.',
         );
       }
     }
@@ -495,7 +518,7 @@ class LibraryWrites {
   /// Shelf, condition and remarks of copy `data['id']`.
   Future<void> updateCopy(Map<String, Object?> data) async {
     if (!_conditions.contains(data['condition'])) {
-      writeFail('Invalid condition');
+      writeFail('Choose the condition of the book from the list.');
     }
     await (await schoolDocument('libraryCopies', data['id']! as String)).update(
       {
@@ -515,7 +538,7 @@ class LibraryWrites {
     String? reason,
   }) async {
     if (blocked && (reason == null || reason.trim().isEmpty)) {
-      writeFail('A reason is required to block a member');
+      writeFail('Enter why you are blocking this member.');
     }
     await (await schoolDocument('libraryMembers', id)).update({
       'blocked': blocked,
@@ -544,10 +567,14 @@ class LibraryWrites {
       if (other.id == selfId) continue;
       final taken = (other['categoryIds'] as List).cast<String>();
       if (categoryIds.isEmpty && taken.isEmpty) {
-        writeFail('"${other['name']}" already covers all other categories');
+        writeFail(
+          'The rule "${other['name']}" already covers all other categories.',
+        );
       }
       if (categoryIds.any(taken.contains)) {
-        writeFail('A selected category already belongs to "${other['name']}"');
+        writeFail(
+          'One of these categories is already in the rule "${other['name']}".',
+        );
       }
     }
   }
@@ -564,41 +591,57 @@ class LibraryWrites {
         .toList();
     final name = '${data['name'] ?? ''}'.trim();
     if (name.isEmpty || name.length > 200) {
-      writeFail('Name must be 1 to 200 characters');
+      writeFail('Enter a name of up to 200 characters.');
     }
     if (!_policyMemberTypes.contains(memberType)) {
-      writeFail('Invalid member type');
+      writeFail('Choose student or teacher.');
     }
-    if (!_fineTypes.contains(fineType)) writeFail('Invalid fine type');
+    if (!_fineTypes.contains(fineType)) {
+      writeFail('Choose a fine type from the list.');
+    }
     if (fineType != 'none' && fineAmount <= 0) {
-      writeFail('A fine needs an amount');
+      writeFail('Enter the fine amount.');
     }
-    if (categoryIds.length > 50) writeFail('Choose at most 50 categories');
+    if (categoryIds.length > 50) {
+      writeFail('You can choose up to 50 categories.');
+    }
     final reference = (await branchCollection('libraryBorrowingPolicies'))
         .doc(id);
     final before = id == null ? null : (await reference.get()).data();
     if (id != null && before == null) {
-      writeFail('Policy not found', 'not-found');
+      writeFail(
+        'This borrowing rule is no longer available. Refresh the page and try again.',
+        'not-found',
+      );
     }
     if (before != null &&
         (before['libraryId'] != libraryId ||
             before['memberType'] != memberType)) {
-      writeFail('The library and member type of a policy cannot change');
+      writeFail(
+        'The library and member type cannot be changed. Create a new borrowing rule instead.',
+      );
     }
     final library = (await (await schoolDocument(
       'libraries',
       libraryId,
     )).get()).data();
-    if (library == null) writeFail('Library not found', 'not-found');
+    if (library == null) {
+      writeFail(
+        'This library is no longer available. Refresh the page and try again.',
+        'not-found',
+      );
+    }
     if (before == null && library['status'] != 'active') {
-      writeFail('Library is inactive');
+      writeFail(
+        'This library is inactive. Activate it or choose another library.',
+      );
     }
     for (final categoryId in categoryIds) {
       if (!(await (await schoolDocument(
         'libraryCategories',
         categoryId,
       )).get()).exists) {
-        writeFail('Category not found');
+        writeFail('This category is no longer available. Choose another one.');
       }
     }
     await _assertNoOverlap(libraryId, memberType, categoryIds, id);
@@ -636,7 +679,12 @@ class LibraryWrites {
   Future<void> setPolicyActive(String id, {required bool active}) async {
     final reference = await schoolDocument('libraryBorrowingPolicies', id);
     final policy = (await reference.get()).data();
-    if (policy == null) writeFail('Policy not found', 'not-found');
+    if (policy == null) {
+      writeFail(
+        'This borrowing rule is no longer available. Refresh the page and try again.',
+        'not-found',
+      );
+    }
     if (active && policy['status'] != 'active') {
       await _assertNoOverlap(
         policy['libraryId'] as String,

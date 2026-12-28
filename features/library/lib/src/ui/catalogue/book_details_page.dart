@@ -103,7 +103,8 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                 } else if (context.mounted) {
                   IcueToast.error(
                     context,
-                    libraryProvider.errorMessage ?? 'Failed',
+                    libraryProvider.errorMessage ??
+                        'Could not save. Please try again.',
                   );
                 }
               },

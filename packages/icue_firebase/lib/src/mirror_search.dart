@@ -18,7 +18,7 @@ List<String> searchTerms(String query) => query
 /// One page of whole-word matches from the `search` database (a Functions-written mirror of the branch's
 /// documents, architecture §10), sorted by [sortField] ([descending] for newest first); the caller reads full documents from `(default)` if it needs them.
 ///
-/// Narrow the match with `categoryIds` (any of), `arrayHas` (field -> element) and `equals` (field -> value). No words (only punctuation) match nothing.
+/// Narrow the match with `categoryIds` and `storeIds` (any of; no store matches nothing), `arrayHas` (field -> element) and `equals` (field -> value). No words (only punctuation) match nothing.
 /// A mirrored document: its ID and its list-row fields.
 typedef MirrorRow = ({String id, Map<String, dynamic> data});
 
@@ -28,13 +28,16 @@ Future<({List<MirrorRow> rows, bool hasMore})> searchMirror(
   required String sortField,
   bool descending = false,
   List<String>? categoryIds,
+  List<String>? storeIds,
   Map<String, Object> arrayHas = const {},
   Map<String, Object> equals = const {},
   int offset = 0,
   int limit = 25,
 }) async {
   final terms = searchTerms(query);
-  if (terms.isEmpty) return (rows: const <MirrorRow>[], hasMore: false);
+  if (terms.isEmpty || (storeIds?.isEmpty ?? false)) {
+    return (rows: const <MirrorRow>[], hasMore: false);
+  }
   var pipeline =
       FirebaseFirestore.instanceFor(app: Firebase.app(), databaseId: 'search')
           .pipeline()
@@ -48,6 +51,9 @@ Future<({List<MirrorRow> rows, bool hasMore})> searchMirror(
     pipeline = pipeline.where(
       Expression.equalAny(Field('categoryId'), categoryIds),
     );
+  }
+  if (storeIds != null) {
+    pipeline = pipeline.where(Expression.equalAny(Field('storeId'), storeIds));
   }
   for (final MapEntry(:key, :value) in arrayHas.entries) {
     pipeline = pipeline.where(Field(key).arrayContainsValue(value));

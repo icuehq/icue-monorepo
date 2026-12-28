@@ -25,6 +25,7 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
     ('partially_issued', 'Partially issued'),
     ('issued', 'Issued'),
     ('rejected', 'Rejected'),
+    ('cancelled', 'Cancelled'),
   ];
 
   @override
@@ -32,7 +33,7 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final stockProvider = context.read<StockProvider>();
-      unawaited(stockProvider.issueRequests.load());
+      unawaited(stockProvider.myRequests.load());
     });
   }
 
@@ -43,18 +44,44 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
   }
 
   void _onSearchChanged(String query) {
-    final issueRequests = context.read<StockProvider>().issueRequests;
-    issueRequests.search = query.trim();
-    unawaited(issueRequests.load());
+    final myRequests = context.read<StockProvider>().myRequests;
+    myRequests.search = query.trim();
+    unawaited(myRequests.load());
   }
 
   void _onStatusSelected(String? status) {
-    final issueRequests = context.read<StockProvider>().issueRequests;
-    unawaited(issueRequests.setStatus(status));
+    final myRequests = context.read<StockProvider>().myRequests;
+    unawaited(myRequests.setStatus(status));
   }
 
   Future<void> _refresh() async {
-    await context.read<StockProvider>().issueRequests.load();
+    await context.read<StockProvider>().myRequests.load();
+  }
+
+  Future<void> _cancel(InventoryIssueRequest request) async {
+    final reason = await askReason(
+      context,
+      title: 'Cancel request',
+      action: 'Cancel request',
+      hint: 'Why are you cancelling?',
+    );
+    if (reason == null || !mounted) return;
+    final stockProvider = context.read<StockProvider>();
+    final result = await stockProvider.act('inventory-issueRequest-cancel', {
+      'id': request.id,
+      'reason': reason,
+    });
+    if (!mounted) return;
+    if (result == null) {
+      IcueToast.error(
+        context,
+        stockProvider.errorMessage ?? 'Could not cancel the request',
+      );
+    } else {
+      showMessage(context, 'Request cancelled');
+    }
+    // Also after a failure: it was probably decided meanwhile.
+    await _refresh();
   }
 
   @override
@@ -62,9 +89,9 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
     final theme = Theme.of(context);
     final stockProvider = context.watch<StockProvider>();
     final inventoryProvider = context.watch<InventoryProvider>();
-    final issueRequests = stockProvider.issueRequests;
-    final requests = issueRequests.pager.items;
-    final isLoading = issueRequests.pager.loading;
+    final myRequests = stockProvider.myRequests;
+    final requests = myRequests.pager.items;
+    final isLoading = myRequests.pager.loading;
 
     String storeName(String storeId) =>
         inventoryProvider.stores
@@ -136,12 +163,12 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
                 for (final (statusKey, label) in _statusOptions) ...[
                   FilterChip(
                     label: Text(label),
-                    selected: issueRequests.status == statusKey,
+                    selected: myRequests.status == statusKey,
                     labelStyle: TextStyle(
-                      color: issueRequests.status == statusKey
+                      color: myRequests.status == statusKey
                           ? theme.colorScheme.primary
                           : theme.colorScheme.onSurface,
-                      fontWeight: issueRequests.status == statusKey
+                      fontWeight: myRequests.status == statusKey
                           ? FontWeight.w700
                           : FontWeight.w500,
                       fontSize: 12,
@@ -166,22 +193,22 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
                       padding: const EdgeInsets.all(24),
                       child: IcueEmptyState(
                         icon: Icons.receipt_long_outlined,
-                        title: issueRequests.filtered
+                        title: myRequests.filtered
                             ? 'No matching requests'
                             : 'No requests yet',
-                        message: issueRequests.filtered
+                        message: myRequests.filtered
                             ? 'Try clearing the search or status filter.'
                             : 'You have not submitted any item requests yet.',
-                        actionLabel: issueRequests.filtered
+                        actionLabel: myRequests.filtered
                             ? 'Clear filters'
-                            : 'Browse Catalog',
-                        actionIcon: issueRequests.filtered
+                            : 'Add items',
+                        actionIcon: myRequests.filtered
                             ? Icons.clear_rounded
                             : Icons.add_rounded,
                         onAction: () {
-                          if (issueRequests.filtered) {
+                          if (myRequests.filtered) {
                             _searchController.clear();
-                            issueRequests.search = '';
+                            myRequests.search = '';
                             _onStatusSelected(null);
                           } else {
                             widget.onRequestNew();
@@ -193,11 +220,11 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount:
-                        requests.length + (issueRequests.pager.hasNext ? 1 : 0),
+                        requests.length + (myRequests.pager.hasNext ? 1 : 0),
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       if (index == requests.length) {
-                        return IcueLoadMoreFooter.of(issueRequests.pager) ??
+                        return IcueLoadMoreFooter.of(myRequests.pager) ??
                             const SizedBox.shrink();
                       }
                       final request = requests[index];
@@ -205,6 +232,7 @@ class _RequestedItemsViewState extends State<RequestedItemsView> {
                         request: request,
                         storeName: storeName(request.storeId),
                         itemName: stockProvider.itemName,
+                        onCancel: () => _cancel(request),
                       );
                     },
                   ),

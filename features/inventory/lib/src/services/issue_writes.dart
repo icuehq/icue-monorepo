@@ -1,5 +1,6 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 import 'package:inventory/src/services/stock_support.dart';
 
 /// Issue requests (submit, decide, cancel, close), issuing stock and acknowledging an issue.
@@ -12,22 +13,22 @@ class IssueWrites with StockSupport {
     final storeId = data['storeId']! as String;
     final categoryId = data['categoryId']! as String;
     final purpose = blankToNullText(data['purpose']);
-    if (purpose == null) failWith('Enter the purpose of the request');
+    if (purpose == null) failWith('Enter why you need these items.');
     final lines = [
       for (final line in (data['lineItems']! as List))
         Map<String, dynamic>.from(line as Map),
     ];
-    if (lines.isEmpty) failWith('Add at least one item');
+    if (lines.isEmpty) failWith('Add at least one item.');
     final lineKeys = {
       for (final line in lines)
         '${line['itemId']}__${line['variantId'] ?? '-'}',
     };
     if (lineKeys.length != lines.length) {
-      failWith('Each item (and variant) may appear once');
+      failWith('An item is added more than once. Keep one line for each item.');
     }
     for (final line in lines) {
       if ((line['quantity'] as num) <= 0) {
-        failWith('Enter a quantity for every item');
+        failWith('Enter a quantity for every item.');
       }
     }
 
@@ -40,8 +41,16 @@ class IssueWrites with StockSupport {
       final store = (await transaction.get(
         await branchDoc('inventoryStores/$storeId'),
       )).data();
-      if (store == null) failWith('Store not found');
-      if (store['status'] != 'active') failWith('Store is inactive');
+      if (store == null) {
+        failWith(
+          'This store is no longer available. Refresh the page and try again.',
+        );
+      }
+      if (store['status'] != 'active') {
+        failWith(
+          'This store is inactive. Activate it or choose another store.',
+        );
+      }
       for (final line in lines) {
         final item = await activeStockItem(
           transaction,
@@ -50,10 +59,14 @@ class IssueWrites with StockSupport {
           assetOk: true,
         );
         if (item['storeId'] != storeId) {
-          failWith('${item['name']} does not belong to this store');
+          failWith(
+            '${item['name']} is not in this store. Remove it from the request.',
+          );
         }
         if (item['categoryId'] != categoryId) {
-          failWith('${item['name']} does not belong to this category');
+          failWith(
+            '${item['name']} is in another category. Request it separately.',
+          );
         }
       }
       final next =
@@ -101,7 +114,9 @@ class IssueWrites with StockSupport {
     final id = data['id']! as String;
     final approve = data['decision'] == 'approve';
     final comment = blankToNullText(data['comment']);
-    if (!approve && comment == null) failWith('A reason is required to reject');
+    if (!approve && comment == null) {
+      failWith('Enter why you are rejecting this request.');
+    }
     final overrides = {
       for (final line in (data['lineItems'] as List? ?? const []))
         (line as Map)['index'] as int: (line['quantityApproved'] as num)
@@ -110,7 +125,16 @@ class IssueWrites with StockSupport {
 
     final reference = await branchDoc('inventoryIssueRequests/$id');
     final current = (await reference.get()).data();
-    if (current == null) failWith('Issue request not found');
+    if (current == null) {
+      failWith(
+        'This request is no longer available. Refresh the page and try again.',
+      );
+    }
+    if (current['createdBy'] == uid) {
+      failWith(
+        'You cannot approve or reject your own request. Ask another approver.',
+      );
+    }
     final approvedLines = <Map<String, dynamic>>[];
     if (approve) {
       final lines = (current['lineItems'] as List).cast<Map<String, dynamic>>();
@@ -118,7 +142,7 @@ class IssueWrites with StockSupport {
         final requested = (line['quantityRequested'] as num).toDouble();
         final approved = overrides[index] ?? requested;
         if (approved > requested) {
-          failWith('Approved quantity exceeds the request');
+          failWith('You cannot approve more than the quantity requested.');
         }
         final storeId = current['storeId'] as String;
         final itemId = line['itemId'] as String;
@@ -133,18 +157,20 @@ class IssueWrites with StockSupport {
                 line['variantId'] as String?,
               );
         if (approved > 0 && approved > available) {
-          failWith('Approved quantity exceeds available stock');
+          failWith('There is not enough stock to approve this quantity.');
         }
         approvedLines.add({...line, 'quantityApproved': approved});
       }
       if (!approvedLines.any((line) => (line['quantityApproved'] as num) > 0)) {
-        failWith('Nothing approved; reject the request instead');
+        failWith('All quantities are zero. Reject the request instead.');
       }
     }
 
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       final status = (await transaction.get(reference)).data()?['status'];
-      if (status != 'pending') failWith('Request is already $status');
+      if (status != 'pending') {
+        failWith('This request is already ${'$status'.replaceAll('_', ' ')}.');
+      }
       transaction.update(reference, {
         'status': approve ? 'approved' : 'rejected',
         'lineItems': ?(approve ? approvedLines : null),
@@ -174,16 +200,20 @@ class IssueWrites with StockSupport {
     final uid = FirebaseAuth.instance.currentUser!.uid;
     final id = data['id']! as String;
     final reason = blankToNullText(data['reason']);
-    if (reason == null) failWith('A reason is required');
+    if (reason == null) failWith('Enter a reason.');
     final reference = await branchDoc('inventoryIssueRequests/$id');
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       final request = (await transaction.get(reference)).data();
-      if (request == null) failWith('Issue request not found');
+      if (request == null) {
+        failWith(
+          'This request is no longer available. Refresh the page and try again.',
+        );
+      }
       final status = request['status'];
       if (cancel
           ? status != 'pending' || request['createdBy'] != uid
           : status != 'approved' && status != 'partially_issued') {
-        failWith('Request is $status');
+        failWith('This request is already ${'$status'.replaceAll('_', ' ')}.');
       }
       transaction.update(reference, {
         'status': cancel ? 'cancelled' : 'closed',
@@ -212,8 +242,14 @@ class IssueWrites with StockSupport {
     final reference = await branchDoc('inventoryIssues/$id');
     await FirebaseFirestore.instance.runTransaction((transaction) async {
       final issue = (await transaction.get(reference)).data();
-      if (issue == null) failWith('Issue not found');
-      if (issue['acknowledgement'] != null) failWith('Already acknowledged');
+      if (issue == null) {
+        failWith(
+          'This issue record is no longer available. Refresh the page and try again.',
+        );
+      }
+      if (issue['acknowledgement'] != null) {
+        failWith('This has already been marked as received.');
+      }
       transaction.update(reference, {
         'acknowledgement': {
           'performedBy': FirebaseAuth.instance.currentUser!.uid,
@@ -238,21 +274,25 @@ class IssueWrites with StockSupport {
       for (final line in (data['lineItems']! as List))
         Map<String, dynamic>.from(line as Map),
     ];
-    if (lines.isEmpty) failWith('Add at least one item');
+    if (lines.isEmpty) failWith('Add at least one item.');
     final lineKeys = {
       for (final line in lines)
         '${line['itemId']}__${line['variantId'] ?? '-'}',
     };
     if (lineKeys.length != lines.length) {
-      failWith('Each item (and variant) may appear once');
+      failWith('An item is added more than once. Keep one line for each item.');
     }
     if (lines.any((line) => ((line['quantity'] as num?) ?? 0) <= 0)) {
-      failWith('Each line needs a quantity');
+      failWith('Enter a quantity for every item.');
     }
 
     final requestRef = await branchDoc('inventoryIssueRequests/$requestId');
     final request = (await requestRef.get()).data();
-    if (request == null) failWith('Issue request not found');
+    if (request == null) {
+      failWith(
+        'This request is no longer available. Refresh the page and try again.',
+      );
+    }
     final storeId = request['storeId']! as String;
 
     final candidateRefs = await findCandidateBalances(storeId, lines);
@@ -266,10 +306,14 @@ class IssueWrites with StockSupport {
     ) async {
       // All reads first.
       final current = (await transaction.get(requestRef)).data();
-      if (current == null) failWith('Issue request not found');
+      if (current == null) {
+        failWith(
+          'This request is no longer available. Refresh the page and try again.',
+        );
+      }
       final status = current['status'];
       if (status != 'approved' && status != 'partially_issued') {
-        failWith('Request is $status');
+        failWith('This request is already ${'$status'.replaceAll('_', ' ')}.');
       }
       final next =
           ((await transaction.get(counterRef)).data()?['next'] as num? ?? 0)
@@ -289,11 +333,13 @@ class IssueWrites with StockSupport {
           (candidate) =>
               candidate['itemId'] == itemId &&
               candidate['variantId'] == variantId,
-          orElse: () => failWith('Item is not on the request'),
+          orElse: () => failWith(
+            'This item is not part of the request. Refresh the page and try again.',
+          ),
         );
-        if ((requestLine['quantityIssued'] as num) + quantity >
+        if (roundQuantity((requestLine['quantityIssued'] as num) + quantity) >
             (requestLine['quantityApproved'] as num)) {
-          failWith('Issue exceeds the approved quantity');
+          failWith('You cannot issue more than the approved quantity.');
         }
         final item = await activeStockItem(
           transaction,
@@ -360,8 +406,9 @@ class IssueWrites with StockSupport {
             'quantityReturned': 0,
           });
         }
-        plan.requestLine['quantityIssued'] =
-            (plan.requestLine['quantityIssued'] as num) + plan.quantity;
+        plan.requestLine['quantityIssued'] = roundQuantity(
+          (plan.requestLine['quantityIssued'] as num) + plan.quantity,
+        );
       }
       final done = requestLines.every(
         (line) =>

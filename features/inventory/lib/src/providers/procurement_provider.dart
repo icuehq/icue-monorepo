@@ -62,26 +62,30 @@ class ProcurementProvider extends LoadingProvider {
   /// One request by ID (item and variant names are loaded for its lines); null with [errorMessage] on failure.
   Future<InventoryPurchaseRequest?> request(String id) async {
     try {
-      final purchaseRequest = await _service.request(id);
-      if (purchaseRequest != null) {
-        final lines = purchaseRequest.lineItems;
-        await _loadNames(lines.map((line) => line.itemId));
-        for (final itemId in {
-          for (final line in lines)
-            if (line.variantId != null && !variants.containsKey(line.variantId))
-              line.itemId,
-        }) {
-          for (final variant in await _service.variants(itemId)) {
-            variants[variant.id] = variant;
-          }
-        }
-      }
-      return purchaseRequest;
+      return await loadRequest(id);
     } catch (error) {
       errorMessage = callableErrorMessage(error);
       notifyListeners();
       return null;
     }
+  }
+
+  /// Like [request], but a failure is thrown.
+  Future<InventoryPurchaseRequest?> loadRequest(String id) async {
+    final purchaseRequest = await _service.request(id);
+    if (purchaseRequest == null) return null;
+    final lines = purchaseRequest.lineItems;
+    await _loadNames(lines.map((line) => line.itemId));
+    for (final itemId in {
+      for (final line in lines)
+        if (line.variantId != null && !variants.containsKey(line.variantId))
+          line.itemId,
+    }) {
+      for (final variant in await _service.variants(itemId)) {
+        variants[variant.id] = variant;
+      }
+    }
+    return purchaseRequest;
   }
 
   /// Runs a purchase request write, or else a callable (asset receipts); returns its result or null with [errorMessage] set.

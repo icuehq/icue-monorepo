@@ -37,6 +37,7 @@ class ItemCard extends StatelessWidget {
     required this.onTap,
     required this.onEdit,
     required this.onToggleActive,
+    required this.onAddStock,
   });
 
   final InventoryItem item;
@@ -48,6 +49,7 @@ class ItemCard extends StatelessWidget {
   final VoidCallback onTap;
   final ValueChanged<InventoryItem> onEdit;
   final ValueChanged<InventoryItem> onToggleActive;
+  final ValueChanged<InventoryItem> onAddStock;
 
   IconData get _trackingIcon => switch (item.tracking) {
     Tracking.asset => Icons.devices_other_outlined,
@@ -163,13 +165,26 @@ class ItemCard extends StatelessWidget {
                       icon: const Icon(Icons.more_vert, size: 20),
                       padding: EdgeInsets.zero,
                       onSelected: (value) {
-                        if (value == 'edit') {
+                        if (value == 'stock') {
+                          onAddStock(item);
+                        } else if (value == 'edit') {
                           onEdit(item);
                         } else if (value == 'toggle') {
                           onToggleActive(item);
                         }
                       },
                       itemBuilder: (context) => [
+                        if (item.active)
+                          const PopupMenuItem(
+                            value: 'stock',
+                            child: Row(
+                              children: [
+                                Icon(Icons.add_box_outlined, size: 18),
+                                SizedBox(width: 8),
+                                Text('Add stock'),
+                              ],
+                            ),
+                          ),
                         const PopupMenuItem(
                           value: 'edit',
                           child: Row(

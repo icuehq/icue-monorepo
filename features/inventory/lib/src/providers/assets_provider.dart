@@ -63,14 +63,15 @@ class AssetsProvider extends LoadingProvider {
     return Future.wait([assetList.clear(), unregisteredList.clear()]);
   }
 
-  /// Unregistered units per item and store, for the stock list.
-  List<UnregisteredStock> unregisteredStock = [];
+  /// Asset units per item and store, for the stock list.
+  List<AssetStockRow> assetStock = [];
 
-  Future<void> loadUnregisteredStock(String? storeId) async {
+  Future<void> loadAssetStock(String? storeId) async {
     try {
-      unregisteredStock = await _service.unregisteredStock(storeId: storeId);
-      await loadItemNames(unregisteredStock.map((stock) => stock.itemId));
-    } catch (error) {
+      assetStock = await _service.assetStock(storeId: storeId);
+      await loadItemNames(assetStock.map((row) => row.itemId));
+    } catch (error, stack) {
+      logError(error, stack, 'Loading asset stock');
       errorMessage = callableErrorMessage(error);
     }
     notifyListeners();
@@ -88,7 +89,7 @@ class AssetsProvider extends LoadingProvider {
     unregisteredList.reset();
     maintenanceList.reset();
     storeId = null;
-    unregisteredStock = [];
+    assetStock = [];
     assignments = [];
     history = [];
     items.clear();
@@ -106,6 +107,15 @@ class AssetsProvider extends LoadingProvider {
     history = masterLists[1] as List<AssetEvent>;
   });
 
+  /// Units of an item that can be assigned from a store; null with [errorMessage] set when they cannot be read.
+  Future<List<InventoryAsset>?> availableAssets({
+    required String storeId,
+    required String itemId,
+  }) => run(
+    () => _service.availableAssets(storeId: storeId, itemId: itemId),
+    quiet: true,
+  );
+
   Future<InventoryAsset?> asset(String id) async {
     try {
       return await _service.asset(id);
@@ -115,7 +125,7 @@ class AssetsProvider extends LoadingProvider {
     }
   }
 
-  /// Resolves a scanned asset ID or RFID tag; null when unknown (or the read fails, with [errorMessage] set).
+  /// Resolves a scanned asset ID; null when unknown (or the read fails, with [errorMessage] set).
   Future<InventoryAsset?> findByCode(String code) async {
     try {
       return await _service.findByCode(code.trim());

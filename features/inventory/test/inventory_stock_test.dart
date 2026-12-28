@@ -44,4 +44,16 @@ void main() {
     });
     expect(issueLine.outstanding, 2);
   });
+
+  test('decimal quantities add up and subtract exactly', () {
+    expect(roundQuantity(0.1 + 0.2), 0.3);
+    expect(roundQuantity(1.2345), 1.235);
+    final line = RequestLine.fromMap({
+      'itemId': 'i',
+      'quantityRequested': 0.3,
+      'quantityApproved': 0.3,
+      'quantityIssued': 0.1,
+    });
+    expect(line.remaining, 0.2);
+  });
 }
