@@ -2,9 +2,9 @@ import 'package:go_router/go_router.dart';
 import 'package:icue_firebase/icue_firebase.dart' show textSearchSupported;
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/stock/balance/widgets/asset_stock_loader.dart';
 import 'package:inventory/src/ui/stock/balance/widgets/stock_balance_list.dart';
 import 'package:inventory/src/ui/stock/balance/widgets/stock_balance_table.dart';
-import 'package:inventory/src/ui/stock/balance/widgets/unregistered_assets_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -23,7 +23,7 @@ class _StockPageState extends State<StockPage> {
   final _searchController = TextEditingController();
   final _scroll = ScrollController();
 
-  /// Bumped when a child screen closes, so the unregistered-assets notice reloads.
+  /// Bumped when a child screen closes, so the asset rows reload.
   var _refreshes = 0;
 
   @override
@@ -64,10 +64,13 @@ class _StockPageState extends State<StockPage> {
     super.dispose();
   }
 
-  void _actions(InventoryBalance balance) => context.push(
-    '${InventoryRoutes.inventoryStockDetails}'
-    '?id=${Uri.encodeQueryComponent(balance.id)}',
-  );
+  /// Asset rows are worked on unit by unit in Asset management.
+  void _actions(InventoryBalance balance) => balance is AssetStockRow
+      ? _open(InventoryRoutes.inventoryAssets)
+      : context.push(
+          '${InventoryRoutes.inventoryStockDetails}'
+          '?id=${Uri.encodeQueryComponent(balance.id)}',
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +83,20 @@ class _StockPageState extends State<StockPage> {
         .where((store) => store.active)
         .toList();
 
-    final allRows = stockProvider.balances;
+    // Assets have no balance record, so their rows are added from the units,
+    // narrowed here by the same search and low-stock filter.
+    final search = stockProvider.balanceSearch.trim().toLowerCase();
+    final allRows = <InventoryBalance>[
+      if (stockProvider.balancesLoaded)
+        for (final row in context.watch<AssetsProvider>().assetStock.map(
+          (row) =>
+              row.withLowStock(stockProvider.items[row.itemId]?.reorderLevel),
+        ))
+          if ((!stockProvider.lowOnly || row.isBelowReorderLevel) &&
+              stockProvider.itemName(row.itemId).toLowerCase().contains(search))
+            row,
+      ...stockProvider.balances,
+    ];
     final lowStockCount = allRows
         .where((balance) => balance.isBelowReorderLevel)
         .length;
@@ -237,8 +253,8 @@ class _StockPageState extends State<StockPage> {
             ),
 
           if (stockProvider.balancesLoaded)
-            UnregisteredAssetsCard(
-              key: ValueKey('unregistered-$_refreshes'),
+            AssetStockLoader(
+              key: ValueKey('assets-$_refreshes'),
               storeId: stockProvider.store?.id,
             ),
 
@@ -248,6 +264,7 @@ class _StockPageState extends State<StockPage> {
                 padding: const EdgeInsets.all(16),
                 child: StockBalanceTable(
                   stockProvider: stockProvider,
+                  balances: allRows,
                   stores: activeStores,
                   onOpen: _actions,
                   onReceive: () => _open(InventoryRoutes.inventoryReceive),
@@ -328,6 +345,7 @@ class _StockPageState extends State<StockPage> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: () async {
+                  setState(() => _refreshes++);
                   await stockProvider.reloadBalances();
                 },
                 child: allRows.isEmpty

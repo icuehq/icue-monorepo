@@ -99,7 +99,7 @@ class AssetDetailsHeader extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                             onTap: () async {
                               await Clipboard.setData(
-                                ClipboardData(text: asset.id),
+                                ClipboardData(text: asset.code),
                               );
                               if (context.mounted) {
                                 IcueToast.info(context, 'Asset ID copied');
@@ -129,7 +129,7 @@ class AssetDetailsHeader extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    asset.id,
+                                    asset.code,
                                     style: theme.textTheme.labelMedium
                                         ?.copyWith(fontWeight: FontWeight.w600),
                                   ),

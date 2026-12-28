@@ -1,11 +1,8 @@
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/assets/shared/staff_directory.dart';
 import 'package:inventory/src/ui/shared/widgets/inventory_status_chip.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// Formats an [AssetCustodian] for display (e.g. `Staff #104`).
-String formatCustodian(AssetCustodian custodian) =>
-    '${humanizeStatus(custodian.type)} #${custodian.personErpId}';
 
 /// Combines make/model and catalog item name (when different from the asset name).
 String assetSubtitle(InventoryAsset asset, String? itemName) {
@@ -127,18 +124,7 @@ class RegisteredAssetCard extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  _MetaPill(icon: Icons.qr_code_2_rounded, text: asset.id),
-                  if (asset.serialNumber != null &&
-                      asset.serialNumber!.isNotEmpty)
-                    _MetaPill(
-                      icon: Icons.tag_rounded,
-                      text: 'S/N ${asset.serialNumber!}',
-                    ),
-                  if (asset.rfidTag != null && asset.rfidTag!.isNotEmpty)
-                    _MetaPill(
-                      icon: Icons.nfc_rounded,
-                      text: 'RFID ${asset.rfidTag!}',
-                    ),
+                  _MetaPill(icon: Icons.qr_code_2_rounded, text: asset.code),
                   _MetaPill(
                     icon: Icons.verified_outlined,
                     text: humanizeStatus(asset.condition),
@@ -176,21 +162,12 @@ class RegisteredAssetCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Expanded(
-                    child: Text(
-                      asset.assignedTo == null
-                          ? 'In store'
-                          : formatCustodian(asset.assignedTo!),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: asset.assignedTo == null
-                            ? theme.colorScheme.onSurfaceVariant
-                            : theme.colorScheme.onSurface,
-                        fontWeight: asset.assignedTo == null
-                            ? FontWeight.normal
-                            : FontWeight.w600,
-                      ),
-                    ),
+                    child: asset.assignedTo == null
+                        ? _holderText(theme, asset, 'In store')
+                        : HolderName(
+                            asset.assignedTo!,
+                            builder: (name) => _holderText(theme, asset, name),
+                          ),
                   ),
                   Icon(
                     Icons.chevron_right_rounded,
@@ -206,6 +183,19 @@ class RegisteredAssetCard extends StatelessWidget {
     );
   }
 }
+
+/// Who holds the asset, on its card.
+Widget _holderText(ThemeData theme, InventoryAsset asset, String name) => Text(
+  name,
+  maxLines: 1,
+  overflow: TextOverflow.ellipsis,
+  style: theme.textTheme.labelSmall?.copyWith(
+    color: asset.assignedTo == null
+        ? theme.colorScheme.onSurfaceVariant
+        : theme.colorScheme.onSurface,
+    fontWeight: asset.assignedTo == null ? FontWeight.normal : FontWeight.w600,
+  ),
+);
 
 /// Mobile card for a received asset unit awaiting registration.
 class UnregisteredAssetCard extends StatelessWidget {
@@ -286,8 +276,8 @@ class UnregisteredAssetCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           subtitle.isEmpty
-                              ? asset.id
-                              : '$subtitle · ${asset.id}',
+                              ? asset.code
+                              : '$subtitle · ${asset.code}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

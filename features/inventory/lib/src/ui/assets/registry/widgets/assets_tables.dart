@@ -1,6 +1,7 @@
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_cards.dart';
+import 'package:inventory/src/ui/assets/shared/staff_directory.dart';
 import 'package:inventory/src/ui/shared/widgets/inventory_status_chip.dart';
 import 'package:inventory/src/ui/shared/widgets/paged_list_table.dart';
 import 'package:material_ui/material_ui.dart';
@@ -63,7 +64,7 @@ class RegisteredAssetsTable extends StatelessWidget {
       extraFiltered: assetsProvider.storeId != null,
       onClearFilters: onClearFilters,
       primaryAction: IcueTableAction(
-        label: 'Scan ID / Tag',
+        label: 'Scan asset ID',
         icon: Icons.qr_code_scanner_rounded,
         onPressed: onScan,
       ),
@@ -89,18 +90,10 @@ class RegisteredAssetsTable extends StatelessWidget {
         ),
         IcueTableColumn(
           id: 'id',
-          label: 'ID / Tag',
+          label: 'Asset ID',
           flex: 2,
           minWidth: 160,
-          cellBuilder: (context, asset) {
-            final details = [
-              if (asset.serialNumber != null && asset.serialNumber!.isNotEmpty)
-                'S/N ${asset.serialNumber!}',
-              if (asset.rfidTag != null && asset.rfidTag!.isNotEmpty)
-                'RFID ${asset.rfidTag!}',
-            ].join(' · ');
-            return IcueTableCellText(asset.id, subtitle: details);
-          },
+          cellBuilder: (context, asset) => IcueTableCellText(asset.code),
         ),
         if (inventoryProvider.showStoreFilter)
           IcueTableColumn(
@@ -118,14 +111,18 @@ class RegisteredAssetsTable extends StatelessWidget {
           label: 'Assigned to',
           flex: 2,
           hideBelowWidth: 900,
-          cellBuilder: (context, asset) => IcueTableCellText(
-            asset.assignedTo == null
-                ? 'In store'
-                : formatCustodian(asset.assignedTo!),
-            style: asset.assignedTo == null
-                ? IcueTableStyle.of(context).muted
-                : IcueTableStyle.of(context).secondary,
-          ),
+          cellBuilder: (context, asset) => asset.assignedTo == null
+              ? IcueTableCellText(
+                  'In store',
+                  style: IcueTableStyle.of(context).muted,
+                )
+              : HolderName(
+                  asset.assignedTo!,
+                  builder: (name) => IcueTableCellText(
+                    name,
+                    style: IcueTableStyle.of(context).secondary,
+                  ),
+                ),
         ),
         IcueTableColumn(
           id: 'condition',
@@ -184,7 +181,7 @@ class UnregisteredAssetsTable extends StatelessWidget {
       extraFiltered: assetsProvider.storeId != null,
       onClearFilters: onClearFilters,
       primaryAction: IcueTableAction(
-        label: 'Scan ID / Tag',
+        label: 'Scan asset ID',
         icon: Icons.qr_code_scanner_rounded,
         onPressed: onScan,
       ),

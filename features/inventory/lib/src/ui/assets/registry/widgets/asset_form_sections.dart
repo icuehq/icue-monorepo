@@ -77,7 +77,7 @@ class AssetReceivedCard extends StatelessWidget {
       children: [
         row('Item', itemName),
         row('Store', storeName),
-        row('Asset ID', asset.id),
+        row('Asset ID', asset.code),
         if (asset.receivedDate != null)
           row('Received', asset.receivedDate!.toDisplayDay()),
       ],

@@ -38,6 +38,9 @@ describe('assets and maintenance', () => {
       seedItem({ storeId: store, categoryId, name, tracking }).then((extra) => extra.id);
     [laptop, ink] = [await item('LAP', 'asset'), await item('INK', 'quantity')];
     asset = (await run(a.receive, { itemId: laptop, storeId: store, quantity: 1 })).id;
+    expect(await get(`inventoryAssets/${asset}`)).toMatchObject({
+      code: `${asset.slice(0, 4)}-${asset.slice(4, 8)}`.toUpperCase(),
+    });
     await run(a.register, { id: asset, serialNumber: 'SN1', condition: 'new' });
   });
 
@@ -146,7 +149,6 @@ describe('assets and maintenance', () => {
         ...staff(7),
         location: 'Lab 1',
         expectedReturn: day(30),
-        acknowledged: true,
         ...overrides,
       });
     const firstAssignmentId = (await assign()).assignmentId;
@@ -159,7 +161,6 @@ describe('assets and maintenance', () => {
       personErpId: 7,
       conditionOut: 'new',
       returnedAt: null,
-      acknowledgement: { performedAt: expect.anything() },
     });
     expect(await code(assign())).toBe('failed-precondition');
     expect(await code(run(a.assign, { id: asset, ...staff(8) }))).toBe('failed-precondition');

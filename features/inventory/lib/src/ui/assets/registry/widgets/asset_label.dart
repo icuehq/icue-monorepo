@@ -29,19 +29,13 @@ Future<void> shareAssetLabel(InventoryAsset asset) {
           pw.Expanded(
             child: pw.BarcodeWidget(
               barcode: pw.Barcode.code128(),
-              data: asset.id,
+              data: asset.code,
               textStyle: const pw.TextStyle(
                 fontSize: 7,
                 fontWeight: pw.FontWeight.bold,
               ),
             ),
           ),
-          if (asset.serialNumber != null)
-            pw.Text(
-              'S/N ${asset.serialNumber}',
-              maxLines: 1,
-              style: const pw.TextStyle(fontSize: 5),
-            ),
         ],
       ),
     ),

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 class StockBalanceTable extends StatefulWidget {
   const StockBalanceTable({
     required this.stockProvider,
+    required this.balances,
     required this.stores,
     required this.onOpen,
     this.onReceive,
@@ -16,6 +17,9 @@ class StockBalanceTable extends StatefulWidget {
   });
 
   final StockProvider stockProvider;
+
+  /// The provider's balances plus the asset rows.
+  final List<InventoryBalance> balances;
 
   /// Active stores offered by the toolbar's store filter.
   final List<InventoryStore> stores;
@@ -38,10 +42,10 @@ class _StockBalanceTableState extends State<StockBalanceTable> {
   }
 
   Future<void> _next() async {
-    final loaded = _provider.balances.length;
+    final loaded = widget.balances.length;
     if ((_page + 1) * _pageSize >= loaded) await _provider.loadMoreBalances();
     if (!mounted) return;
-    if ((_page + 1) * _pageSize < _provider.balances.length) {
+    if ((_page + 1) * _pageSize < widget.balances.length) {
       setState(() => _page++);
     }
   }
@@ -52,7 +56,7 @@ class _StockBalanceTableState extends State<StockBalanceTable> {
     final stores = widget.stores;
     final onReceive = widget.onReceive;
     final store = stockProvider.store;
-    final balances = stockProvider.balances;
+    final balances = widget.balances;
     final pageCount = (balances.length / _pageSize).ceil();
     final page = pageCount == 0 ? 0 : _page.clamp(0, pageCount - 1);
     final rows = balances.skip(page * _pageSize).take(_pageSize).toList();
@@ -139,7 +143,9 @@ class _StockBalanceTableState extends State<StockBalanceTable> {
           hideable: false,
           cellBuilder: (context, balance) => IcueTableCellText(
             stockProvider.itemName(balance.itemId),
-            subtitle: balance.batchNumber == null
+            subtitle: balance is AssetStockRow
+                ? balance.detail
+                : balance.batchNumber == null
                 ? null
                 : 'Batch ${balance.batchNumber}',
           ),

@@ -127,7 +127,7 @@ Common fields on every document: `createdAt`, `createdBy` (uid), `updatedAt`, `s
 | `inventoryAdjustments` | balanceId, before, delta, after, reason, evidence, approval | Immutable after `completed` |
 | `inventoryUnavailableStock` | balanceId or assetId, quantity, reason, evidence, resolution, resolvedAt | FRS 10.12 register |
 | `inventoryPurchaseRequests` | storeId, lineItems `[{itemId, variantId, quantity, received, damaged}]` (no prices), itemIds, priority, requiredDate, status `open → partially_received → received`, or `closed` by hand, history | No approval; arrivals are recorded on the request |
-| `inventoryAssets` | itemId, serialNumber, make, model, purchaseDate, price, warranty `{start, end}`, condition, storeId, status (FRS 10.19), activeAssignmentId, rfidTag, imagePath | One doc per physical object |
+| `inventoryAssets` | itemId, serialNumber, make, model, purchaseDate, price, warranty `{start, end}`, condition, storeId, status (FRS 10.19), activeAssignmentId, imagePath | One doc per physical object |
 | `inventoryAssetAssignments` | assetId, assignee `{type: staff \| student \| department, personErpId}`, assignedAt, expectedReturn, conditionOut, ack, returnedAt, conditionIn | Top-level so parents/teachers can query their own |
 | `inventoryMaintenanceJobs` | assetId, issue, priority, technician, cost, partsUsed `[{itemId, quantity}]`, status (FRS 10.20), nextServiceDate | Parts used create `issue` movements |
 
@@ -337,8 +337,8 @@ Ceiling: file read access is per-module, not per-record. Per-record checks would
 
 ## 11. Scanning, RFID and offline
 
-- One scan input in Flutter: camera (`mobile_scanner`) on mobile; USB/Bluetooth barcode scanners and RFID readers in keyboard-wedge mode on web/desktop (text field with autofocus + Enter). The scanned string is resolved by document ID (copy barcode) or equality on `assetId` or `rfidTag`.
-- RFID: `rfidTag` fields on copies and assets; tag assignment screen. Fixed/gate readers that push events integrate later via an HTTP Function authenticated with a per-school key (FRS Phase 8). Not required for any basic operation.
+- One scan input in Flutter: camera (`mobile_scanner`) on mobile; USB/Bluetooth barcode scanners and RFID readers (library copies) in keyboard-wedge mode on web/desktop (text field with autofocus + Enter). The scanned string is resolved by document ID (copy barcode) or equality on `assetId` or `rfidTag`.
+- RFID: `rfidTag` field on library copies only; tag assignment screen. Fixed/gate readers that push events integrate later via an HTTP Function authenticated with a per-school key (FRS Phase 8). Not required for any basic operation.
 - Offline:
   - Mobile: Firestore persistence on (default) → previously loaded records readable offline. Web: enable persistent cache.
   - All callables (issue, return, approvals) require a connection; the UI shows "needs connection" and nothing is queued.

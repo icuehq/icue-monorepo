@@ -353,14 +353,6 @@ Open **Assets** from Inventory tiles.
 - [ ] 1.4.4 **Barcode Label Generation**:
   - Open Asset 1 sheet → tap **Label** button.
   - **Expect** system share sheet / preview renders printable 50×25 mm asset label with a Code 128 barcode of the asset's document ID, the item name and the serial number.
-- [ ] 1.4.5 **RFID Tag Assignment & Uniqueness**:
-  - Open Asset 1 sheet → tap **RFID tag**:
-    - Enter RFID Tag: `RFID-LAP-001`. Tap Save. **Expect** RFID tag saved and shown on Asset 1 card.
-  - Open Asset 2 sheet → tap **RFID tag**:
-    - Enter identical RFID Tag: `RFID-LAP-001`. Tap Save.
-    - **Expect** rejected with error ("RFID tag already assigned to another asset").
-    - Enter unique RFID Tag: `RFID-LAP-002`. Tap Save. **Expect** saved.
-
 #### Asset Custody Lifecycle (Assign, Transfer, Return)
 
 - [ ] 1.4.6 **Custody Assignment**:

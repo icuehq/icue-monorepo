@@ -4,7 +4,7 @@ import type { CallableContext } from '../shared/callable';
 import { openPurchaseRequestStatuses, PurchaseRequestStatus } from '../shared/contracts';
 import { dayTimestamp, dayTimestampOrNull, isoDate, todayIST } from '../shared/dates';
 import { serverTimestamp } from '../shared/firestore';
-import { claimUniqueKey, nextNumber, uniqueKeyRef } from '../shared/keys';
+import { nextNumber } from '../shared/keys';
 import {
   defineCallable,
   failed,
@@ -23,7 +23,7 @@ import { assertOwnStore, lineKey, stockPerson, positiveQuantity, Stock } from '.
 const MAX_BULK = 50;
 const condition = z.enum(['new', 'good', 'fair', 'poor', 'damaged']);
 // Maintenance status drives the asset status (architecture §6): `restoreTo` is what the asset was before.
-/** Statuses an asset cannot leave through condition or RFID edits. */
+/** Statuses an asset cannot leave through condition edits. */
 const GONE = ['retired', 'disposed'];
 /** Units received but not registered yet: only `register` may change them. */
 function registered(asset: DocumentData) {
@@ -67,7 +67,6 @@ function hist(
 const assignee = z.object({
   assignee: stockPerson,
   expectedReturn: isoDate.nullish(),
-  acknowledged: z.boolean().default(false),
   remarks: optionalText,
 });
 
@@ -94,7 +93,6 @@ function openAssignment(
     assignedBy: context.uid,
     expectedReturn: dayTimestampOrNull(i.expectedReturn),
     conditionOut: condition,
-    acknowledgement: i.acknowledged ? { performedAt: serverTimestamp() } : null,
     remarks: i.remarks ?? null,
     transferredFrom: from ?? null,
     returnedAt: null,
@@ -175,7 +173,8 @@ async function recordOnPurchaseRequest(
 export const assets = {
   /**
    * Receive Stock for an asset-tracked item: `quantity` units enter the store as `unregistered` records (one per
-   * physical unit; the document ID is the asset ID and barcode value). Their details are entered later by `register`.
+   * physical unit; `code`, from the document ID, is the
+   * asset ID people read and the barcode value). Their details are entered later by `register`.
    * With `purchaseRequestId` the arrival (and any `damaged` units, which create no asset) is recorded on that request.
    */
   receive: defineCallable({
@@ -214,6 +213,8 @@ export const assets = {
       for (let unit = 0; unit < i.quantity; unit++) {
         const ref = context.newDoc('inventoryAssets');
         const asset = {
+          // Keep in step with `InventoryAsset.code` (Dart), which shows it.
+          code: `${ref.id.slice(0, 4)}-${ref.id.slice(4, 8)}`.toUpperCase(),
           itemId: i.itemId,
           name: item.name,
           categoryId: item.categoryId,
@@ -231,7 +232,6 @@ export const assets = {
           assignedTo: null,
           activeMaintenanceId: null,
           nextServiceDate: null,
-          rfidTag: null,
           imagePath: null,
           createdAt: serverTimestamp(),
           createdBy: context.uid,
@@ -422,29 +422,6 @@ export const assets = {
         documentPath: ref.path,
         before: { status: asset.status, condition: asset.condition },
         after: { status: patch.status ?? asset.status, condition: i.condition },
-      });
-      return { id: ref.id };
-    },
-  }),
-
-  /** Assigns (or clears with `null`) the RFID tag. A tag belongs to one asset; scans resolve it by equality on `rfidTag`. */
-  setRfid: defineCallable({
-    name: 'inventory.asset.setRfid',
-    input: z.object({ id, rfidTag: z.string().trim().min(1).max(64).nullable() }),
-    handler: async (context, i) => {
-      const { ref, asset } = await loadAsset(context, i.id);
-      registered(asset);
-      if (GONE.includes(asset.status)) throw wrongStatus(asset);
-      if (i.rfidTag) await claimUniqueKey(context, 'inventoryRfid', i.rfidTag, ref.path);
-      if (asset.rfidTag && asset.rfidTag.toLowerCase() !== i.rfidTag?.toLowerCase())
-        context.delete(uniqueKeyRef(context, 'inventoryRfid', asset.rfidTag));
-      context.update(ref, { rfidTag: i.rfidTag, updatedAt: serverTimestamp() });
-      hist(context, ref, asset, 'rfid', { rfidTag: i.rfidTag });
-      context.audit({
-        action: 'inventoryAsset.setRfid',
-        documentPath: ref.path,
-        before: { rfidTag: asset.rfidTag ?? null },
-        after: { rfidTag: i.rfidTag },
       });
       return { id: ref.id };
     },

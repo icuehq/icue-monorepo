@@ -1,5 +1,6 @@
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/assets/shared/staff_directory.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Custody card showing current assignee and past custody log.
@@ -46,17 +47,20 @@ class AssetCustodyCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Currently Assigned',
+                        'Assigned to',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        asset.assignedTo!.label,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
+                      HolderName(
+                        asset.assignedTo!,
+                        builder: (name) => Text(
+                          name,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -126,7 +130,6 @@ class AssetCustodyCard extends StatelessWidget {
                   'Out: ${humanizeStatus(assignment.conditionOut!)}',
                 if (assignment.conditionIn != null)
                   'In: ${humanizeStatus(assignment.conditionIn!)}',
-                if (assignment.acknowledged) 'Acknowledged',
               ];
 
               return ListTile(
@@ -140,10 +143,13 @@ class AssetCustodyCard extends StatelessWidget {
                       ? theme.colorScheme.primary
                       : theme.colorScheme.onSurfaceVariant,
                 ),
-                title: Text(
-                  assignment.assignee.label,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                title: HolderName(
+                  assignment.assignee,
+                  builder: (name) => Text(
+                    name,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 subtitle: Text(

@@ -52,26 +52,17 @@ class AssetsService {
     );
   }
 
-  /// Unregistered units counted per item and store (for the stock list).
-  /// ponytail: reads at most 500 unregistered units; page or keep a counter if a branch ever has more waiting.
-  Future<List<UnregisteredStock>> unregisteredStock({String? storeId}) async {
+  /// Asset units counted per item and store, for the stock list.
+  /// shortcut: reads at most 2000 units; keep counters if a branch ever has more.
+  Future<List<AssetStockRow>> assetStock({String? storeId}) async {
     final snapshot = await (await _inScope(
-      (await branchCollection('inventoryAssets'))
-          .where('status', isEqualTo: AssetStatus.unregistered),
+      await branchCollection('inventoryAssets'),
       storeId,
-    )).limit(500).get();
-    final counts = <(String, String), int>{};
-    for (final document in snapshot.docs) {
-      final key = (
-        document.data()['itemId'] as String,
-        document.data()['storeId'] as String,
-      );
-      counts[key] = (counts[key] ?? 0) + 1;
-    }
-    return [
-      for (final MapEntry(:key, :value) in counts.entries)
-        UnregisteredStock(itemId: key.$1, storeId: key.$2, count: value),
-    ];
+    )).limit(2000).get();
+    return assetStockRows([
+      for (final document in snapshot.docs)
+        InventoryAsset.fromMap(document.id, document.data()),
+    ]);
   }
 
   Future<InventoryAsset?> asset(String id) async {
@@ -82,13 +73,13 @@ class AssetsService {
     return data == null ? null : InventoryAsset.fromMap(document.id, data);
   }
 
-  /// A scan: the asset whose ID (document ID) or RFID tag equals [code] in this branch, or null.
+  /// A scan or typed value: the asset with that asset ID in this branch, or null.
+  /// Any case is accepted, with or without the hyphen.
   Future<InventoryAsset?> findByCode(String code) async {
-    if (code.isEmpty || code.contains('/')) return null;
-    final byId = await asset(code);
-    if (byId != null) return byId;
+    // Longer input is not an asset ID, so it is not cut down to one.
+    if (code.replaceAll('-', '').length != 8) return null;
     final snapshot = await (await branchCollection('inventoryAssets'))
-        .where('rfidTag', isEqualTo: code)
+        .where('code', isEqualTo: formatAssetCode(code))
         .limit(1)
         .get();
     if (snapshot.docs.isEmpty) return null;

@@ -260,7 +260,7 @@ class _AssetsPageState extends State<AssetsPage>
                 IconButton.filledTonal(
                   onPressed: _openScanDialog,
                   icon: const Icon(Icons.qr_code_scanner_rounded),
-                  tooltip: 'Scan asset ID or RFID tag',
+                  tooltip: 'Scan asset ID',
                 ),
               ],
             ),

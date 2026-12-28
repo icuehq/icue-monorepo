@@ -5,6 +5,7 @@ import 'package:inventory/src/ui/assets/registry/widgets/asset_custody_card.dart
 import 'package:inventory/src/ui/assets/registry/widgets/asset_details_header.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_specs_card.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_stat_tile.dart';
+import 'package:inventory/src/ui/assets/shared/staff_directory.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -25,7 +26,17 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
   @override
   void initState() {
     super.initState();
+    staffNames.addListener(_onNames);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// The header shows the holder by name once the staff list is in.
+  void _onNames() => setState(() {});
+
+  @override
+  void dispose() {
+    staffNames.removeListener(_onNames);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -150,8 +161,10 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
               asset.condition == 'damaged' || asset.condition == 'poor',
             ),
             (
-              'Custodian',
-              asset.assignedTo?.label ?? 'In Store',
+              'Assigned to',
+              asset.assignedTo == null
+                  ? 'In store'
+                  : holderName(asset.assignedTo!, staffNames.value),
               Icons.person_outline_rounded,
               false,
             ),

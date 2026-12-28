@@ -3,7 +3,7 @@ import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_stat_tile.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Specifications and identification card (item, store, serial, RFID, make, model).
+/// Specifications and identification card (item, store, serial, make, model).
 class AssetSpecsCard extends StatelessWidget {
   const AssetSpecsCard({
     required this.asset,
@@ -47,13 +47,6 @@ class AssetSpecsCard extends StatelessWidget {
         value: asset.serialNumber ?? '—',
         copyable: asset.serialNumber != null && asset.serialNumber!.isNotEmpty,
       ),
-      if (asset.rfidTag != null && asset.rfidTag!.isNotEmpty)
-        DetailInfoRow(
-          icon: Icons.nfc_rounded,
-          label: 'RFID Tag',
-          value: asset.rfidTag!,
-          copyable: true,
-        ),
     ],
   );
 }

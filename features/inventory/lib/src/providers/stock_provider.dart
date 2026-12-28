@@ -110,6 +110,12 @@ class StockProvider extends LoadingProvider {
     return requests;
   }
 
+  /// Loads names and units for rows that did not come from a balance.
+  Future<void> loadItemNames(Iterable<String> ids) async {
+    await _names(ids);
+    notifyListeners();
+  }
+
   Future<void> _names(Iterable<String> ids) async {
     final need = ids.where((i) => !items.containsKey(i));
     if (need.isNotEmpty) items.addAll(await _service.itemsByIds(need));

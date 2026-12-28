@@ -94,7 +94,7 @@ Design: `docs/inventory-library-technical-architecture.md`. Build state:
 - Purchases have no approval, vendors, orders or invoices: goods are bought offline and
   received on the request.
 - Asset-tracked items are received as one `unregistered` asset per unit; only registered
-  assets can be assigned, repaired, retired or tagged.
+  assets can be assigned, repaired or retired.
 
 **Errors**
 
