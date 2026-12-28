@@ -36,6 +36,7 @@ class IcueDialogAction {
 /// The dialog sits on the root navigator, so action callbacks must close it
 /// with `Navigator.of(context, rootNavigator: true).pop()`.
 /// A close button sits top right; it pops with null (confirm reads that as no).
+/// A null [title] drops the whole header, so give the footer a way to close.
 /// Open it with [IcueDialog.show], or [IcueDialog.confirm] for a yes/no ask.
 class IcueDialog extends StatelessWidget {
   const IcueDialog({
@@ -50,7 +51,7 @@ class IcueDialog extends StatelessWidget {
     this.contentPadding = _contentPadding,
   });
 
-  final String title;
+  final String? title;
   final String? description;
 
   /// Richer body (a form) rendered below [description].
@@ -67,7 +68,7 @@ class IcueDialog extends StatelessWidget {
 
   static Future<T?> show<T>(
     BuildContext context, {
-    required String title,
+    required String? title,
     required IcueDialogAction primaryAction,
     String? description,
     Widget? content,
@@ -127,33 +128,37 @@ class IcueDialog extends StatelessWidget {
     final theme = Theme.of(context);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      // Keeps content that reaches the edges inside the rounded corners.
+      clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: size.maxWidth),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 8, 12),
-              child: Row(
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, color: theme.colorScheme.primary),
-                    const SizedBox(width: 12),
+            if (title case final title?) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 8, 12),
+                child: Row(
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, color: theme.colorScheme.primary),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Text(title, style: theme.textTheme.titleLarge),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () =>
+                          Navigator.of(context, rootNavigator: true).pop(),
+                    ),
                   ],
-                  Expanded(
-                    child: Text(title, style: theme.textTheme.titleLarge),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () =>
-                        Navigator.of(context, rootNavigator: true).pop(),
-                  ),
-                ],
+                ),
               ),
-            ),
-            const Divider(height: 1),
+              const Divider(height: 1),
+            ],
             if (description != null || content != null)
               Flexible(
                 child: SingleChildScrollView(

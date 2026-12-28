@@ -19,13 +19,20 @@ class PreviewPassButton extends StatelessWidget {
     try {
       final png = await passImage(context, invite, invitee);
       if (!context.mounted) return;
+      // Held here: Close must still work if the list refreshes behind.
+      final navigator = Navigator.of(context, rootNavigator: true);
       await IcueDialog.show<void>(
         context,
-        title: 'Visitor Pass',
+        title: null,
         contentPadding: EdgeInsets.zero,
         content: Image.memory(
           png,
           semanticLabel: 'Visitor pass for ${invitee.name}',
+        ),
+        secondaryAction: IcueDialogAction(
+          label: 'Close',
+          variant: IcueButtonVariant.ghost,
+          onPressed: navigator.pop,
         ),
         primaryAction: IcueDialogAction(
           label: 'Share',
@@ -33,7 +40,7 @@ class PreviewPassButton extends StatelessWidget {
           onPressed: () {
             // The list may have refreshed behind the dialog.
             if (!context.mounted) return;
-            Navigator.of(context, rootNavigator: true).pop();
+            navigator.pop();
             sharePass(context, invite, invitee);
           },
         ),

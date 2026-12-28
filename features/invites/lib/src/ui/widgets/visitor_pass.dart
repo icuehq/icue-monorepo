@@ -65,6 +65,7 @@ Future<Uint8List> visitorPassPng({
     Color ink = IcueBrandColors.text,
     double spacing = 0,
     double maxWidth = contentWidth,
+    TextAlign align = TextAlign.left,
   }) => TextPainter(
     text: TextSpan(
       text: text,
@@ -74,6 +75,7 @@ Future<Uint8List> visitorPassPng({
         color: ink,
       ).copyWith(letterSpacing: spacing),
     ),
+    textAlign: align,
     textDirection: TextDirection.ltr,
   )..layout(maxWidth: maxWidth);
 
@@ -83,10 +85,14 @@ Future<Uint8List> visitorPassPng({
       ..dispose();
   }
 
-  // Header: logo and school name.
-  const tileHeight = 128.0;
-  const logoPadding = 12.0;
-  const logoGap = 32.0;
+  // Draws a centred line and moves down past it.
+  void centred(TextPainter painter, {double gap = 0}) {
+    final height = painter.height;
+    paint(painter, (width - painter.width) / 2, y);
+    y += height + gap;
+  }
+
+  // Header on white: the logo, or without one an icon and the school name.
   ui.Image? crest;
   if (logo != null) {
     try {
@@ -98,65 +104,60 @@ Future<Uint8List> visitorPassPng({
       reportError(error, stack, 'visitorPassPng.logo');
     }
   }
-  // The tile takes the logo's shape, within limits that leave room for the name.
-  const logoHeight = tileHeight - 2 * logoPadding;
-  final ratio = crest == null ? 1.0 : crest.width / crest.height;
-  final tileWidth = (logoHeight * ratio + 2 * logoPadding).clamp(96.0, 320.0);
-  final title = layout(
-    school.isEmpty ? 'Our School' : school,
-    46,
-    weight: FontWeight.w700,
-    ink: Colors.white,
-    maxWidth: contentWidth - tileWidth - logoGap,
-  );
-  final header = math.max(title.height, tileHeight) + 112;
-  canvas.drawRect(Rect.fromLTWH(0, y, width, header), Paint()..color = color);
-  final middle = y + header / 2;
-  final tile = Rect.fromLTWH(
-    side,
-    middle - tileHeight / 2,
-    tileWidth,
-    tileHeight,
-  );
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(tile, const Radius.circular(32)),
-    Paint()..color = Colors.white,
-  );
+  y += 48;
   if (crest != null) {
-    // `contain` keeps the logo's ratio.
+    const logoHeight = 170.0;
     paintImage(
       canvas: canvas,
-      rect: tile.deflate(logoPadding),
+      rect: Rect.fromLTWH(side, y, contentWidth, logoHeight),
       image: crest,
       fit: BoxFit.contain,
     );
     crest.dispose();
+    y += logoHeight + 40;
   } else {
     final icon = TextPainter(
       text: TextSpan(
         text: String.fromCharCode(Icons.school_rounded.codePoint),
         style: TextStyle(
           fontFamily: Icons.school_rounded.fontFamily,
-          fontSize: 84,
+          fontSize: 140,
           color: color,
         ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    paint(icon, tile.center.dx - icon.width / 2, middle - icon.height / 2);
+    centred(icon, gap: 12);
+    centred(
+      layout(
+        school.isEmpty ? 'Our School' : school,
+        36,
+        weight: FontWeight.w700,
+        ink: color,
+        align: TextAlign.center,
+      ),
+      gap: 36,
+    );
   }
-  paint(title, tile.right + logoGap, middle - title.height / 2);
-  y += header;
 
-  // Gold strip: what this is.
-  final pass = layout('VISITOR PASS', 56, weight: FontWeight.w700, spacing: 4);
-  final strip = pass.height + 48;
+  // School colour band with a gold edge: what this is.
+  final pass = layout(
+    'VISITOR PASS',
+    40,
+    weight: FontWeight.w700,
+    ink: Colors.white,
+    spacing: 8,
+  );
+  final band = pass.height + 32;
+  canvas.drawRect(Rect.fromLTWH(0, y, width, band), Paint()..color = color);
+  paint(pass, (width - pass.width) / 2, y + 16);
+  y += band;
+  const edge = 8.0;
   canvas.drawRect(
-    Rect.fromLTWH(0, y, width, strip),
+    Rect.fromLTWH(0, y, width, edge),
     Paint()..color = IcueBrandColors.prodSecondary,
   );
-  paint(pass, (width - pass.width) / 2, y + 24);
-  y += strip + 56;
+  y += edge + 56;
 
   final name = layout(invitee.name, 68, weight: FontWeight.w700);
   final nameHeight = name.height;
@@ -202,13 +203,6 @@ Future<Uint8List> visitorPassPng({
     canvas.drawLine(Offset(x, y), Offset(x + 12, y), dash);
   }
   y += 12;
-
-  // Draws a centred line and moves down past it.
-  void centred(TextPainter painter, {double gap = 0}) {
-    final height = painter.height;
-    paint(painter, (width - painter.width) / 2, y);
-    y += height + gap;
-  }
 
   final codec = await ui.instantiateImageCodec(
     await IcueQrCode.toPng(invitee.passcode),
