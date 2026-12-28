@@ -175,6 +175,9 @@ class _ArrivalCard extends StatelessWidget {
     if (draft.good + draft.broken > draft.line.pending) {
       return 'Only ${draft.line.pending.toQuantityText()} pending';
     }
+    if (draft.isAsset && draft.good > maxAssetsPerReceipt) {
+      return 'At most $maxAssetsPerReceipt at a time';
+    }
     return null;
   }
 

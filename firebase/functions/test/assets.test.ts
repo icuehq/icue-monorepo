@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { assets as a, maintenance as m } from '../src/inventory/assets';
-import { masters } from '../src/inventory/masters';
 import { runCallable, type CallableDef } from '../src/shared/callable';
 import { dayTimestamp } from '../src/shared/dates';
-import { seedBalance, seedStore } from './fixtures';
+import { seedBalance, seedCategory, seedItem, seedStore } from './fixtures';
 import { clearFirestore, db } from './setup';
 
 const BRANCH = 'orgs/8/zones/147/branches/427';
@@ -34,16 +33,9 @@ describe('assets and maintenance', () => {
     await db().doc(`${BRANCH}/userAccess/1`).set(access);
     await db().doc(`${BRANCH}/userAccess/asset`).set(access);
     store = (await seedStore({ name: 'Main' })).id;
-    await db().collection(`${BRANCH}/inventoryUnits`).add({ storeId: store, name: 'pcs' });
-    await run(masters.seedDefaults, {}, '1');
-    const category = (await run(masters.categoryUpsert, { storeId: store, name: 'General' }, '1'))
-      .id;
-    const item = (itemCode: string, tracking: string) =>
-      run(
-        masters.itemUpsert,
-        { storeId: store, name: itemCode, categoryId: category, stockUnit: 'pcs', tracking },
-        '1',
-      ).then((extra) => extra.id as string);
+    const categoryId = (await seedCategory({ storeId: store, name: 'General' })).id;
+    const item = (name: string, tracking: string) =>
+      seedItem({ storeId: store, categoryId, name, tracking }).then((extra) => extra.id);
     [laptop, ink] = [await item('LAP', 'asset'), await item('INK', 'quantity')];
     asset = (await run(a.receive, { itemId: laptop, storeId: store, quantity: 1 })).id;
     await run(a.register, { id: asset, serialNumber: 'SN1', condition: 'new' });
@@ -78,6 +70,26 @@ describe('assets and maintenance', () => {
     expect(
       await code(run(a.receive, { itemId: laptop, storeId: store, quantity: 0, damaged: 1 })),
     ).not.toBe('ok');
+  });
+
+  it('a store manager works only in their own stores', async () => {
+    const manage = (uid: string) =>
+      db().doc(`${BRANCH}/inventoryStores/${store}`).update({ managerId: uid });
+    const condition = () =>
+      code(
+        runCallable(
+          a.setCondition,
+          {
+            uid: 'asset',
+            token: { orgId: 8, zoneId: 147, branchId: 427, personType: 'staff', roleIds: [44] },
+          },
+          { requestId: `req-scope-${++requestSequence}`, id: asset, condition: 'good' },
+        ),
+      );
+    await manage('other');
+    expect(await condition()).toBe('permission-denied');
+    await manage('asset');
+    expect(await condition()).toBe('ok');
   });
 
   it('receiving creates unregistered units; registering fills them in once', async () => {

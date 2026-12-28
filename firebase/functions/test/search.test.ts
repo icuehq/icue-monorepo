@@ -1,6 +1,6 @@
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyItemChange, projectBalance } from '../src/inventory/search';
+import { mirrorItem, projectBalance } from '../src/inventory/search';
 import {
   mirrorAccessionNumber,
   prefixText,
@@ -24,13 +24,16 @@ const item = (name: string, categoryId = 'c1') => ({
   tracking: 'quantity',
   extra: 'x',
 });
+const write = (after: ReturnType<typeof item> | undefined, changedAt?: Timestamp) =>
+  mirrorItem({ branchPath: BRANCH, docId: 'i1', before: undefined, after, changedAt });
+
 describe('item search mirror', () => {
   beforeEach(async () => {
     await clearFirestore();
   });
 
   it('mirrors only the projection, updates it, and deletes it', async () => {
-    await applyItemChange(BRANCH, 'i1', item('Blue Pen'), timestampAt(1));
+    await write(item('Blue Pen'), timestampAt(1));
     expect((await mirror().doc('i1').get()).data()).toEqual({
       name: 'Blue Pen',
       storeId: 's1',
@@ -42,15 +45,15 @@ describe('item search mirror', () => {
       prefixText: 'blu',
       srcUpdatedAt: timestampAt(1),
     });
-    await applyItemChange(BRANCH, 'i1', item('Blue Pen XL'), timestampAt(2));
+    await write(item('Blue Pen XL'), timestampAt(2));
     expect((await mirror().doc('i1').get()).data()?.name).toBe('Blue Pen XL');
-    await applyItemChange(BRANCH, 'i1', undefined);
+    await write(undefined);
     expect((await mirror().doc('i1').get()).exists).toBe(false);
   });
 
   it('ignores an older delivery', async () => {
-    await applyItemChange(BRANCH, 'i1', item('New name', 'A'), timestampAt(5));
-    await applyItemChange(BRANCH, 'i1', item('Old name', 'A'), timestampAt(3));
+    await write(item('New name', 'A'), timestampAt(5));
+    await write(item('Old name', 'A'), timestampAt(3));
     expect((await mirror().doc('i1').get()).data()?.name).toBe('New name');
   });
 });

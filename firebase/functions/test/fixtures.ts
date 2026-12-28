@@ -16,6 +16,26 @@ export async function seedStore(fields: { name: string }): Promise<{ id: string 
   return { id: ref.id };
 }
 
+export async function seedCategory(fields: {
+  storeId: string;
+  name: string;
+}): Promise<{ id: string }> {
+  const ref = db().collection(`${SCHOOL}/inventoryCategories`).doc();
+  await ref.set({ description: null, parentId: null, ...fields, ...audit });
+  return { id: ref.id };
+}
+
+export async function seedItem(fields: {
+  storeId: string;
+  categoryId: string;
+  name: string;
+  tracking: string;
+}): Promise<{ id: string }> {
+  const ref = db().collection(`${SCHOOL}/inventoryItems`).doc();
+  await ref.set({ stockUnit: 'pcs', reorderLevel: null, defaultPrice: null, ...fields, ...audit });
+  return { id: ref.id };
+}
+
 export async function seedLibrary(fields: { name: string }): Promise<{ id: string }> {
   const ref = db().collection(`${SCHOOL}/libraries`).doc();
   await ref.set({

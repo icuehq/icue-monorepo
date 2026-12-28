@@ -2,6 +2,7 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { CallableContext } from '../shared/callable';
 import { todayIST, addDays, weekOf, dayTimestamp, timestampDay } from '../shared/dates';
+import { logged } from '../shared/errors';
 import { schoolCollection } from '../shared/firestore';
 import { enqueue, post } from '../shared/outbox';
 import { forEachBranch } from '../shared/scheduled';
@@ -66,12 +67,15 @@ export async function runDailyInventory(branchPath: string, today = todayIST()):
   const db = getFirestore();
   const collection = (name: string) => schoolCollection(branchPath, name);
 
-  for (const snapshot of (
-    await collection('inventoryBalances')
-      .where('earliestExpiryDate', '<', dayTimestamp(today))
-      .get()
-  ).docs)
-    await expire(db, branchPath, snapshot.id, today);
+  const expired = await collection('inventoryBalances')
+    .where('earliestExpiryDate', '<', dayTimestamp(today))
+    .get();
+  // One bad balance must not stop the others or the notices below; the run still fails at the end.
+  let failures = 0;
+  for (const { id: balanceId } of expired.docs)
+    await logged('dailyInventory.expire', { branch: branchPath, balanceId }, () =>
+      expire(db, branchPath, balanceId, today),
+    ).catch(() => failures++); // errors:ok reported by logged()
 
   const week = weekOf(today);
   const near = await collection('inventoryBalances')
@@ -136,6 +140,8 @@ export async function runDailyInventory(branchPath: string, today = todayIST()):
       },
     );
   }
+
+  if (failures) throw new Error(`${failures} stock record(s) could not be expired`);
 }
 
 /** 06:00 IST, every school. Idempotent: expiry is re-checked per balance and notification keys are deterministic. */

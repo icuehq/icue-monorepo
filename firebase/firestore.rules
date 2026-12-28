@@ -70,8 +70,11 @@ service cloud.firestore {
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/inventoryStores/{id} {
       allow write: if staff(orgId, zoneId, branchId) && !storeOnly();
     }
+    // An item's type is fixed once created: the stock or assets recorded under it depend on it.
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/inventoryItems/{id} {
-      allow write: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
+      allow create, delete: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore());
+      allow update: if staff(orgId, zoneId, branchId) && inStore(orgId, zoneId, branchId, masterStore())
+        && request.resource.data.get('tracking', '') == resource.data.get('tracking', '');
     }
     // Libraries are set up by admins; a librarian reads only their own (the query must filter on librarianId).
     match /orgs/{orgId}/zones/{zoneId}/branches/{branchId}/libraries/{id} {

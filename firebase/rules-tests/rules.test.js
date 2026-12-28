@@ -433,6 +433,13 @@ describe('library client writes (no callable)', () => {
     await assertFails(setDoc(doc(db('4'), `${base}/libraryCopies/n2`), { catalogueId: 't1', libraryId: 'main', barcode: 'n2', bookId: 'b1', status: 'available', activeLoanId: null, createdBy: '4' }));
  });
 
+  it('items: the type is fixed once created', async () => {
+    const item = doc(db('1'), 'orgs/8/zones/147/branches/427/inventoryItems/typed');
+    await assertSucceeds(setDoc(item, { storeId: 's31', name: 'Pen', tracking: 'batch' }));
+    await assertSucceeds(updateDoc(item, { name: 'Blue pen' }));
+    await assertFails(updateDoc(item, { tracking: 'asset' }));
+  });
+
   it('bulk imports: own running import tags titles, copies and records; the tags never change afterwards', async () => {
     const base = 'orgs/8/zones/147/branches/427';
     const record = { fileName: 'books.xlsx', libraryId: 'main', status: 'running', createdBy: '4', createdAt: serverTimestamp() };

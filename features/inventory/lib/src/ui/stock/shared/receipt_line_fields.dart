@@ -145,5 +145,7 @@ class ReceiptLineFields extends StatelessWidget {
 /// A whole number of 1 or more (assets are counted one by one).
 String? validateWholeQuantity(String? text) {
   final value = int.tryParse((text ?? '').trim());
-  return value == null || value < 1 ? 'Enter a whole number' : null;
+  if (value == null || value < 1) return 'Enter a whole number';
+  if (value > maxAssetsPerReceipt) return 'At most $maxAssetsPerReceipt at a time';
+  return null;
 }

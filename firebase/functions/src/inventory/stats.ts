@@ -1,15 +1,13 @@
 import { type DocumentData, getFirestore } from 'firebase-admin/firestore';
-import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import type { Change } from '../shared/audit';
-import { BRANCH_TRIGGER, branchPathOf } from '../shared/branch';
 import { openPurchaseRequestStatuses } from '../shared/contracts';
 import { timestampDay } from '../shared/dates';
 import { bump, type Counts, increments } from '../shared/statsCounts';
 
 /**
  * Inventory analytics summary `inventoryStats/overall`: current-state figures for the branch, and the balance
- * figures per store under `stores`. Kept only by the triggers below (the audit triggers of the request / order
- * collections run [recordStats] too); only `scripts/recompute-stats.ts`, run by hand, recounts it. Expiry needs no job: stock lines are counted by
+ * figures per store under `stores`. Kept only by `triggers.ts` and the audit triggers of the request
+ * collections, which run [recordStats]; only `scripts/recompute-stats.ts`, run by hand, recounts it. Expiry needs no job: stock lines are counted by
  * the day of their earliest expiry (`expiryOn`) and the reader adds up the days before today and the next 30.
  *
  * ponytail: triggers are at-least-once and not retried, so a redelivered event counts twice and a failed one is lost,
@@ -87,18 +85,3 @@ export async function recordStats(collection: string, change: Change): Promise<v
     .doc(`${change.branchPath}/inventoryStats/overall`)
     .set(update, { merge: true });
 }
-
-/** Stats-only trigger for collections that are not audited (items, balances, assets). */
-export const statsTrigger = (collection: string) =>
-  onDocumentWritten(`${BRANCH_TRIGGER}/${collection}/{docId}`, async (event) =>
-    recordStats(collection, {
-      branchPath: branchPathOf(event.params),
-      docId: event.params.docId,
-      before: event.data?.before.data(),
-      after: event.data?.after.data(),
-    }),
-  );
-
-export const statsInventoryItems = statsTrigger('inventoryItems');
-export const statsInventoryBalances = statsTrigger('inventoryBalances');
-export const statsInventoryAssets = statsTrigger('inventoryAssets');

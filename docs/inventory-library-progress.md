@@ -132,7 +132,7 @@ Functions (`firebase/functions/src/inventory/masters.ts`):
 - [x] `inventory-category-upsert`, `inventory-category-setStatus`, `inventory-unit-upsert`, `inventory-item-upsert`, `inventory-item-setStatus`, `inventory-variant-upsert`, `inventory-store-upsert`, `inventory-store-setStatus`
 - [x] `inventory-seedDefaults` (FRS default categories and units, idempotent)
 - [x] Unique codes via `uniqueKeys`; inactive category/subcategory rejected for new use; stock unit/tracking locked once `inventoryMovements` exist
-- [x] Item search: `syncItemSearch` trigger mirrors items into the `search` database, queried by web clients through Pipelines (`searchMirror` in `icue_firebase`); the search callable is gone
+- [x] Item search: `syncInventoryItems` trigger mirrors items into the `search` database, queried by web clients through Pipelines (`searchMirror` in `icue_firebase`); the search callable is gone
 - [x] Tests: `test/masters.test.ts`, `test/search.test.ts` (emulator; text search itself is emulated by a whole-word scan)
 
 Rules and indexes:

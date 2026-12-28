@@ -224,7 +224,10 @@ class _ItemFormPageState extends State<ItemFormPage> {
             for (final tracking in Tracking.values)
               DropdownMenuItem(value: tracking, child: Text(tracking.label)),
           ],
-          onChanged: (tracking) => _tracking = tracking ?? _tracking,
+          // Fixed once created (`firestore.rules`): stock already recorded depends on it.
+          onChanged: editing
+              ? null
+              : (tracking) => _tracking = tracking ?? _tracking,
           label: 'Item type *',
           icon: Icons.track_changes_outlined,
         ),
