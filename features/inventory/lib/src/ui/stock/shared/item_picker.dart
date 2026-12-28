@@ -13,18 +13,15 @@ Future<PickedItem?> pickItem(
   bool assetsOnly = false,
   String? storeId,
 }) async {
-  final inventoryProvider = context.read<InventoryProvider>();
-  await inventoryProvider.loadItems(
-    search: '',
-    clearCategory: true,
-    storeId: storeId,
-  );
+  final list = context.read<InventoryProvider>().pickerList();
+  await list.loadItems(storeId: storeId);
   if (!context.mounted) return null;
   final item = await IcueDialog.show<InventoryItem>(
     context,
     title: 'Select an item',
     size: IcueDialogSize.large,
     content: _ItemList(
+      list: list,
       assets: assets,
       assetsOnly: assetsOnly,
       storeId: storeId,
@@ -91,11 +88,13 @@ class _VariantList extends StatelessWidget {
 
 class _ItemList extends StatefulWidget {
   const _ItemList({
+    required this.list,
     required this.assets,
     required this.assetsOnly,
     required this.storeId,
   });
 
+  final InventoryProvider list;
   final bool assets;
   final bool assetsOnly;
   final String? storeId;
@@ -113,14 +112,19 @@ class _ItemListState extends State<_ItemList> {
     super.dispose();
   }
 
-  void _run(InventoryProvider provider) =>
-      provider.loadItems(search: _search.text.trim());
+  void _run() => widget.list.loadItems(search: _search.text.trim());
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.list,
+    builder: (context, _) => _buildList(context),
+  );
+
+  Widget _buildList(BuildContext context) {
     final theme = Theme.of(context);
-    final inventoryProvider = context.watch<InventoryProvider>();
-    final items = inventoryProvider.items
+    final inventoryProvider = context.read<InventoryProvider>();
+    final list = widget.list;
+    final items = list.items
         .where(
           (item) =>
               item.active &&
@@ -130,7 +134,7 @@ class _ItemListState extends State<_ItemList> {
                   : widget.assets || item.tracking != Tracking.asset),
         )
         .toList();
-    final loading = inventoryProvider.itemsLoading;
+    final loading = list.itemsLoading;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -140,7 +144,7 @@ class _ItemListState extends State<_ItemList> {
             controller: _search,
             autofocus: true,
             textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _run(inventoryProvider),
+            onSubmitted: (_) => _run(),
             decoration: InputDecoration(
               hintText: 'Search by item name',
               helperText: loading
@@ -154,7 +158,7 @@ class _ItemListState extends State<_ItemList> {
                       tooltip: 'Clear',
                       onPressed: () {
                         _search.clear();
-                        _run(inventoryProvider);
+                        _run();
                       },
                     ),
             ),
@@ -194,13 +198,13 @@ class _ItemListState extends State<_ItemList> {
           ListView.separated(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: items.length + (inventoryProvider.hasMoreItems ? 1 : 0),
+            itemCount: items.length + (list.hasMoreItems ? 1 : 0),
             separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               if (index == items.length) {
                 return IcueButton(
                   label: 'Load more',
-                  onPressed: () => inventoryProvider.loadItems(more: true),
+                  onPressed: () => list.loadItems(more: true),
                   variant: IcueButtonVariant.ghost,
                 );
               }

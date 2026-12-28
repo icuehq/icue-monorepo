@@ -53,6 +53,9 @@ class ListState<T> {
   String search = '';
   int _seen = 0;
 
+  /// Bumped by every load and [reset]; building the query can be slow, and only the newest one counts.
+  int _loads = 0;
+
   bool get filtered => status != null || search.isNotEmpty;
 
   /// The loaded rows, narrowed by [localSearch] when it is set.
@@ -76,15 +79,27 @@ class ListState<T> {
     onChange();
     if (pager.loading || pager.items.length == _seen) return;
     _seen = pager.items.length;
-    afterPage?.call(pager.items).then((_) => onChange());
+    afterPage
+        ?.call(pager.items)
+        .then(
+          (_) => onChange(),
+          onError: (Object error, StackTrace stack) =>
+              logError(error, stack, 'Loading the names of a list'),
+        );
   }
 
   Future<void> load() async {
     _seen = 0;
-    await pager.loadQuery(
-      await query(status, localSearch == null ? search : ''),
-      fromDocument,
-    );
+    final load = ++_loads;
+    final ListQuery current;
+    try {
+      current = await query(status, localSearch == null ? search : '');
+    } catch (error, stack) {
+      logError(error, stack, 'Preparing a list');
+      if (load == _loads) pager.fail(error, retry: this.load);
+      return;
+    }
+    if (load == _loads) await pager.loadQuery(current, fromDocument);
   }
 
   Future<void> setStatus(String? value) {
@@ -100,6 +115,7 @@ class ListState<T> {
 
   /// Forgets the filters and rows (sign-out or branch change) without loading again.
   void reset() {
+    _loads++;
     status = null;
     search = '';
     _seen = 0;

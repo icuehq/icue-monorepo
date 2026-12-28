@@ -15,7 +15,14 @@ import {
   text,
   usable,
 } from '../shared/masters';
-import { assertOwnStore, lineKey, stockPerson, positiveQuantity, Stock } from './stock';
+import {
+  assertOwnStore,
+  lineKey,
+  positiveQuantity,
+  roundQuantity,
+  Stock,
+  stockPerson,
+} from './stock';
 
 /** Individual assets: registration, custody, condition, retirement (FRS 10.19) and maintenance (FRS 10.20). */
 
@@ -123,7 +130,7 @@ async function closeAssignment(
 
 /** Status from what arrived (good + damaged) against each line. Mirrors `purchaseRequestStatus` in the inventory feature. */
 export function purchaseRequestStatus(lines: DocumentData[]): PurchaseRequestStatus {
-  const arrived = lines.map((line) => (line.received ?? 0) + (line.damaged ?? 0));
+  const arrived = lines.map((line) => roundQuantity((line.received ?? 0) + (line.damaged ?? 0)));
   if (lines.every((line, index) => arrived[index] >= line.quantity))
     return PurchaseRequestStatus.received;
   return arrived.some((amount) => amount > 0)
@@ -148,7 +155,7 @@ async function recordOnPurchaseRequest(
   const lines = (request.lineItems as DocumentData[]).map((line) => ({ ...line }));
   const line = lines.find((candidate) => candidate.itemId === i.itemId);
   if (!line) throw failed(`${itemName} is not part of this purchase request.`);
-  const pending = line.quantity - (line.received ?? 0) - (line.damaged ?? 0);
+  const pending = roundQuantity(line.quantity - (line.received ?? 0) - (line.damaged ?? 0));
   if (i.quantity + i.damaged > pending)
     throw failed(`Only ${pending} of ${itemName} are still to be received.`);
   line.received = (line.received ?? 0) + i.quantity;
@@ -167,6 +174,39 @@ async function recordOnPurchaseRequest(
     action: 'inventoryPurchaseRequest.receive',
     documentPath: ref.path,
     after: { itemId: i.itemId, received: i.quantity, damaged: i.damaged },
+  });
+}
+
+/** Counts one assigned unit as issued on the approved issue request it answers, in the same transaction. */
+async function issueOnRequest(
+  context: CallableContext,
+  requestId: string,
+  asset: DocumentData,
+  assignee: { type: string; personErpId: number },
+) {
+  const ref = context.doc(`inventoryIssueRequests/${requestId}`);
+  const request = (await context.transaction.get(ref)).data();
+  if (!request) throw missing('This request');
+  if (!['approved', 'partially_issued'].includes(request.status))
+    throw failed(`This request is already ${words(request.status)}.`);
+  if (request.storeId !== asset.storeId) throw failed('This asset is in another store.');
+  if (assignee.type !== 'staff' || String(assignee.personErpId) !== request.createdBy)
+    throw failed('Assign the asset to the person who made the request.');
+  const lines = (request.lineItems as DocumentData[]).map((line) => ({ ...line }));
+  const line = lines.find((candidate) => candidate.itemId === asset.itemId);
+  if (!line) throw failed('This item is not part of the request.');
+  if (line.quantityIssued + 1 > (line.quantityApproved ?? 0))
+    throw failed('All approved units of this item are already issued.');
+  line.quantityIssued += 1;
+  const status = lines.every((row) => row.quantityIssued >= (row.quantityApproved ?? 0))
+    ? 'issued'
+    : 'partially_issued';
+  context.update(ref, { lineItems: lines, status, updatedAt: serverTimestamp() });
+  context.audit({
+    action: 'inventoryIssueRequest.issue',
+    documentPath: ref.path,
+    before: { status: request.status },
+    after: { status, itemId: asset.itemId },
   });
 }
 
@@ -298,12 +338,18 @@ export const assets = {
     },
   }),
 
+  /** Hands an available asset to a person or department; `issueRequestId` counts it as issued on that request. */
   assign: defineCallable({
     name: 'inventory.asset.assign',
-    input: assignee.extend({ id, condition: condition.optional() }),
+    input: assignee.extend({
+      id,
+      condition: condition.optional(),
+      issueRequestId: id.nullish(),
+    }),
     handler: async (context, i) => {
       const { ref, asset } = await loadAsset(context, i.id);
       if (asset.status !== 'available' || asset.activeAssignmentId) throw wrongStatus(asset);
+      if (i.issueRequestId) await issueOnRequest(context, i.issueRequestId, asset, i.assignee);
       const condition = i.condition ?? asset.condition;
       const aRef = openAssignment(context, asset, ref.id, i, condition);
       context.update(ref, {

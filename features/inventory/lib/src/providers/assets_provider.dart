@@ -107,6 +107,15 @@ class AssetsProvider extends LoadingProvider {
     history = masterLists[1] as List<AssetEvent>;
   });
 
+  /// Units of an item that can be assigned from a store; null with [errorMessage] set when they cannot be read.
+  Future<List<InventoryAsset>?> availableAssets({
+    required String storeId,
+    required String itemId,
+  }) => run(
+    () => _service.availableAssets(storeId: storeId, itemId: itemId),
+    quiet: true,
+  );
+
   Future<InventoryAsset?> asset(String id) async {
     try {
       return await _service.asset(id);

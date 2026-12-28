@@ -28,7 +28,7 @@ class _ItemsTableState extends State<ItemsTable> {
   void _addItem() => context.push(InventoryRoutes.inventoryItemForm);
 
   void _editItem(InventoryItem item) =>
-      context.push(InventoryRoutes.inventoryItemForm, extra: item);
+      context.push('${InventoryRoutes.inventoryItemForm}?id=${item.id}');
 
   void _openItem(InventoryItem item) =>
       context.push('${InventoryRoutes.inventoryItemDetails}?id=${item.id}');

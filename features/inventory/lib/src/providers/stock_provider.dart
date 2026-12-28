@@ -148,6 +148,7 @@ class StockProvider extends LoadingProvider {
       this.lowOnly = lowOnly ?? this.lowOnly;
       _cursor = null;
       _searchOffset = 0;
+      hasMoreBalances = false; // no "Load more" until the new first page is in
     }
     final query = balanceSearch;
     await run(() async {
@@ -158,6 +159,7 @@ class StockProvider extends LoadingProvider {
           lowOnly: this.lowOnly,
           after: _cursor,
         );
+        if (load != _balancesLoad) return;
         _cursor = page.cursor;
         hasMoreBalances = page.hasMore;
         rows = page.items;
@@ -168,11 +170,11 @@ class StockProvider extends LoadingProvider {
           lowOnly: this.lowOnly,
           offset: _searchOffset,
         );
+        if (load != _balancesLoad) return;
         _searchOffset += page.balances.length;
         hasMoreBalances = page.hasMore;
         rows = page.balances;
       }
-      if (load != _balancesLoad) return;
       if (!more) balances.clear();
       balances.addAll(rows);
       await _names(rows.map((balance) => balance.itemId));
@@ -197,6 +199,26 @@ class StockProvider extends LoadingProvider {
       return request;
     }, quiet: true);
     return loaded;
+  }
+
+  // One record by ID with its item names, for a page opened with the ID in its URL. A failure is thrown.
+
+  Future<InventoryBalance?> balance(String id) async {
+    final balance = await _service.balanceById(id);
+    if (balance != null) await _names([balance.itemId]);
+    return balance;
+  }
+
+  Future<InventoryIssue?> issue(String id) async {
+    final issue = await _service.issueById(id);
+    if (issue != null) await _names(issue.lineItems.map((line) => line.itemId));
+    return issue;
+  }
+
+  Future<InventoryUnavailable?> unavailable(String id) async {
+    final record = await _service.unavailableById(id);
+    if (record != null) await _names([record.itemId]);
+    return record;
   }
 
   Future<void> loadAllStores() async {

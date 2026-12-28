@@ -90,6 +90,15 @@ class FirestorePager<T> extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows [caught] for a source that could not be prepared; [retry] prepares it again.
+  void fail(Object caught, {required Future<void> Function() retry}) {
+    _generation++;
+    loading = false;
+    error = caught;
+    _failed = retry;
+    notifyListeners();
+  }
+
   /// Repeats the page load that failed (see [error]).
   Future<void> retry() => _failed?.call() ?? reload();
 

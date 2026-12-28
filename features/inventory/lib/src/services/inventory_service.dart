@@ -1,6 +1,7 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:injectable/injectable.dart';
 import 'package:inventory/src/models/inventory_masters.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 import 'package:inventory/src/services/master_defaults.dart';
 
 /// Inventory masters: reads and master writes go to Firestore.
@@ -160,15 +161,13 @@ class InventoryService {
       sortField: 'createdAt',
       descending: true,
       categoryIds: categoryId == null ? null : [categoryId],
-      equals: storeId != null ? {'storeId': storeId} : const {},
+      storeIds: assigned,
       offset: offset,
       limit: limit,
     );
     return (
       items: [
-        for (final row in page.rows)
-          if (assigned == null || assigned.contains(row.data['storeId']))
-            InventoryItem.fromMap(row.id, row.data),
+        for (final row in page.rows) InventoryItem.fromMap(row.id, row.data),
       ],
       hasMore: page.hasMore,
     );
@@ -191,8 +190,9 @@ class InventoryService {
           .get();
       for (final balance in balances.docs) {
         final data = balance.data();
-        totals[data['itemId'] as String] =
-            totals[data['itemId']]! + readDouble(data['quantityAvailable']);
+        totals[data['itemId'] as String] = roundQuantity(
+          totals[data['itemId']]! + readDouble(data['quantityAvailable']),
+        );
       }
     }
     for (var start = 0; start < tracked.length; start += 30) {
@@ -271,8 +271,29 @@ class InventoryService {
     }
   }
 
-  Future<void> saveCategory(Map<String, Object?> data) =>
-      saveMasterDocument('inventoryCategories', data);
+  /// A top-level category in use cannot become a subcategory: its items and requests keep pointing to it,
+  /// and without its own request/approve settings anyone could request and approve them.
+  Future<void> saveCategory(Map<String, Object?> data) async {
+    final id = data['id'] as String?;
+    if (id != null && data['parentId'] != null) {
+      final current = await (await branchCollection('inventoryCategories'))
+          .doc(id)
+          .get();
+      if (current.data()?['parentId'] == null && await _inUseAsTopLevel(id)) {
+        writeFail(
+          'This category is used by items or requests, so it cannot be moved under another category.',
+        );
+      }
+    }
+    await saveMasterDocument('inventoryCategories', data);
+  }
+
+  Future<bool> _inUseAsTopLevel(String categoryId) async {
+    final items = await branchCollection('inventoryItems');
+    final requests = await branchCollection('inventoryIssueRequests');
+    return await _any(items.where('categoryId', isEqualTo: categoryId)) ||
+        await _any(requests.where('categoryId', isEqualTo: categoryId));
+  }
 
   Future<void> setCategoryActive(String id, {required bool active}) =>
       setMasterActive('inventoryCategories', id, active: active);
@@ -306,10 +327,8 @@ class InventoryService {
       );
     }
     final items = await branchCollection('inventoryItems');
-    final requests = await branchCollection('inventoryIssueRequests');
-    if (await _any(items.where('categoryId', isEqualTo: category.id)) ||
-        await _any(items.where('subcategoryId', isEqualTo: category.id)) ||
-        await _any(requests.where('categoryId', isEqualTo: category.id))) {
+    if (await _inUseAsTopLevel(category.id) ||
+        await _any(items.where('subcategoryId', isEqualTo: category.id))) {
       writeFail(
         '"${category.name}" is used by items or requests, so it cannot be deleted. Deactivate it instead.',
       );

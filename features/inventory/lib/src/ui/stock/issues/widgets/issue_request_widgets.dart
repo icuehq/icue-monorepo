@@ -234,9 +234,6 @@ class IssueDetails extends StatelessWidget {
   }
 }
 
-/// Approved but not yet issued.
-double remainingToIssue(RequestLine line) => (line.approved ?? 0) - line.issued;
-
 /// Each item with requested / approved / issued, and the one field the current
 /// step needs: the quantity to approve, or the quantity to issue now.
 class IssueItems extends StatelessWidget {
@@ -246,6 +243,8 @@ class IssueItems extends StatelessWidget {
     required this.unitOf,
     this.approvedControllers,
     this.issueControllers,
+    this.isAsset,
+    this.onAssign,
     super.key,
   });
 
@@ -258,6 +257,10 @@ class IssueItems extends StatelessWidget {
 
   /// One controller per line while stock can be issued, else null.
   final List<TextEditingController>? issueControllers;
+
+  /// Asset lines are given out one unit at a time with [onAssign] instead of a quantity.
+  final bool Function(String itemId)? isAsset;
+  final void Function(RequestLine line)? onAssign;
 
   @override
   Widget build(BuildContext context) {
@@ -329,13 +332,25 @@ class IssueItems extends StatelessWidget {
                 unitOf(line.itemId),
               ),
             if (issueControllers case final controllers?
-                when remainingToIssue(line) > 0)
-              field(
-                controllers[index],
-                'Quantity to issue now',
-                unitOf(line.itemId),
-                '${remainingToIssue(line).toQuantityText()} left to issue',
-              ),
+                when line.remaining > 0)
+              if (isAsset?.call(line.itemId) ?? false)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: IcueButton(
+                    label:
+                        'Assign a unit (${line.remaining.toQuantityText()} left)',
+                    leadingIcon: Icons.person_add_alt_1_outlined,
+                    variant: IcueButtonVariant.outline,
+                    onPressed: onAssign == null ? null : () => onAssign!(line),
+                  ),
+                )
+              else
+                field(
+                  controllers[index],
+                  'Quantity to issue now',
+                  unitOf(line.itemId),
+                  '${line.remaining.toQuantityText()} left to issue',
+                ),
           ],
         ],
       ),

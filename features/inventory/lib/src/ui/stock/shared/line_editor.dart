@@ -1,3 +1,4 @@
+import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/stock/shared/item_picker.dart';
@@ -15,6 +16,9 @@ class LineDraft {
   final batchNumber = TextEditingController();
   final expiry = TextEditingController();
   final cost = TextEditingController();
+
+  /// Kept across retries, so a receipt that did reach the server is not repeated.
+  final requestId = newRequestId();
 
   /// Starts a receipt line at the item's default price.
   void prefillCost() {

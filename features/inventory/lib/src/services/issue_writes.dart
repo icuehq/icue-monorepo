@@ -1,5 +1,6 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 import 'package:inventory/src/services/stock_support.dart';
 
 /// Issue requests (submit, decide, cancel, close), issuing stock and acknowledging an issue.
@@ -336,7 +337,7 @@ class IssueWrites with StockSupport {
             'This item is not part of the request. Refresh the page and try again.',
           ),
         );
-        if ((requestLine['quantityIssued'] as num) + quantity >
+        if (roundQuantity((requestLine['quantityIssued'] as num) + quantity) >
             (requestLine['quantityApproved'] as num)) {
           failWith('You cannot issue more than the approved quantity.');
         }
@@ -405,8 +406,9 @@ class IssueWrites with StockSupport {
             'quantityReturned': 0,
           });
         }
-        plan.requestLine['quantityIssued'] =
-            (plan.requestLine['quantityIssued'] as num) + plan.quantity;
+        plan.requestLine['quantityIssued'] = roundQuantity(
+          (plan.requestLine['quantityIssued'] as num) + plan.quantity,
+        );
       }
       final done = requestLines.every(
         (line) =>

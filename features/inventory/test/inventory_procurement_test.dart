@@ -42,5 +42,12 @@ void main() {
       'partially_received',
     );
     expect(purchaseRequestStatus([line(4, 1), line(5, 0)]), 'received');
+    // 0.7 + 0.1 is 0.7999999999999999 to a computer.
+    expect(
+      purchaseRequestStatus([
+        {'quantity': 0.8, 'received': 0.7, 'damaged': 0.1},
+      ]),
+      'received',
+    );
   });
 }

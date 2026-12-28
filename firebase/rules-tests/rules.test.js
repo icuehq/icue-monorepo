@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { addDoc, collection, getAggregateFromServer, sum, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { addDoc, collection, getAggregateFromServer, sum, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { getBytes, ref, uploadString } from 'firebase/storage';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
@@ -440,6 +440,18 @@ describe('library client writes (no callable)', () => {
     await assertSucceeds(setDoc(item, { storeId: 's31', name: 'Pen', tracking: 'batch' }));
     await assertSucceeds(updateDoc(item, { name: 'Blue pen' }));
     await assertFails(updateDoc(item, { tracking: 'asset' }));
+  });
+
+  it('items and categories: the store is fixed once created, even for an admin', async () => {
+    for (const path of ['inventoryItems/fixed', 'inventoryCategories/fixed']) {
+      const master = doc(db('1'), `orgs/8/zones/147/branches/427/${path}`);
+      await assertSucceeds(setDoc(master, { storeId: 's31', name: 'Pen' }));
+      await assertSucceeds(updateDoc(master, { name: 'Blue pen' }));
+      await assertSucceeds(updateDoc(master, { storeId: 's31', name: 'Red pen' }));
+      await assertFails(updateDoc(master, { storeId: 's32' }));
+      await assertFails(updateDoc(master, { storeId: deleteField() }));
+      await assertSucceeds(deleteDoc(master));
+    }
   });
 
   it('bulk imports: own running import tags titles, copies and records; the tags never change afterwards', async () => {

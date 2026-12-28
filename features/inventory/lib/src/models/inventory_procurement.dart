@@ -1,6 +1,7 @@
 import 'package:icue_firebase/icue_firebase.dart'
     show PurchaseRequestStatus, openPurchaseRequestStatuses;
 import 'package:inventory/src/models/inventory_procurement.g.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 
 export 'inventory_procurement.g.dart';
 
@@ -17,7 +18,7 @@ extension InventoryPurchaseRequestMembers on InventoryPurchaseRequest {
 extension PurchaseRequestLineMembers on PurchaseRequestLine {
   /// Units still to arrive.
   double get pending {
-    final left = quantity - received - damaged;
+    final left = roundQuantity(quantity - received - damaged);
     return left > 0 ? left : 0;
   }
 }

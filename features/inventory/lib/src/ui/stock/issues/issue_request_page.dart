@@ -5,7 +5,9 @@ import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
 import 'package:inventory/src/ui/shared/widgets/person_search_field.dart';
+import 'package:inventory/src/ui/stock/issues/widgets/assign_requested_asset.dart';
 import 'package:inventory/src/ui/stock/issues/widgets/issue_approvers.dart';
+import 'package:inventory/src/ui/stock/issues/widgets/issue_history.dart';
 import 'package:inventory/src/ui/stock/issues/widgets/issue_request_widgets.dart';
 import 'package:inventory/src/ui/stock/shared/stock_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +39,9 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
   var _approved = <TextEditingController>[];
   var _issueNow = <TextEditingController>[];
   var _issueKey = newRequestId();
+
+  /// Bumped by every load, so the issues already made are read again.
+  var _version = 0;
   var _approverRoles = <int, List<RoleUser>>{};
 
   @override
@@ -72,6 +77,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
     final replaced = [..._approved, ..._issueNow];
     setState(() {
       _request = request;
+      _version++;
       _loading = false;
       _loadError = null;
       _approved = [
@@ -81,10 +87,7 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
       _issueNow = [
         for (final line in request.lineItems)
           TextEditingController(
-            text: (((line.approved ?? 0) - line.issued).clamp(
-              0,
-              double.infinity,
-            )).toQuantityText(),
+            text: line.remaining.clamp(0, double.infinity).toQuantityText(),
           ),
       ];
     });
@@ -245,8 +248,8 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
     }
     final lineItems = <Map<String, Object?>>[];
     for (final (index, line) in request.lineItems.indexed) {
-      final remaining = (line.approved ?? 0) - line.issued;
-      if (remaining <= 0) continue;
+      final remaining = line.remaining;
+      if (remaining <= 0 || _isAsset(line.itemId)) continue;
       final quantity = _number(_issueNow[index]);
       if (quantity < 0 || quantity > remaining) {
         final name = context.read<StockProvider>().itemName(line.itemId);
@@ -313,6 +316,9 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
         _ => humanizeStatus(request.status),
       };
 
+  bool _isAsset(String itemId) =>
+      context.read<StockProvider>().items[itemId]?.tracking == Tracking.asset;
+
   bool _canIssue(InventoryIssueRequest request) =>
       !widget.approvalOnly && request.isIssuable;
 
@@ -332,7 +338,11 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
         ],
       );
     }
-    if (_canIssue(request)) {
+    // Asset lines have their own button.
+    if (_canIssue(request) &&
+        request.lineItems.any(
+          (line) => line.remaining > 0 && !_isAsset(line.itemId),
+        )) {
       return _ActionBar(
         children: [
           IcueButton(
@@ -401,7 +411,15 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
         unitOf: (id) => stockProvider.items[id]?.stockUnit ?? '',
         approvedControllers: _canDecide(request) ? _approved : null,
         issueControllers: _canIssue(request) ? _issueNow : null,
+        isAsset: _isAsset,
+        onAssign: _busy
+            ? null
+            : (line) =>
+                  _run(() => assignRequestedAsset(context, request, line)),
       );
+      final history = widget.approvalOnly || request.isPending
+          ? null
+          : IssueHistory(request, key: ValueKey(_version));
       body = RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -415,13 +433,13 @@ class _IssueRequestPageState extends State<IssueRequestPage> {
                       children: [
                         Expanded(
                           flex: 3,
-                          child: Column(children: [summary, items]),
+                          child: Column(children: [summary, items, ?history]),
                         ),
                         const SizedBox(width: 16),
                         Expanded(flex: 2, child: details),
                       ],
                     )
-                  : Column(children: [summary, items, details]),
+                  : Column(children: [summary, items, ?history, details]),
             ),
           ],
         ),

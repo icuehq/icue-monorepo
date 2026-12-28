@@ -1,5 +1,6 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 import 'package:inventory/src/services/procurement_support.dart';
 import 'package:inventory/src/services/stock_support.dart';
 
@@ -9,8 +10,9 @@ String purchaseRequestStatus(Iterable<Map<String, dynamic>> lines) {
   var anyArrived = false;
   var allArrived = true;
   for (final line in lines) {
-    final arrived =
-        (line['received'] as num? ?? 0) + (line['damaged'] as num? ?? 0);
+    final arrived = roundQuantity(
+      (line['received'] as num? ?? 0) + (line['damaged'] as num? ?? 0),
+    );
     if (arrived > 0) anyArrived = true;
     if (arrived < (line['quantity'] as num)) allArrived = false;
   }
@@ -58,23 +60,19 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
     };
     final id = data['id'] as String?;
     if (id != null) {
-      final (:reference, data: existing) = await loadDocument(
-        'inventoryPurchaseRequests',
-        id,
-        'Purchase request',
-      );
-      if (existing['status'] != PurchaseRequestStatus.open) {
-        failWith(
-          'Goods have already arrived, so this request cannot be changed.',
-        );
-      }
-      await _requireStoreItems(existing['storeId']! as String, storedLines);
-      await reference.update({
-        ...fields,
-        'history': [...(existing['history'] as List), historyEntry('update')],
-        'lastWrite': writeStamp('inventoryPurchaseRequest.update'),
+      return _change(id, (existing) async {
+        if (existing['status'] != PurchaseRequestStatus.open) {
+          failWith(
+            'Goods have already arrived, or this request was closed, so it cannot be changed.',
+          );
+        }
+        await _requireStoreItems(existing['storeId']! as String, storedLines);
+        return {
+          ...fields,
+          'history': [...(existing['history'] as List), historyEntry('update')],
+          'lastWrite': writeStamp('inventoryPurchaseRequest.update'),
+        };
       });
-      return {'id': id, 'number': existing['number']};
     }
     final storeId = data['storeId']! as String;
     await _requireStoreItems(storeId, storedLines);
@@ -92,6 +90,25 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
       'lastWrite': writeStamp('inventoryPurchaseRequest.create'),
     });
     return {'id': reference.id, 'number': number};
+  }
+
+  /// Updates request [id] with what [update] makes of its current data, in one transaction: a delivery
+  /// recorded meanwhile is seen by [update], never overwritten.
+  Future<Map<String, dynamic>> _change(
+    String id,
+    Future<Map<String, Object?>> Function(Map<String, dynamic> request) update,
+  ) async {
+    final reference = await branchReference('inventoryPurchaseRequests', id);
+    return FirebaseFirestore.instance.runTransaction((transaction) async {
+      final request = (await transaction.get(reference)).data();
+      if (request == null) {
+        failWith(
+          'This purchase request is no longer available. Refresh the page and try again.',
+        );
+      }
+      transaction.update(reference, await update(request));
+      return {'id': id, 'number': request['number']};
+    });
   }
 
   /// Every line's item belongs to [storeId].
@@ -117,8 +134,8 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
 
   /// Records goods that arrived for stock lines ([data] `lineItems`: itemId, variantId, received,
   /// damaged, batchNumber, expiryDate) and adds them to the store in one transaction:
-  /// good units to available stock at the item's default price, damaged ones to its damaged stock, each with a
-  /// `receive` ledger row. Asset lines go through
+  /// good units to available stock at the item's default price, damaged ones to its damaged stock (with a
+  /// Damaged / Expired entry), each with a `receive` ledger row. Asset lines go through
   /// `inventory.asset.receive` with the request's ID instead.
   Future<Map<String, dynamic>> receivePurchaseRequest(
     Map<String, Object?> data,
@@ -131,6 +148,7 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
     final receipts = asLines(data['lineItems']);
     if (receipts.isEmpty) failWith('Enter the quantity you received.');
     final movements = await branchCollection('inventoryMovements');
+    final unavailable = await branchCollection('inventoryUnavailableStock');
 
     return FirebaseFirestore.instance.runTransaction((transaction) async {
       // All reads first.
@@ -182,12 +200,12 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
         }
         if (good + damaged == 0) continue;
         final item = await activeStockItem(transaction, itemId, variantId);
-        final pending =
-            ((line['quantity'] as num) -
-                    (line['received'] as num? ?? 0) -
-                    (line['damaged'] as num? ?? 0))
-                .toDouble();
-        if (good + damaged > pending) {
+        final pending = roundQuantity(
+          (line['quantity'] as num) -
+              (line['received'] as num? ?? 0) -
+              (line['damaged'] as num? ?? 0),
+        );
+        if (roundQuantity(good + damaged) > pending) {
           failWith(
             'Only ${pending.toQuantityText()} of ${item['name']} are still to be received.',
           );
@@ -269,10 +287,27 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
           sequence: index * 2,
           ledger: ledger,
         );
-        change.line['received'] =
-            (change.line['received'] as num? ?? 0) + change.good;
-        change.line['damaged'] =
-            (change.line['damaged'] as num? ?? 0) + change.damaged;
+        if (change.damaged > 0) {
+          registerDamaged(
+            transaction,
+            unavailable,
+            balanceId: change.balanceRef.id,
+            itemId: change.itemId,
+            variantId: change.variantId,
+            batchNumber: change.batchNumber,
+            quantity: change.damaged,
+            reason: 'damaged_delivery',
+            referenceType: 'purchaseRequest',
+            referenceId: requestRef.id,
+            ledger: ledger,
+          );
+        }
+        change.line['received'] = roundQuantity(
+          (change.line['received'] as num? ?? 0) + change.good,
+        );
+        change.line['damaged'] = roundQuantity(
+          (change.line['damaged'] as num? ?? 0) + change.damaged,
+        );
       }
       transaction.update(requestRef, {
         'lineItems': lines,
@@ -289,30 +324,24 @@ class PurchaseRequestWrites with ProcurementSupport, StockSupport {
   }
 
   /// Closes a request whose remaining goods will not come; what arrived stays in stock.
-  Future<Map<String, dynamic>> closePurchaseRequest(
-    Map<String, Object?> data,
-  ) async {
-    final (:reference, data: request) = await loadDocument(
-      'inventoryPurchaseRequests',
-      data['id']! as String,
-      'Purchase request',
-    );
-    if (!openPurchaseRequestStatuses.contains(request['status'])) {
-      failWith(
-        'This purchase request is already ${'${request['status']}'.replaceAll('_', ' ')}.',
-      );
-    }
+  Future<Map<String, dynamic>> closePurchaseRequest(Map<String, Object?> data) {
     final reason = blankToNullText(data['reason']);
-    await reference.update({
-      'status': PurchaseRequestStatus.closed,
-      'history': [
-        ...(request['history'] as List),
-        historyEntry('close', reason),
-      ],
-      'lastWrite': writeStamp('inventoryPurchaseRequest.close', reason),
-      'updatedAt': FieldValue.serverTimestamp(),
+    return _change(data['id']! as String, (request) async {
+      if (!openPurchaseRequestStatuses.contains(request['status'])) {
+        failWith(
+          'This purchase request is already ${'${request['status']}'.replaceAll('_', ' ')}.',
+        );
+      }
+      return {
+        'status': PurchaseRequestStatus.closed,
+        'history': [
+          ...(request['history'] as List),
+          historyEntry('close', reason),
+        ],
+        'lastWrite': writeStamp('inventoryPurchaseRequest.close', reason),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
     });
-    return {'id': reference.id, 'number': request['number']};
   }
 }
 

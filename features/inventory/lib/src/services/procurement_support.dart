@@ -27,23 +27,6 @@ mixin ProcurementSupport {
     String id,
   ) async => (await branchCollection(collection)).doc(id);
 
-  Future<
-    ({
-      DocumentReference<Map<String, dynamic>> reference,
-      Map<String, dynamic> data,
-    })
-  >
-  loadDocument(String collection, String id, String label) async {
-    final reference = await branchReference(collection, id);
-    final data = (await reference.get()).data();
-    if (data == null) {
-      failWith(
-        '$label is no longer available. Refresh the page and try again.',
-      );
-    }
-    return (reference: reference, data: data);
-  }
-
   /// Next `TYPE/2026-27/000123`, from a counter document updated in a transaction.
   Future<String> nextNumber(String type) async {
     final financialYear = DateTime.now().toIndianTime().financialYear;

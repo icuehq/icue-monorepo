@@ -75,6 +75,51 @@ describe('assets and maintenance', () => {
     ).not.toBe('ok');
   });
 
+  it('receiving again with the same request ID adds nothing', async () => {
+    const receipt = { itemId: laptop, storeId: store, quantity: 2, requestId: 'req-same-line' };
+    const first = await run(a.receive, receipt);
+    expect(await run(a.receive, receipt)).toEqual(first);
+    const units = await db()
+      .collection(`${BRANCH}/inventoryAssets`)
+      .where('status', '==', 'unregistered')
+      .get();
+    expect(units.size).toBe(2);
+  });
+
+  it('assigning for an issue request counts the unit as issued on it', async () => {
+    const request = db().doc(`${BRANCH}/inventoryIssueRequests/ir`);
+    const line = (itemId: string, quantityApproved: number) => ({
+      itemId,
+      variantId: null,
+      quantityRequested: quantityApproved,
+      quantityApproved,
+      quantityIssued: 0,
+    });
+    await request.set({
+      storeId: store,
+      status: 'pending',
+      createdBy: '7',
+      lineItems: [line(laptop, 1), line(ink, 2)],
+    });
+    const assign = (id: string, personErpId = 7) =>
+      code(run(a.assign, { id, ...staff(personErpId), issueRequestId: 'ir' }));
+    expect(await assign(asset)).toBe('failed-precondition'); // not approved yet
+    await request.update({ status: 'approved' });
+    expect(await assign(asset, 8)).toBe('failed-precondition'); // not the requester
+    expect(await get(`inventoryAssets/${asset}`)).toMatchObject({ status: 'available' });
+
+    expect(await assign(asset)).toBe('ok');
+    expect(await get(`inventoryAssets/${asset}`)).toMatchObject({ status: 'assigned' });
+    expect(await get('inventoryIssueRequests/ir')).toMatchObject({
+      status: 'partially_issued', // the ink is still to be issued
+      lineItems: [{ quantityIssued: 1 }, { quantityIssued: 0 }],
+    });
+
+    const second = (await run(a.receive, { itemId: laptop, storeId: store, quantity: 1 })).id;
+    await run(a.register, { id: second, condition: 'new' });
+    expect(await assign(second)).toBe('failed-precondition'); // only one was approved
+  });
+
   it('a store manager works only in their own stores', async () => {
     const manage = (uid: string) =>
       db().doc(`${BRANCH}/inventoryStores/${store}`).update({ managerId: uid });

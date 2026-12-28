@@ -19,8 +19,8 @@ class AssetDetailsHeader extends StatelessWidget {
   final InventoryAsset asset;
   final String? itemName;
   final String? storeName;
-  final List<(String, IconData, Widget Function())> actions;
-  final Future<void> Function(Widget Function() form) onAct;
+  final List<(String, IconData, Future<void> Function())> actions;
+  final Future<void> Function(Future<void> Function() open) onAct;
 
   @override
   Widget build(BuildContext context) {
@@ -217,12 +217,12 @@ class AssetDetailsHeader extends StatelessWidget {
               spacing: 10,
               runSpacing: 10,
               children: [
-                for (final (label, icon, form) in actions)
+                for (final (label, icon, open) in actions)
                   IcueButton(
                     label: label,
                     leadingIcon: icon,
                     size: IcueButtonSize.small,
-                    onPressed: () => onAct(form),
+                    onPressed: () => onAct(open),
                     variant: label == 'Assign' || label == 'Transfer'
                         ? IcueButtonVariant.primary
                         : IcueButtonVariant.outline,

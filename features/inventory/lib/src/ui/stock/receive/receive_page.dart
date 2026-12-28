@@ -161,7 +161,7 @@ class _ReceivePageState extends State<ReceivePage> {
       'storeId': _store,
       'quantity': int.parse(lineDraft.quantity.text.trim()),
       'unitCost': double.tryParse(lineDraft.cost.text.trim()),
-    }, requestId: newRequestId());
+    }, requestId: lineDraft.requestId);
     if (result == null && mounted) {
       IcueToast.error(
         context,

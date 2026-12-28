@@ -32,6 +32,9 @@ export interface StockBalance {
   wasOut: boolean;
 }
 
+/** Quantities have at most 3 decimals; sums go through this (`0.1 + 0.2` is not `0.3`). Same as `roundQuantity` in Dart. */
+export const roundQuantity = (value: number) => Math.round(value * 1000) / 1000;
+
 export const positiveQuantity = z.number().positive().max(1_000_000);
 export const stockPerson = z.object({
   type: z.enum(['staff', 'student', 'department']),
@@ -168,7 +171,7 @@ export class Stock {
       if (left <= 0) break;
       const quantity = Math.min(left, balance.data.quantityAvailable);
       out.push({ bal: balance, quantity });
-      left -= quantity;
+      left = roundQuantity(left - quantity);
     }
     if (left > 0) throw failed(`There is not enough ${item.name} in stock.`);
     return out;
@@ -189,7 +192,8 @@ export class Stock {
     movement: { type: MoveType; referenceType: string; referenceId: string; unitCost?: number },
   ): void {
     const field = FIELD[bucket];
-    if (balance.data[field] + quantity < 0) throw failed('There is not enough stock for this.');
+    const total = roundQuantity(balance.data[field] + quantity);
+    if (total < 0) throw failed('There is not enough stock for this.');
     if (
       quantity < 0 &&
       bucket === 'available' &&
@@ -198,8 +202,9 @@ export class Stock {
     ) {
       throw failed('This batch has expired and cannot be issued.');
     }
-    balance.data[field] += quantity;
-    if (movement.type === 'issue') balance.data.totalQuantityIssued -= quantity;
+    balance.data[field] = total;
+    if (movement.type === 'issue')
+      balance.data.totalQuantityIssued = roundQuantity(balance.data.totalQuantityIssued - quantity);
     this.moves.push({
       type: movement.type,
       balanceId: balance.id,

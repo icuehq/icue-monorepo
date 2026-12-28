@@ -24,10 +24,13 @@ Future<List<RoleUser>> loadStaff(AuthProvider auth) {
       final byRole = await Future.wait([
         for (final role in roles) auth.orgEmployees(role.id),
       ]);
-      final people = {
-        for (final users in byRole)
-          for (final user in users) user.id: user,
-      }.values.toList()..sort((a, b) => a.displayName.compareTo(b.displayName));
+      final people =
+          {
+            for (final users in byRole)
+              for (final user in users) user.id: user,
+          }.values.toList()..sort(
+            (left, right) => left.displayName.compareTo(right.displayName),
+          );
       staffNames.value = {for (final user in people) user.id: user.displayName};
       return people;
     } catch (_) {

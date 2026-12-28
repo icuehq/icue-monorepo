@@ -1,5 +1,7 @@
+import 'package:go_router/go_router.dart';
 import 'package:icue_ui/icue_ui.dart';
 import 'package:inventory/inventory.dart';
+import 'package:inventory/src/ui/assets/maintenance/widgets/maintenance_dialog.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_action_dialog.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_custody_card.dart';
 import 'package:inventory/src/ui/assets/registry/widgets/asset_details_header.dart';
@@ -54,13 +56,19 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
     if (mounted) await assetsProvider.loadDetail(asset.id);
   }
 
-  /// Opens an action form, then reloads so the page shows the new status.
-  Future<void> _act(Widget Function() form) async {
-    await showDialog<void>(context: context, builder: (_) => form());
+  /// Opens an action, then reloads so the page shows the new status.
+  Future<void> _act(Future<void> Function() open) async {
+    await open();
     if (mounted) await _load();
   }
 
-  List<(String, IconData, Widget Function())> _actions(
+  Future<void> _dialog(InventoryAsset asset, AssetAction action) =>
+      showDialog<void>(
+        context: context,
+        builder: (_) => AssetActionDialog(asset: asset, action: action),
+      );
+
+  List<(String, IconData, Future<void> Function())> _actions(
     InventoryAsset asset,
   ) => [
     // An unregistered unit has nothing to act on until it is registered.
@@ -71,7 +79,7 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
         (
           'Assign',
           Icons.person_add_alt_1_outlined,
-          () => AssetActionDialog(asset: asset, action: AssetAction.assign),
+          () => _dialog(asset, AssetAction.assign),
         ),
       if (!asset.isRetired &&
           !asset.inMaintenance &&
@@ -79,19 +87,19 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
         (
           'Transfer',
           Icons.swap_horiz_rounded,
-          () => AssetActionDialog(asset: asset, action: AssetAction.transfer),
+          () => _dialog(asset, AssetAction.transfer),
         ),
         (
           'Return',
           Icons.assignment_return_outlined,
-          () => AssetActionDialog(asset: asset, action: AssetAction.giveBack),
+          () => _dialog(asset, AssetAction.giveBack),
         ),
       ],
       if (!asset.isRetired)
         (
           'Condition',
           Icons.fact_check_outlined,
-          () => AssetActionDialog(asset: asset, action: AssetAction.condition),
+          () => _dialog(asset, AssetAction.condition),
         ),
       if (!asset.isRetired &&
           !asset.inMaintenance &&
@@ -99,7 +107,19 @@ class _AssetDetailsPageState extends State<AssetDetailsPage> {
         (
           'Retire',
           Icons.archive_outlined,
-          () => AssetActionDialog(asset: asset, action: AssetAction.retire),
+          () => _dialog(asset, AssetAction.retire),
+        ),
+      if (!asset.isRetired && !asset.inMaintenance && asset.status != 'lost')
+        (
+          'Report fault',
+          Icons.build_outlined,
+          () => showFormPage(context, () => MaintenanceDialog(asset: asset)),
+        ),
+      if (asset.inMaintenance)
+        (
+          'Maintenance requests',
+          Icons.build_circle_outlined,
+          () => context.push(InventoryRoutes.inventoryMaintenance),
         ),
     ],
   ];

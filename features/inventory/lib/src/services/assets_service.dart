@@ -65,6 +65,23 @@ class AssetsService {
     ]);
   }
 
+  /// Registered units of one item that can be assigned from a store.
+  Future<List<InventoryAsset>> availableAssets({
+    required String storeId,
+    required String itemId,
+  }) async {
+    final snapshot = await (await branchCollection('inventoryAssets'))
+        .where('storeId', isEqualTo: storeId)
+        .where('itemId', isEqualTo: itemId)
+        .where('status', isEqualTo: AssetStatus.available)
+        .limit(100)
+        .get();
+    return [
+      for (final document in snapshot.docs)
+        InventoryAsset.fromMap(document.id, document.data()),
+    ];
+  }
+
   Future<InventoryAsset?> asset(String id) async {
     final document = await (await branchCollection('inventoryAssets'))
         .doc(id)

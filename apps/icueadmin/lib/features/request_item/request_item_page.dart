@@ -47,7 +47,7 @@ class _RequestItemPageState extends State<RequestItemPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final inventory = context.read<InventoryProvider>();
       if (inventory.stores.isEmpty) inventory.loadMasters();
-      inventory.loadItems(search: '', clearCategory: true);
+      inventory.loadItems(search: '', clearCategory: true, clearStore: true);
     });
   }
 
@@ -67,6 +67,7 @@ class _RequestItemPageState extends State<RequestItemPage>
     context.read<InventoryProvider>().loadItems(
       search: query.trim(),
       clearCategory: true,
+      clearStore: true,
     );
   }
 

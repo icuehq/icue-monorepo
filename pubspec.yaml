@@ -99,7 +99,7 @@ melos:
 
     firebase:test:
       description: Cloud Functions and Security Rules tests on the emulator.
-      run: cd firebase/functions && npm ci && npm test && cd ../rules-tests && npm ci && npm test
+      run: export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"; cd firebase/functions && npm ci && npm test && cd ../rules-tests && npm ci && npm test
 
     build:web:dev:
       description: Build all web apps (icueadmin, portal) for dev.

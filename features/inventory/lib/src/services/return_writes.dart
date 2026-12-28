@@ -1,5 +1,6 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 import 'package:inventory/src/services/stock_support.dart';
 
 /// Returns of issued stock.
@@ -64,7 +65,7 @@ class ReturnWrites with StockSupport {
       for (final line in lines) {
         final usable = (line['quantityUsable'] as num? ?? 0).toDouble();
         final damaged = (line['quantityDamaged'] as num? ?? 0).toDouble();
-        final quantity = usable + damaged;
+        final quantity = roundQuantity(usable + damaged);
         final issueLine = issueLines.firstWhere(
           (candidate) => candidate['balanceId'] == line['balanceId'],
           orElse: () => failWith(
@@ -74,9 +75,10 @@ class ReturnWrites with StockSupport {
         if (usable < 0 || damaged < 0 || quantity <= 0) {
           failWith('Enter a quantity for every item.');
         }
-        final outstanding =
-            (issueLine['quantity'] as num) -
-            (issueLine['quantityReturned'] as num);
+        final outstanding = roundQuantity(
+          (issueLine['quantity'] as num) -
+              (issueLine['quantityReturned'] as num),
+        );
         if (quantity > outstanding) {
           failWith(
             'Only ${outstanding.toQuantityText()} are left to return for this item.',
@@ -117,15 +119,20 @@ class ReturnWrites with StockSupport {
       var sequence = 0;
       for (final plan in plans) {
         final balance = plan.balance;
-        final available = (balance['quantityAvailable'] as num) + plan.usable;
+        final available = roundQuantity(
+          (balance['quantityAvailable'] as num) + plan.usable,
+        );
         final unitCost = (balance['unitCost'] as num).toDouble();
         transaction.update(plan.reference, {
           'quantityAvailable': available,
-          'quantityDamaged': (balance['quantityDamaged'] as num) + plan.damaged,
-          'totalQuantityIssued':
-              (balance['totalQuantityIssued'] as num) -
-              plan.usable -
-              plan.damaged,
+          'quantityDamaged': roundQuantity(
+            (balance['quantityDamaged'] as num) + plan.damaged,
+          ),
+          'totalQuantityIssued': roundQuantity(
+            (balance['totalQuantityIssued'] as num) -
+                plan.usable -
+                plan.damaged,
+          ),
           'value': (available * unitCost * 100).round() / 100,
           'isBelowReorderLevel':
               plan.reorderLevel != null && available <= plan.reorderLevel!,
@@ -157,35 +164,30 @@ class ReturnWrites with StockSupport {
           });
         }
         if (plan.damaged > 0) {
-          transaction.set(unavailable.doc(), {
-            'balanceId': plan.reference.id,
-            'itemId': balance['itemId'],
-            'variantId': balance['variantId'],
-            'storeId': storeId,
-            'batchNumber': balance['batchNumber'],
-            'quantity': plan.damaged,
-            'bucket': 'damaged',
-            'reason': 'damaged_return',
-            'remarks': null,
-            'evidence': null,
-            'referenceType': 'return',
-            'referenceId': returnRef.id,
-            'status': 'open',
-            'resolution': null,
-            'resolvedAt': null,
-            'reportedBy': uid,
-            'transactionDate': dayTimestamp(today),
-            'financialYear': financialYear,
-            'createdAt': FieldValue.serverTimestamp(),
-            'createdBy': uid,
-            'lastWrite': writeStamp('inventoryUnavailable.report'),
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+          registerDamaged(
+            transaction,
+            unavailable,
+            balanceId: plan.reference.id,
+            itemId: balance['itemId'],
+            variantId: balance['variantId'],
+            batchNumber: balance['batchNumber'],
+            quantity: plan.damaged,
+            reason: 'damaged_return',
+            referenceType: 'return',
+            referenceId: returnRef.id,
+            ledger: {
+              'storeId': storeId,
+              'transactionDate': dayTimestamp(today),
+              'financialYear': financialYear,
+              'createdBy': uid,
+            },
+          );
         }
-        plan.issueLine['quantityReturned'] =
-            (plan.issueLine['quantityReturned'] as num) +
-            plan.usable +
-            plan.damaged;
+        plan.issueLine['quantityReturned'] = roundQuantity(
+          (plan.issueLine['quantityReturned'] as num) +
+              plan.usable +
+              plan.damaged,
+        );
       }
       transaction.set(returnRef, {
         'number': returnNumber,

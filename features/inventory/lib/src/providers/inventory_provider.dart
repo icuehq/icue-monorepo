@@ -7,7 +7,13 @@ import 'package:inventory/src/services/inventory_service.dart';
 class InventoryProvider extends LoadingProvider {
   InventoryProvider(this._service);
 
+  /// A separate item list for the item picker, so its search and store never change the Items page.
+  /// It loads no stock figures.
+  InventoryProvider pickerList() =>
+      InventoryProvider(_service).._withStock = false;
+
   final InventoryService _service;
+  bool _withStock = true;
 
   List<InventoryCategory> categories = [];
   List<InventoryUnit> units = [];
@@ -23,17 +29,17 @@ class InventoryProvider extends LoadingProvider {
   /// How many of each loaded item are in stock (by item ID); missing until loaded.
   final Map<String, double> inStock = {};
 
-  /// Restricts the loaded items to one store (set per load, e.g. by the item picker).
+  /// Restricts the loaded items to one store (set per load).
   String? itemStoreId;
   DocumentSnapshot<Map<String, dynamic>>? _cursor;
   int _searchOffset = 0;
 
-  /// Bumped by [clearSession], so an item page still loading for the previous session is dropped.
-  int _session = 0;
+  /// Bumped by every load and [clearSession], so a slower earlier page is dropped.
+  int _itemsLoad = 0;
 
   /// Forgets everything loaded for the previous user or branch (sign-out or branch change).
   void clearSession() {
-    _session++;
+    _itemsLoad++;
     _service.clearCache();
     categories = [];
     units = [];
@@ -118,7 +124,7 @@ class InventoryProvider extends LoadingProvider {
     String? storeId,
     bool clearStore = false,
   }) async {
-    if (itemsLoading || (more && !hasMoreItems)) return;
+    if (more && (itemsLoading || !hasMoreItems)) return;
     if (!more) {
       itemSearch = search ?? itemSearch;
       itemCategoryId = clearCategory ? null : (categoryId ?? itemCategoryId);
@@ -135,7 +141,7 @@ class InventoryProvider extends LoadingProvider {
     itemsLoading = true;
     errorMessage = null;
     notifyListeners();
-    final session = _session;
+    final load = ++_itemsLoad;
     try {
       final query = itemSearch.trim();
       if (query.isEmpty) {
@@ -144,7 +150,7 @@ class InventoryProvider extends LoadingProvider {
           storeId: itemStoreId,
           after: _cursor,
         );
-        if (session != _session) return;
+        if (load != _itemsLoad) return;
         if (!more) items.clear();
         items.addAll(page.items);
         _cursor = page.cursor;
@@ -156,7 +162,7 @@ class InventoryProvider extends LoadingProvider {
           storeId: itemStoreId,
           offset: _searchOffset,
         );
-        if (session != _session) return;
+        if (load != _itemsLoad) return;
         if (!more) items.clear();
         items.addAll(
           page.items.where(
@@ -166,24 +172,34 @@ class InventoryProvider extends LoadingProvider {
         _searchOffset += page.items.length;
         hasMoreItems = page.hasMore;
       }
-      await _loadInStock();
+      if (_withStock) await _loadInStock(load, again: !more);
     } catch (error) {
-      if (session == _session) errorMessage = callableErrorMessage(error);
+      if (load == _itemsLoad) errorMessage = callableErrorMessage(error);
     } finally {
-      if (session == _session) itemsLoading = false;
+      if (load == _itemsLoad) itemsLoading = false;
       notifyListeners();
     }
   }
 
-  /// Stock figures for the loaded items; the list works without them if this fails.
-  Future<void> _loadInStock() async {
-    final missing = items.where((item) => !inStock.containsKey(item.id));
-    if (missing.isEmpty) return;
+  /// Stock figures for the loaded items: all of them [again] with a first page, else only the missing ones.
+  /// The list works without them if this fails.
+  Future<void> _loadInStock(int load, {required bool again}) async {
+    final wanted = [
+      for (final item in items)
+        if (again || !inStock.containsKey(item.id)) item,
+    ];
+    if (wanted.isEmpty) return;
     try {
-      inStock.addAll(await _service.inStock(missing.toList()));
+      final figures = await _service.inStock(wanted);
+      if (load == _itemsLoad) inStock.addAll(figures);
     } catch (error, stack) {
       logError(error, stack, 'Loading stock figures');
-      // Shown as "—".
+      // Shown as "—" rather than as an old figure.
+      if (load == _itemsLoad) {
+        for (final item in wanted) {
+          inStock.remove(item.id);
+        }
+      }
     }
   }
 

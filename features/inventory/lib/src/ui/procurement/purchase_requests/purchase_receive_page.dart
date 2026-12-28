@@ -28,6 +28,9 @@ class _ArrivalDraft {
   final batchNumber = TextEditingController();
   final expiry = TextEditingController();
 
+  /// Kept across retries, so a receipt that did reach the server is not repeated.
+  final requestId = newRequestId();
+
   bool get isAsset => item?.tracking == Tracking.asset;
   double get good => double.tryParse(received.text.trim()) ?? 0;
   double get broken => double.tryParse(damaged.text.trim()) ?? 0;
@@ -95,6 +98,7 @@ class _PurchaseReceivePageState extends State<PurchaseReceivePage> {
         },
       );
       if (result == null) return _fail(procurementProvider.errorMessage);
+      stockLines.forEach(_saved);
     }
     // Each asset line is its own callable: it adds the units and updates the request together.
     for (final draft in arrived.where((draft) => draft.isAsset)) {
@@ -104,8 +108,9 @@ class _PurchaseReceivePageState extends State<PurchaseReceivePage> {
         'quantity': draft.good.toInt(),
         'damaged': draft.broken.toInt(),
         'purchaseRequestId': widget.request.id,
-      }, requestId: newRequestId());
+      }, requestId: draft.requestId);
       if (result == null) return _fail(procurementProvider.errorMessage);
+      _saved(draft);
     }
     if (!mounted) return;
     showMessage(
@@ -115,6 +120,13 @@ class _PurchaseReceivePageState extends State<PurchaseReceivePage> {
           : 'Goods received',
     );
     Navigator.of(context).pop(true);
+  }
+
+  /// Takes a saved line off the form, so trying again after a failure cannot receive it twice.
+  void _saved(_ArrivalDraft draft) {
+    if (!mounted) return;
+    setState(() => _drafts.remove(draft));
+    WidgetsBinding.instance.addPostFrameCallback((_) => draft.dispose());
   }
 
   /// Lines saved before a failure stay saved; the request page reloads and shows them.
@@ -144,6 +156,7 @@ class _PurchaseReceivePageState extends State<PurchaseReceivePage> {
             const Text('Everything on this request has been received.'),
           for (final draft in _drafts)
             _ArrivalCard(
+              key: ObjectKey(draft),
               draft: draft,
               name: procurementProvider.lineName(draft.line),
             ),
@@ -161,7 +174,7 @@ class _PurchaseReceivePageState extends State<PurchaseReceivePage> {
 }
 
 class _ArrivalCard extends StatelessWidget {
-  const _ArrivalCard({required this.draft, required this.name});
+  const _ArrivalCard({required this.draft, required this.name, super.key});
 
   final _ArrivalDraft draft;
   final String name;
@@ -172,7 +185,7 @@ class _ArrivalCard extends StatelessWidget {
     if (value.isEmpty) return null;
     final number = double.tryParse(value);
     if (number == null || number < 0) return 'Enter a valid number';
-    if (draft.good + draft.broken > draft.line.pending) {
+    if (roundQuantity(draft.good + draft.broken) > draft.line.pending) {
       return 'Only ${draft.line.pending.toQuantityText()} left to receive';
     }
     if (draft.isAsset && draft.good > maxAssetsPerReceipt) {

@@ -1,5 +1,6 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 import 'package:inventory/src/services/stock_support.dart';
 
 /// Stock adjustments and the unavailable-stock register (report, resolve).
@@ -71,7 +72,8 @@ class AdjustmentWrites with StockSupport {
         failWith('There is no stock of ${item['name']} in this store.');
       }
       final before = (balance['quantityAvailable'] as num).toDouble();
-      if (before + delta < 0) {
+      final after = roundQuantity(before + delta);
+      if (after < 0) {
         failWith(
           'There is not enough stock. Only ${before.toQuantityText()} available.',
         );
@@ -121,7 +123,7 @@ class AdjustmentWrites with StockSupport {
         'batchNumber': batchNumber,
         'before': before,
         'delta': delta,
-        'after': before + delta,
+        'after': after,
         'reason': reason,
         'remarks': remarks,
         'evidence': null,
@@ -198,7 +200,9 @@ class AdjustmentWrites with StockSupport {
           (expiry == null || expiry.compareTo(today) >= 0)) {
         failWith('This batch has not expired yet.');
       }
-      final available = (balance['quantityAvailable'] as num) - quantity;
+      final available = roundQuantity(
+        (balance['quantityAvailable'] as num) - quantity,
+      );
       if (available < 0) {
         failWith(
           'There is not enough stock. Only ${(balance['quantityAvailable'] as num).toQuantityText()} available.',
@@ -222,8 +226,9 @@ class AdjustmentWrites with StockSupport {
       transaction.update(balanceRef, {
         'quantityAvailable': available,
         if (bucket != null)
-          StockSupport.bucketFields[bucket]!:
-              (balance[StockSupport.bucketFields[bucket]] as num) + quantity,
+          StockSupport.bucketFields[bucket]!: roundQuantity(
+            (balance[StockSupport.bucketFields[bucket]] as num) + quantity,
+          ),
         'value': (available * unitCost * 100).round() / 100,
         'isBelowReorderLevel':
             reorderLevel != null && available <= reorderLevel,
@@ -367,11 +372,12 @@ class AdjustmentWrites with StockSupport {
           );
         }
         final restore = resolution == 'restore';
-        final available =
-            (balance['quantityAvailable'] as num) + (restore ? quantity : 0);
+        final available = roundQuantity(
+          (balance['quantityAvailable'] as num) + (restore ? quantity : 0),
+        );
         final unitCost = (balance['unitCost'] as num).toDouble();
         transaction.update(balanceRef!, {
-          field: inBucket - quantity,
+          field: roundQuantity(inBucket - quantity),
           'quantityAvailable': available,
           'value': (available * unitCost * 100).round() / 100,
           'isBelowReorderLevel':

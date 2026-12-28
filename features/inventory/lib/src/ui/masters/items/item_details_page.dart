@@ -43,8 +43,8 @@ class _ItemDetailsPageState extends State<ItemDetailsPage> {
     if (mounted) setState(() => _variants = variants);
   }
 
-  Future<void> _open(String route, {Object? extra}) async {
-    await context.push(route, extra: extra);
+  Future<void> _open(String route) async {
+    await context.push(route);
     if (mounted) await _load();
   }
 
@@ -108,7 +108,7 @@ class _ItemDetailsPageState extends State<ItemDetailsPage> {
         IcueButton(
           label: 'Edit',
           onPressed: () =>
-              _open(InventoryRoutes.inventoryItemForm, extra: item),
+              _open('${InventoryRoutes.inventoryItemForm}?id=${item.id}'),
           variant: IcueButtonVariant.outline,
           leadingIcon: Icons.edit_outlined,
         ),

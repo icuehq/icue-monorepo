@@ -1,5 +1,6 @@
 import 'package:icue_firebase/icue_firebase.dart';
 import 'package:icue_ui/icue_ui.dart';
+import 'package:inventory/src/models/inventory_stock.dart';
 
 /// Helpers shared by the stock write classes: failures, item and balance lookups, FEFO
 /// allocation, balance changes and ledger rows.
@@ -109,7 +110,7 @@ mixin StockSupport {
           .fold<double>(
             0,
             (total, balance) =>
-                total + (balance['quantityAvailable'] as num).toDouble(),
+                roundQuantity(total + (balance['quantityAvailable'] as num)),
           );
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') return double.infinity;
@@ -171,7 +172,7 @@ mixin StockSupport {
           ? left
           : balance.quantityAvailable;
       picks.add(IssuePick(balance, take));
-      left -= take;
+      left = roundQuantity(left - take);
     }
     if (left > 0) failWith('There is not enough $itemName in stock.');
     return picks;
@@ -191,13 +192,14 @@ mixin StockSupport {
     required Map<String, Object?> ledger,
   }) {
     final balance = pick.balance;
-    final available = balance.quantityAvailable - pick.quantity;
+    final available = roundQuantity(balance.quantityAvailable - pick.quantity);
     final unitCost = (balance.data['unitCost'] as num).toDouble();
     transaction.update(balance.reference, {
       'quantityAvailable': available,
       if (type == 'issue')
-        'totalQuantityIssued':
-            (balance.data['totalQuantityIssued'] as num) + pick.quantity,
+        'totalQuantityIssued': roundQuantity(
+          (balance.data['totalQuantityIssued'] as num) + pick.quantity,
+        ),
       'value': (available * unitCost * 100).round() / 100,
       'isBelowReorderLevel': reorderLevel != null && available <= reorderLevel,
       'earliestExpiryDate': available > 0 ? balance.data['expiryDate'] : null,
@@ -301,7 +303,7 @@ mixin StockSupport {
   }) {
     final have = (balance?['quantityAvailable'] as num? ?? 0).toDouble();
     final cost = (balance?['unitCost'] as num? ?? 0).toDouble();
-    final available = have + quantity;
+    final available = roundQuantity(have + quantity);
     final averageCost = available == 0
         ? (balance == null ? unitCost : cost)
         : (have * cost + quantity * unitCost) / available;
@@ -323,10 +325,13 @@ mixin StockSupport {
       'expiryDate': dayTimestampOrNull(expiry),
       'quantityAvailable': available,
       'quantityReserved': balance?['quantityReserved'] ?? 0,
-      'quantityDamaged': (balance?['quantityDamaged'] as num? ?? 0) + damaged,
+      'quantityDamaged': roundQuantity(
+        (balance?['quantityDamaged'] as num? ?? 0) + damaged,
+      ),
       'quantityExpired': balance?['quantityExpired'] ?? 0,
-      'totalQuantityReceived':
-          (balance?['totalQuantityReceived'] as num? ?? 0) + quantity + damaged,
+      'totalQuantityReceived': roundQuantity(
+        (balance?['totalQuantityReceived'] as num? ?? 0) + quantity + damaged,
+      ),
       'totalQuantityIssued': balance?['totalQuantityIssued'] ?? 0,
       'unitCost': averageCost,
       'value': (available * averageCost * 100).round() / 100,
@@ -335,6 +340,44 @@ mixin StockSupport {
       'createdAt': balance?['createdAt'] ?? FieldValue.serverTimestamp(),
       'createdBy':
           balance?['createdBy'] ?? FirebaseAuth.instance.currentUser!.uid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Opens a Damaged / Expired entry for [quantity] units already added to a balance's damaged stock,
+  /// so they can be restored, repaired or written off ([ledger] holds the shared fields).
+  void registerDamaged(
+    Transaction transaction,
+    CollectionReference<Map<String, dynamic>> unavailable, {
+    required String balanceId,
+    required Object? itemId,
+    required Object? variantId,
+    required Object? batchNumber,
+    required double quantity,
+    required String reason,
+    required String referenceType,
+    required String referenceId,
+    required Map<String, Object?> ledger,
+  }) {
+    transaction.set(unavailable.doc(), {
+      'balanceId': balanceId,
+      'itemId': itemId,
+      'variantId': variantId,
+      'batchNumber': batchNumber,
+      'quantity': quantity,
+      'bucket': 'damaged',
+      'reason': reason,
+      'remarks': null,
+      'evidence': null,
+      'referenceType': referenceType,
+      'referenceId': referenceId,
+      'status': 'open',
+      'resolution': null,
+      'resolvedAt': null,
+      'reportedBy': FirebaseAuth.instance.currentUser!.uid,
+      ...ledger,
+      'createdAt': FieldValue.serverTimestamp(),
+      'lastWrite': writeStamp('inventoryUnavailable.report'),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
